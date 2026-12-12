@@ -1,0 +1,111 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cuadrante de rutas</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+body{font:15px "Segoe UI",sans-serif;margin:0;padding:16px;background:#fff;color:#152a22}
+h1{margin:0 0 10px;color:#0b6b4a;font-size:22px}
+button,select,input{font:inherit;padding:6px 9px;border:1px solid #9db8ac;border-radius:5px;background:#fff;color:inherit}
+button{cursor:pointer}button.on{background:#0b6b4a;color:#fff}
+nav,.bar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.wrap{overflow:auto;max-height:72vh}
+table{border-collapse:collapse;font-size:13px}td,th{border:1px solid #c5d6ce;padding:4px 6px;text-align:center}
+th{background:#e6f1ec;position:sticky;top:0;cursor:pointer}td.n{text-align:left;white-space:nowrap;position:sticky;left:0;background:#fff}
+td.c{cursor:pointer;min-width:34px}.L{background:#d9dde0}.V{background:#bfe0ff}.B{background:#ffc9c9}.P{background:#eadcff}.F,.D{background:#eee}
+.sub{background:#ffe9a8}.falta{color:#b00020;font-weight:600}
+dialog{border:2px solid #0b6b4a;border-radius:8px}
+@media print{@page{size:A4 landscape;margin:8mm}nav,.bar,.no{display:none}.wrap{max-height:none;overflow:visible}table{font-size:9px}td,th{padding:2px;position:static!important;min-width:0!important}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+</style></head><body>
+<h1>Cuadrante de rutas</h1><nav id="nav"></nav><main id="main"></main><dialog id="dlg"></dialog>
+<script>
+const CAT=['Peón','Conductor 2ª','Conductor 1ª'];
+const TIPO={bg:['Barredora grande',[2,0]],bp:['Barredora pequeña',[1,0]],pa:['Papeleras',[1]],bm:['Barrido manual',[0]],ep:['Equipo de presión',[1]],ct:['Camión de trastos',[1]]};
+const AUS={L:'Libre',V:'Vacaciones',B:'Baja',P:'Permiso'},DN=['D','L','M','X','J','V','S'];
+const iso=d=>d.toISOString().slice(0,10),D=s=>new Date(s+'T00:00Z'),add=(s,n)=>{const d=D(s);d.setUTCDate(d.getUTCDate()+n);return iso(d)};
+const n=new Date(),HOY=iso(new Date(n-n.getTimezoneOffset()*6e4));
+const week=s=>Math.floor((D(s)-D('2024-01-01'))/6048e5),mod=(a,b)=>((a%b)+b)%b,uid=()=>Math.random().toString(36).slice(2,8);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>`&#${c.charCodeAt(0)};`);
+function ejemplo(){
+ const rutas=[['bg','BG1'],['bp','BP1'],['bp','BP2'],['pa','PAP1'],['bm','BM1'],['bm','BM2'],['ep','EP'],['ct','TR']].map(([t,c],i)=>({id:'r'+i,t,c}));
+ const cats=[2,2,1,1,1,1,1,1,1,0,0,0,0,0,0,0];
+ return {start:HOY,rutas,w:cats.map((c,i)=>({id:'w'+i,nom:`${CAT[c]} ${i+1}`,cat:c,alta:`${2008+i}-01-01`,tipo:i%3?'sem':'alt',fase:i%6,fija:''})),aus:[],man:{},hist:{},fest:[]};
+}
+let S;try{S=JSON.parse(localStorage.getItem('cuadrante'))}catch(e){}
+S=S||ejemplo();
+const save=()=>{try{localStorage.setItem('cuadrante',JSON.stringify(S))}catch(e){alert('No se ha podido guardar. Haz una copia de seguridad.')}};
+const slots=()=>S.rutas.flatMap(r=>TIPO[r.t][1].map((req,i)=>({id:r.id+':'+i,req,code:r.c+(i?'·s':''),nom:r.c+' — '+TIPO[r.t][0]+(i?' (soplado)':'')})));
+function libra(t,f){const d=D(f).getUTCDay();
+ if(t.tipo=='sem')return d==mod(t.fase+week(f),6)+1;
+ const p=mod(t.fase+week(f),6);return p%2==0&&(d==p+1||d==p+2)}
+function calc(f){
+ if(S.hist[f])return S.hist[f];
+ const res={},sl=slots(),used=new Set,man=S.man[f]||{};
+ const cerrado=D(f).getUTCDay()==0?'D':S.fest.includes(f)?'F':'';
+ S.w.forEach(t=>{const a=S.aus.find(a=>a.w==t.id&&a.de<=f&&f<=a.a);
+  let v=man[t.id]||(cerrado||(a?a.t:libra(t,f)?'L':''));
+  if(v){res[t.id]=v;if(v.includes(':'))used.add(v)}});
+ if(cerrado)return res;
+ const pon=(t,s)=>{res[t.id]=s.id;used.add(s.id)};
+ S.w.forEach(t=>{const s=sl.find(s=>s.id==t.fija);if(s&&!res[t.id]&&!used.has(s.id))pon(t,s)});
+ [...sl].sort((a,b)=>b.req-a.req).forEach(s=>{if(used.has(s.id))return;
+  const t=S.w.filter(t=>!res[t.id]&&t.cat<=s.req).sort((a,b)=>b.cat-a.cat||a.alta.localeCompare(b.alta))[0];
+  if(t)pon(t,s)});
+ return res;
+}
+function congelar(){for(let f=S.start;f<HOY;f=add(f,1))if(!S.hist[f])S.hist[f]=calc(f);save()}
+function cambio(fn){congelar();fn();save();draw()}
+let vista='mes',mes=HOY.slice(0,7),dia=HOY;
+const celda=(t,f,r,sl)=>{const v=r[t.id]||'',s=sl.find(s=>s.id==v);
+ return s?{txt:s.code,cls:t.cat<s.req?'sub':''}:{txt:v.includes(':')?'?':v=='D'?'':v,cls:v||(D(f).getUTCDay()?'':'D')}};
+const dias=()=>{const o=[];for(let f=mes+'-01';f.startsWith(mes);f=add(f,1))o.push(f);return o};
+const orden=()=>[...S.w].sort((a,b)=>b.cat-a.cat||a.alta.localeCompare(b.alta));
+const faltan=(r,sl)=>sl.filter(s=>!Object.values(r).includes(s.id));
+const cerr=f=>!D(f).getUTCDay()||S.fest.includes(f);
+const opt=(v,l,sel)=>`<option value="${v}" ${v==sel?'selected':''}>${esc(l)}</option>`;
+const V={
+mes(){const sl=slots(),ds=dias(),rs=ds.map(calc);
+ return `<div class="bar"><input type="month" value="${mes}" onchange="mes=this.value||mes;draw()"><button onclick="excel()">Descargar Excel</button><button onclick="print()">Imprimir / PDF</button></div>
+ <h3>${mes}</h3><div class="wrap"><table><tr><th>Trabajador</th>${ds.map(f=>`<th onclick="dia='${f}';vista='dia';draw()">${DN[D(f).getUTCDay()]}<br>${+f.slice(8)}</th>`).join('')}</tr>
+ ${orden().map(t=>`<tr><td class="n">${esc(t.nom)}</td>${ds.map((f,i)=>{const c=celda(t,f,rs[i],sl);return `<td class="c ${c.cls}" onclick="editar('${t.id}','${f}')">${esc(c.txt)}</td>`}).join('')}</tr>`).join('')}
+ <tr><td class="n">Puestos sin cubrir</td>${ds.map((f,i)=>`<td class="falta">${cerr(f)?'':faltan(rs[i],sl).length||''}</td>`).join('')}</tr></table></div>
+ <p class="no">L libre · V vacaciones · B baja · P permiso · F festivo · ·s soplado · amarillo: cubre una categoría superior. Pulsa una casilla para cambiarla o un día para ver sus rutas.</p>`},
+dia(){const sl=slots(),r=calc(dia);
+ return `<div class="bar"><button onclick="dia=add(dia,-1);draw()">Anterior</button><input type="date" value="${dia}" onchange="dia=this.value||dia;draw()"><button onclick="dia=add(dia,1);draw()">Siguiente</button><button onclick="festivo()">${S.fest.includes(dia)?'Quitar festivo':'Marcar festivo'}</button><button onclick="print()">Imprimir / PDF</button></div>
+ <h3>${D(dia).toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'UTC'})}</h3>`+
+ (cerr(dia)?'<p>Domingo o festivo: no hay rutas asignadas.</p>':`<table>${sl.map(s=>{const t=S.w.find(t=>r[t.id]==s.id);
+ return `<tr><td class="n">${esc(s.nom)}</td><td class="${t?(t.cat<s.req?'sub':''):'falta'}"><select onchange="asignar('${s.id}',this.value)">${opt('','Sin cubrir',t?.id)}${orden().map(w=>{const v=r[w.id];return opt(w.id,w.nom+(AUS[v]?' ('+AUS[v]+')':''),t?.id)}).join('')}</select></td></tr>`}).join('')}</table>`)},
+trab(){const sl=slots(),w=week(HOY);
+ const fases=t=>t.tipo=='sem'?['lunes','martes','miércoles','jueves','viernes','sábado']:['lunes y martes','nada (próx. mié-jue)','miércoles y jueves','nada (próx. vie-sáb)','viernes y sábado','nada (próx. lun-mar)'];
+ return `<div class="bar"><button onclick="cambio(()=>S.w.push({id:uid(),nom:'Nuevo',cat:0,alta:HOY,tipo:'sem',fase:0,fija:''}))">Añadir trabajador</button></div><table><tr><th>Nombre</th><th>Categoría</th><th>Antigüedad desde</th><th>Descanso</th><th>Esta semana libra</th><th>Ruta fija</th><th></th></tr>
+ ${S.w.map(t=>{const e=(k,x='this.value')=>`onchange="ed('${t.id}','${k}',${x})"`;return `<tr><td><input value="${esc(t.nom)}" ${e('nom')}></td><td><select ${e('cat','+this.value')}>${CAT.map((c,i)=>opt(i,c,t.cat)).join('')}</select></td><td><input type="date" value="${t.alta}" ${e('alta')}></td>
+ <td><select ${e('tipo')}>${opt('sem','1 día cada semana',t.tipo)}${opt('alt','2 días, semanas alternas',t.tipo)}</select></td><td><select ${e('fase',`mod(+this.value-${w},6)`)}>${fases(t).map((l,i)=>opt(i,l,mod(t.fase+w,6))).join('')}</select></td>
+ <td><select ${e('fija')}>${opt('','Correturnos',t.fija)}${sl.map(s=>opt(s.id,s.nom,t.fija)).join('')}</select></td><td><button onclick="borrar('w','${t.id}')">Quitar</button></td></tr>`}).join('')}</table>`},
+rutas(){return `<div class="bar"><select id="nt">${Object.entries(TIPO).map(([k,v])=>opt(k,v[0])).join('')}</select><input id="nc" placeholder="Nombre corto (ej. BG2)"><button onclick="nueva()">Añadir ruta</button></div>
+ <table>${S.rutas.map(r=>`<tr><td>${esc(r.c)}</td><td>${TIPO[r.t][0]}</td><td><button onclick="borrar('rutas','${r.id}')">Quitar</button></td></tr>`).join('')}</table>`},
+aus(){return `<div class="bar"><select id="aw">${orden().map(t=>opt(t.id,t.nom)).join('')}</select><select id="at">${['V','B','P'].map(k=>opt(k,AUS[k])).join('')}</select>desde <input type="date" id="ad" value="${HOY}">hasta <input type="date" id="ah" value="${HOY}"><button onclick="ausencia()">Guardar ausencia</button></div>
+ <table>${S.aus.map((a,i)=>`<tr><td>${esc(S.w.find(t=>t.id==a.w)?.nom||'')}</td><td>${AUS[a.t]}</td><td>${a.de} a ${a.a}</td><td><button onclick="quitarAus(${i})">Quitar</button></td></tr>`).join('')}</table>`},
+copia(){return `<p>Los datos se guardan en este navegador. Descarga una copia cada semana.</p><button onclick="copia()">Descargar copia</button> <p>Recuperar una copia: <input type="file" accept=".json" onchange="restaurar(this.files[0])"></p><button onclick="vaciar()">Borrar los datos de ejemplo y empezar de cero</button>`}
+};
+function draw(){nav.innerHTML=Object.entries({mes:'Mes',dia:'Día',trab:'Trabajadores',rutas:'Rutas',aus:'Ausencias',copia:'Copia de seguridad'}).map(([k,l])=>`<button class="${k==vista?'on':''}" onclick="vista='${k}';draw()">${l}</button>`).join('');main.innerHTML=V[vista]()}
+function fijar(f,w,v){const m=S.man[f]=S.man[f]||{};v?m[w]=v:delete m[w];delete S.hist[f]}
+function editar(w,f){const t=S.w.find(t=>t.id==w);
+ dlg.innerHTML=`<p>${esc(t.nom)}, ${f}</p><select id="sel">${opt('','Automático')}${Object.entries(AUS).map(([k,l])=>opt(k,l)).join('')}${slots().map(s=>opt(s.id,s.nom)).join('')}</select> <button id="ok">Guardar</button> <button onclick="dlg.close()">Cancelar</button>`;
+ ok.onclick=()=>{const v=sel.value;const r=calc(f);
+  if(v.includes(':'))S.w.forEach(o=>{if(o.id!=w&&r[o.id]==v)delete (S.man[f]||{})[o.id]});
+  fijar(f,w,v);save();dlg.close();draw()};dlg.showModal()}
+function asignar(s,w){const r=calc(dia);S.w.forEach(t=>{if(r[t.id]==s&&t.id!=w)fijar(dia,t.id,'')});
+ if(w)fijar(dia,w,s);else delete S.hist[dia];save();draw()}
+function ed(id,k,v){cambio(()=>S.w.find(t=>t.id==id)[k]=v)}
+function borrar(l,id){if(confirm('¿Seguro que quieres quitarlo?'))cambio(()=>S[l]=S[l].filter(x=>x.id!=id))}
+function nueva(){const t=nt.value,c=nc.value.trim();if(c)cambio(()=>S.rutas.push({id:uid(),t,c}))}
+function limpiar(de,a){for(let f in S.hist)if(f>=de&&f<=a)delete S.hist[f]}
+function ausencia(){const a={w:aw.value,t:at.value,de:ad.value,a:ah.value};if(!a.de||a.a<a.de)return alert('Revisa las fechas');congelar();limpiar(a.de,a.a);S.aus.push(a);save();draw()}
+function quitarAus(i){const a=S.aus[i];congelar();limpiar(a.de,a.a);S.aus.splice(i,1);save();draw()}
+function festivo(){const i=S.fest.indexOf(dia);i<0?S.fest.push(dia):S.fest.splice(i,1);delete S.hist[dia];save();draw()}
+function excel(){if(!window.XLSX)return alert('Para descargar el Excel hace falta conexión a internet. Recarga la página.');
+ const sl=slots(),ds=dias(),rs=ds.map(calc);
+ const ws=XLSX.utils.aoa_to_sheet([['Trabajador',...ds.map(f=>DN[D(f).getUTCDay()]+' '+ +f.slice(8))],...orden().map(t=>[t.nom,...ds.map((f,i)=>celda(t,f,rs[i],sl).txt)])]);
+ ws['!cols']=[{wch:24},...ds.map(()=>({wch:7}))];const b=XLSX.utils.book_new();XLSX.utils.book_append_sheet(b,ws,mes);XLSX.writeFile(b,`cuadrante-${mes}.xlsx`)}
+function copia(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));a.download=`copia-cuadrante-${HOY}.json`;a.click()}
+async function restaurar(f){try{const x=JSON.parse(await f.text());if(!x.w||!x.rutas)throw 0;S=x;save();draw();alert('Copia recuperada')}catch(e){alert('Ese archivo no es una copia del cuadrante')}}
+function vaciar(){if(confirm('Se borrará todo. ¿Continuar?')){S={start:HOY,rutas:[],w:[],aus:[],man:{},hist:{},fest:[]};save();draw()}}
+congelar();draw();
+</script></body></html>
