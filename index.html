@@ -134,6 +134,12 @@ button.peligro:disabled{opacity:.4;cursor:not-allowed;background:#fff;color:#b32
 .fq label{display:block;margin:12px 0 4px;font-weight:600}.fq .campo{width:100%;font:inherit}
 #hojadia{display:none}
 .hj{border-collapse:collapse;width:100%;font-size:13px;margin-bottom:12px}.hj th,.hj td{border:1px solid #999;padding:6px 8px;text-align:left;vertical-align:top}.hj th{background:#e8ece3;cursor:default}
+.libre{overflow:visible;max-height:none}
+.libre table{width:100%}
+.libre th{top:calc(var(--fs)*3.5);cursor:help}
+tr.tot td{background:#e8ece3;font-weight:700}
+.z{color:#b9beb3}.nz{font-weight:700}
+@media(max-width:760px){.libre{overflow-x:auto}.libre th{position:static}}
 @media print{
  #vp{display:none!important}
  body.hoja main{display:none}body.hoja #hojadia{display:block}.hj{font-size:12px}
@@ -248,7 +254,7 @@ function inf(f){const r=calc(f),sl=slots(),c=cerr(f),falt=c?[]:faltan(r,sl);
  return {r,sl,c,falt,cub:sl.length-falt.length,aus:c?[]:act().filter(t=>AUS[r[t.id]]&&r[t.id]!='DC'),lib:c?[]:act().filter(t=>r[t.id]=='DC')}}
 function tira(fs){return `<div class="tira">${fs.map(f=>{const i=inf(f),k=i.c?'cer':i.falt.length?'mal':'ok';
  return `<button class="chip ${k} ${f==HOY?'hoyc':''}" title="${i.c?'Domingo o festivo':i.falt.length?i.falt.length+' sin cubrir':'Todo cubierto'}" onclick="dia='${f}';ir('dia')">${DN[D(f).getUTCDay()]}<b>${+f.slice(8)}</b>${i.falt.length?'<em>'+i.falt.length+'</em>':''}</button>`}).join('')}</div><p class="ley2">Verde: todo cubierto · Rojo: faltan puestos (el número dice cuántos) · Morado: domingo o festivo</p>`}
-const GRUPOS=[['Día a día',['hoy','dia','mes']],['Personas',['trab','aus','anual']],['Ajustes',['rutas','res','notas','copia']]];
+const GRUPOS=[['Día a día',['hoy','dia','mes']],['Personas',['trab','aus','anual','res']],['Ajustes',['rutas','notas','copia']]];
 const fc=f=>D(f).toLocaleDateString('es-ES',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
 const claves=()=>Object.keys(NAV).filter(k=>!LECTOR||['hoy','mes','dia','anual','res'].includes(k));
 const bj=()=>['hoy','dia','mes','anual'].filter(k=>claves().includes(k));
@@ -298,17 +304,34 @@ aus(){const l=S.aus.map((a,i)=>[a,i]).sort((x,y)=>x[0].de<y[0].de?1:x[0].de>y[0]
  return `<div class="bar"><b>Desde el día</b><input type="date" id="ad" value="${HOY}" aria-label="Día de inicio"><button class="on" onclick="faltaAlguien(ad.value||HOY)">Apuntar ausencia</button></div>
  <p class="ayuda">Pulsa el botón y te voy preguntando quién, por qué y cuántos días.</p>`+
  (l.length?`<div class="wrap"><table><tr><th>Trabajador</th><th>Motivo</th><th>Fechas</th><th></th></tr>${l.map(([a,i])=>`<tr><td style="text-align:left">${esc(S.w.find(t=>t.id==a.w)?.nom||'')}</td><td><span class="pill ${a.t}">${esc(AUS[a.t]||a.t)}</span></td><td>${a.a>a.de?fc(a.de)+' al '+fc(a.a):fc(a.de)}${a.de<=HOY&&HOY<=a.a?' <b>· ahora</b>':''}</td><td><button onclick="quitarAus(${i})">Quitar</button></td></tr>`).join('')}</table></div>`:'<div class="card">No hay ausencias apuntadas.</div>')},
-res(){const k=Object.keys(AUS),f=filas();
- return `<div class="bar">${selMes()}<select onchange="anual=+this.value;draw()">${opt(0,'Solo este mes',anual)}${opt(1,'Todo el año',anual)}</select><button onclick="excelRes()">Excel</button><button onclick="print()">Imprimir / PDF</button></div><h2 class="no">Resumen ${anual?mes.slice(0,4):mes.slice(5)+'/'+mes.slice(0,4)}</h2><p class="ayuda">Cuenta hasta hoy, desde que se empezó a usar la web.</p>
- <div class="wrap"><table><tr>${f[0].map(h=>`<th>${h}</th>`).join('')}</tr>${f.slice(1).map(r=>`<tr>${r.map((v,i)=>i?`<td>${v}</td>`:`<td class="n">${esc(v)}</td>`).join('')}</tr>`).join('')}</table></div>`},
+res(){const R=resumen(),y=R.y,k=R.keys,c=R.c,span=k.length+1,
+ cel=(v,q)=>`<td class="${v?(['E','A','F','P'].includes(q)?q:'nz'):'z'}">${v||'·'}</td>`,
+ nom=t=>`<td class="n" title="Ver su calendario anual" onclick="ay=${+y};verAnual('${t.id}')">${esc(t.nom)}</td>`;
+ let h=`<div class="bar">${anual?selAnio():selMes()}<button class="${anual?'':'on'}" onclick="anual=0;draw()">Mes</button><button class="${anual?'on':''}" onclick="anual=1;draw()">Año</button><button onclick="excelRes()">Excel</button><button onclick="print()">Imprimir / PDF</button></div>
+ <h2 class="no">Resumen ${anual?y:mesT(mes)}</h2>`;
+ if(R.desde>R.hasta)h+=`<div class="card">Este periodo todavía no ha empezado: el resumen cuenta hasta hoy.</div>`;
+ else{
+  const ausT=['E','A','F','P'].reduce((a,q)=>a+R.tot[q],0);
+  h+=`<p class="ayuda">Cuenta del ${fc(R.desde)} al ${fc(R.hasta)} (hasta hoy). Las vacaciones cuentan días naturales, igual que en el Calendario anual. Pulsa un nombre para ver su calendario.</p>
+  <div class="stats"><div class="st"><b>${R.st.serv}</b><span>Días de servicio contados</span></div><div class="st ${R.st.falt?'mal':'ok'}"><b>${R.st.falt}</b><span>Puestos sin cubrir${R.st.dfalt?' (en '+R.st.dfalt+' días)':''}</span></div><div class="st"><b>${ausT}</b><span>Días de enfermedad, accidente, falta o permiso</span></div><div class="st"><b>${R.tot.sup}</b><span>Días cubriendo un puesto superior</span></div></div>
+  <div class="wrap libre"><table><tr><th>Trabajador</th>${k.map(q=>`<th title="${esc(RCAB[q][1])}">${RCAB[q][0]}</th>`).join('')}</tr>
+  ${R.grupos.map(g=>`<tr><td class="gr" colspan="${span}"><span>${g.nom} (${g.ws.length})</span></td></tr>`+g.ws.map(t=>`<tr>${nom(t)}${k.map(q=>cel(c[t.id][q],q)).join('')}</tr>`).join('')).join('')}
+  <tr class="tot"><td class="n">Total</td>${k.map(q=>`<td>${R.tot[q]}</td>`).join('')}</tr></table></div>
+  <p class="ayuda" style="margin-top:8px"><b>Trabajados</b>: días con ruta asignada. <b>Puesto superior ▲</b>: días que ha cubierto un puesto de categoría superior (ya incluidos en Trabajados). <b>Sin ruta</b>: días de servicio sin ruta ni ausencia.</p>`}
+ if(anual){const yn=+y,SA=saldoAnio(orden(),yn),cs=['DC','V','PFV'];
+  const celS=(o,q)=>o.tot?`<td><b>${o.u[q]}</b> de ${o.tot[q]}<br><small class="${o.tot[q]-o.u[q]<0?'falta':'mute'}">${o.tot[q]-o.u[q]<0?'se pasa en '+(o.u[q]-o.tot[q]):'quedan '+(o.tot[q]-o.u[q])}</small></td>`:`<td class="${o.u[q]?'nz':'z'}">${o.u[q]||'·'}</td>`;
+  h+=`<h3 style="margin-top:24px">Saldo del año ${y}</h3><p class="ayuda">${yn>=BASE?'Cuenta el año entero, incluido lo ya planificado, y suma lo que se arrastra de años anteriores. Es el mismo cálculo del Calendario anual.':'Días usados en el año, incluido lo ya planificado. El saldo con cupos empieza en '+BASE+'.'}</p>
+  <div class="wrap libre"><table><tr><th>Trabajador</th>${cs.map(q=>`<th>${NOMC[q]} (${q})</th>`).join('')}</tr>
+  ${[2,1,0].map(g=>{const l=SA.filter(o=>o.t.cat==g);return l.length?`<tr><td class="gr" colspan="4"><span>${CATP[g]} (${l.length})</span></td></tr>`+l.map(o=>`<tr>${nom(o.t)}${cs.map(q=>celS(o,q)).join('')}</tr>`).join(''):''}).join('')}</table></div>`}
+ return h},
 notas(){const l=lista();return '<h2>Sugerencias</h2><p class="ayuda">Lo que se quiera cambiar o mejorar de la web.</p><div class="bar"><button class="on" onclick="notas()">Escribir una sugerencia</button></div>'+(l.length?`<div class="wrap"><table>${l.map((x,i)=>`<tr><td>${x.f}</td><td style="text-align:left;white-space:pre-wrap;max-width:700px">${esc(x.t)}</td><td><button onclick="quitarNota(${i})">Hecha, borrar</button></td></tr>`).reverse().join('')}</table></div>`:'<p>Todavía no hay sugerencias.</p>')},
 copia(){return `<div class="card"><h3>Copia de seguridad</h3><p style="margin-top:0">Descarga una copia cada semana. «Recuperar» sustituye todos los datos.</p><button class="on" onclick="copia()">Descargar copia</button><p>Recuperar una copia: <input type="file" accept=".json" onchange="restaurar(this.files[0])"></p></div><div class="card zona"><h3>Zona peligrosa</h3><p class="ayuda" style="margin-top:0">Borra trabajadores, rutas, ausencias y todo el historial. No se puede deshacer.</p><button class="peligro" onclick="vaciar()">Borrar todo y empezar de cero</button></div>`}
 };
 let tw='',ay=+add(HOY,60).slice(0,4),todos=false;
 function verAnual(id){tw=id;todos=false;ir('anual')}
 const CUPO={DC:47,V:34,PFV:2},BASE=2027;
-function diaA(t,f){if(f<S.start)return '';
- let v=calc(f)[t.id]||'';
+function diaA(t,f,r){if(f<S.start)return '';
+ let v=(r||calc(f))[t.id]||'';
  const vac=S.aus.some(a=>a.w==t.id&&a.t=='V'&&a.de<=f&&f<=a.a);
  if(vac&&['','V','D','FE'].includes(v))v=!cerr(f)&&libra(t,f)?'DCV':'V';
  return v.includes(':')||v=='D'||v=='FE'?'':v}
@@ -345,7 +368,7 @@ function ir(k){vista=k;draw();scrollTo(0,0)}
 function draw(){const ks=claves(),b=bj(),resto=ks.filter(k=>!b.includes(k));
  nav.innerHTML=GRUPOS.map(([t,l])=>{const q=l.filter(k=>ks.includes(k));return q.length?`<div class="ng"><span class="ngt">${t}</span><div class="ngb">`+q.map(k=>`<button class="${k==vista?'on':''}" onclick="ir('${k}')">${NAV[k][0]} ${NAV[k][1]}</button>`).join('')+'</div></div>':''}).join('')+`<div class="ng"><span class="ngt">Enlaces</span><div class="ngb"><button onclick="window.open('https://www.google.com/maps')">Google Maps</button></div></div>`;
  tab.innerHTML=b.map(k=>`<button class="${k==vista?'on':''}" onclick="ir('${k}')"><span>${NAV[k][0]}</span>${k=='anual'?'Anual':NAV[k][1]}</button>`).join('')+(resto.length?`<button class="${b.includes(vista)?'':'on'}" onclick="mas()"><span>⋯</span>Más</button>`:'');
- const tt=vista=='mes'?mesT(mes):vista=='dia'?fl(dia):NAV[vista][1];
+ const tt=vista=='mes'?mesT(mes):vista=='dia'?fl(dia):vista=='res'?'Resumen '+(anual?mes.slice(0,4):mesT(mes)):NAV[vista][1];
  ph.innerHTML=`<div class="phl">${LOGO}<div><b>Planilla mensual</b></div></div><div class="phr">${esc(tt)}<br><small>Impreso el ${new Date().toLocaleDateString('es-ES')}</small></div>`;
  document.body.classList.toggle('vanual',vista=='anual');document.body.classList.remove('hoja');
  main.innerHTML=V[vista]();und.style.display=!LECTOR&&pila.length?'':'none';if(vista=='rutas')marcarPlanos()}
@@ -502,10 +525,37 @@ async function verPlano(id,fe){const r=S.rutas.find(r=>r.id==id),k=clave(r.c),c=
   else if(a=='fit')fit();
   else centro(a=='mas'?1.4:1/1.4)};
  fit();pinta()}
-function filas(){const de=anual?mes.slice(0,4)+'-01-01':mes+'-01',fin=anual?mes.slice(0,4)+'-12-31':mes+'-31',k=Object.keys(AUS),c={};
- for(let f=de>S.start?de:S.start;f<=fin&&f<=HOY;f=add(f,1)){const r=calc(f);for(const t of orden()){const x=c[t.id]=c[t.id]||{};let v=r[t.id]||'sin';if(v.includes(':'))v='tr';x[v]=(x[v]||0)+1}}
- return [['Trabajador','Trabajados',...k.map(i=>AUS[i]),'Sin ruta'],...orden().map(t=>[t.nom,...['tr',...k,'sin'].map(i=>c[t.id]?.[i]||0)])]}
-function excelRes(){if(!window.XLSX)return alert('Hace falta internet');const b=XLSX.utils.book_new(),w=XLSX.utils.aoa_to_sheet(filas());w['!cols']=[{wch:34}];XLSX.utils.book_append_sheet(b,w,'Resumen');XLSX.writeFile(b,'resumen.xlsx')}
+const RCAB={tr:['Trabajados','Días con ruta asignada'],sup:['Puesto superior ▲','Días que ha cubierto un puesto de categoría superior'],DC:['Descansos',AUS.DC],V:['Vacaciones',AUS.V],E:['Enfermo',AUS.E],A:['Accidente',AUS.A],F:['Falta',AUS.F],P:['Permiso',AUS.P],PFV:['Perm. frac. vac.',AUS.PFV],sin:['Sin ruta','Días de servicio sin ruta ni ausencia']};
+function resumen(){
+ const y=mes.slice(0,4),de=anual?y+'-01-01':mes+'-01',fin=anual?y+'-12-31':mes+'-31',
+  desde=de>S.start?de:S.start,hasta=fin<HOY?fin:HOY,ws=orden(),sl=slots(),
+  keys=['tr','sup','DC','V','E','A','F','P','PFV','sin'],cnt=['DC','V','E','A','F','P','PFV'],c={},st={serv:0,falt:0,dfalt:0},tot={};
+ keys.forEach(q=>tot[q]=0);ws.forEach(t=>{c[t.id]={};keys.forEach(q=>c[t.id][q]=0)});
+ for(let f=desde;f<=hasta;f=add(f,1)){const r=calc(f);
+  if(!cerr(f)){st.serv++;const n=faltan(r,sl).length;st.falt+=n;if(n)st.dfalt++}
+  ws.forEach(t=>{const x=c[t.id],val=r[t.id]||'';
+   if(val.includes(':')){x.tr++;const q=sl.find(z=>z.id==val);if(q&&t.cat<q.req)x.sup++}
+   else if(!val)x.sin++;
+   let v=diaA(t,f,r);if(v=='DCV')v='V';if(cnt.includes(v))x[v]++})}
+ ws.forEach(t=>keys.forEach(q=>tot[q]+=c[t.id][q]));
+ return {y,desde,hasta,keys,c,tot,st,grupos:[2,1,0].map(k=>({k,nom:CATP[k],ws:ws.filter(t=>t.cat==k)})).filter(g=>g.ws.length)}}
+function usadosAll(y){const ws=act(),o={};ws.forEach(t=>o[t.id]={DC:0,V:0,PFV:0});
+ for(let f=y+'-01-01';f.startsWith(y+'-');f=add(f,1)){if(f<S.start)continue;const r=calc(f);ws.forEach(t=>suma(o[t.id],diaA(t,f,r)))}
+ return o}
+function saldoAnio(ws,yn){const UA={};for(let yy=Math.min(BASE,yn);yy<=yn;yy++)UA[yy]=usadosAll(yy);
+ return ws.map(t=>{const o={t,u:UA[yn][t.id]};
+  if(yn>=BASE){o.tot={};for(const q in CUPO){let c=+t['p'+q]||0;for(let yy=BASE;yy<yn;yy++)c+=CUPO[q]-UA[yy][t.id][q];o.tot[q]=CUPO[q]+c}}
+  return o})}
+function selAnio(){const y=+mes.slice(0,4),hy=+HOY.slice(0,4),ys=[...new Set([hy-1,hy,hy+1,y])].sort();
+ return `<button onclick="mes=(${y-1})+mes.slice(4);draw()" aria-label="Año anterior">‹</button><select aria-label="Año" onchange="mes=this.value+mes.slice(4);draw()">${ys.map(a=>opt(a,a,y)).join('')}</select><button onclick="mes=(${y+1})+mes.slice(4);draw()" aria-label="Año siguiente">›</button><button onclick="mes=HOY.slice(0,7);draw()">Este año</button>`}
+function excelRes(){if(!window.XLSX)return alert('Hace falta internet');const R=resumen(),b=XLSX.utils.book_new(),rows=[['Trabajador',...R.keys.map(q=>RCAB[q][0])]];
+ R.grupos.forEach(g=>{rows.push([g.nom.toUpperCase()]);g.ws.forEach(t=>rows.push([t.nom,...R.keys.map(q=>R.c[t.id][q])]))});
+ rows.push(['TOTAL',...R.keys.map(q=>R.tot[q])]);
+ const w=XLSX.utils.aoa_to_sheet(rows);w['!cols']=[{wch:30},...R.keys.map(()=>({wch:16}))];XLSX.utils.book_append_sheet(b,w,'Resumen');
+ if(anual){const yn=+R.y,SA=saldoAnio(orden(),yn),r2=[['Trabajador','Descansos usados','Descansos total','Vacaciones usadas','Vacaciones total','Permisos frac. usados','Permisos frac. total']];
+  SA.forEach(o=>r2.push([o.t.nom,o.u.DC,o.tot?o.tot.DC:'',o.u.V,o.tot?o.tot.V:'',o.u.PFV,o.tot?o.tot.PFV:'']));
+  const w2=XLSX.utils.aoa_to_sheet(r2);w2['!cols']=[{wch:30},...Array(6).fill({wch:20})];XLSX.utils.book_append_sheet(b,w2,'Saldo')}
+ XLSX.writeFile(b,`resumen-${anual?R.y:mes}.xlsx`)}
 function modoLector(){
  window.editar=()=>{};
  ['asignar','asignarF','ed','borrar','editarRuta','guardarRuta','quitarRuta','cargarS12','quitarAus','festivo','restaurar','vaciar','guardarNotas','quitarNota','cambio','copia','rellenarMes','vaciarMes','faltaAlguien','finAus','deshacer'].forEach(n=>window[n]=()=>{alert('Solo lectura: no puedes hacer cambios.');draw()});
