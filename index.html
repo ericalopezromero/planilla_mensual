@@ -403,7 +403,7 @@ async function verPlano(id){const r=S.rutas.find(r=>r.id==id),k=clave(r.c),c=cal
   const x=p%W,y=(p/W)|0;if(x>W*.5&&y>H*.86)continue;
   const h=60*(M==R?((G-B)/d+6)%6:M==G?(B-R)/d+2:(R-G)/d+4);
   lab[p]=h>=40&&h<75?1:h>=75&&h<165?3:h>=165&&h<262?2:h>=262&&h<305?4:0}
- const pinta=()=>{for(let p=0,i=0;p<lab.length;p++,i+=4){const l=lab[p];if(!l)continue;const q=vis[l]?1:.12;o[i]=255-(255-od[i])*q;o[i+1]=255-(255-od[i+1])*q;o[i+2]=255-(255-od[i+2])*q}g.putImageData(out,0,0);
+ const pinta=()=>{for(let p=0,i=0;p<lab.length;p++,i+=4){const l=lab[p];if(!l)continue;const q=vis[l]?1:0;o[i]=255-(255-od[i])*q;o[i+1]=255-(255-od[i+1])*q;o[i+2]=255-(255-od[i+2])*q}g.putImageData(out,0,0);
   v.querySelectorAll('.fl').forEach(b=>{const on=vis[b.dataset.g];b.classList.toggle('on',!!on);b.classList.toggle('off',!on);b.setAttribute('aria-pressed',!!on)});
   v.querySelectorAll('.gr2').forEach(b=>b.classList.toggle('off',!vis[b.dataset.g]))};
  let z=1,z0=1,tx=0,ty=0;const apply=()=>cv.style.transform=`translate(${tx}px,${ty}px) scale(${z})`;
