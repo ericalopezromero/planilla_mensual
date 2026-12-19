@@ -343,7 +343,7 @@ aus(){
  l.forEach(x=>{const ahora=af.p=='prox'&&x.a.de<=HOY&&HOY<=x.a.a,k=ahora?'En curso ahora':mesT(x.a.de.slice(0,7));
   if(k!=g){g=k;filas+=`<tr><td class="gr" colspan="5"><span>${k}</span></td></tr>`}
   filas+=fila(x)});
- return `<div class="bar"><b>Desde el día</b><input type="date" id="ad" value="${HOY}" aria-label="Día de inicio"><button class="on" onclick="faltaAlguien(ad.value||HOY)">Apuntar ausencia</button><button onclick="abrirLote()">Añadir varias a la vez</button>${vacPend().length?'<button onclick="cargarVac27()">Cargar vacaciones de abril a septiembre 2027</button>':''}</div>
+ return `<div class="bar"><b>Desde el día</b><input type="date" id="ad" value="${HOY}" aria-label="Día de inicio"><button class="on" onclick="faltaAlguien(ad.value||HOY)">Apuntar ausencia</button><button onclick="abrirLote()">Añadir varias a la vez</button>${vacPend().length?'<button onclick="cargarVac27()">Cargar vacaciones 2027</button>':''}</div>
  <p class="ayuda">Pulsa el botón y te voy preguntando quién, por qué y cuántos días.</p>
  <div class="bar"><select aria-label="Trabajador" onchange="af.w=this.value;draw()">${opt('','Todos los trabajadores',af.w)}${[2,1,0].map(k=>{const q=S.w.filter(t=>t.cat==k).sort(porAnt);return q.length?`<optgroup label="${CATP[k]}">`+q.map(t=>opt(t.id,t.nom,af.w)).join('')+'</optgroup>':''}).join('')}</select>
  <select aria-label="Motivo" onchange="af.t=this.value;draw()">${opt('','Todos los motivos',af.t)}${tipos.map(k=>opt(k,AUS[k]||k,af.t)).join('')}</select>
@@ -471,7 +471,14 @@ const VAC27=[
  {mat:'4250',n:['zanoguera'],de:'2027-07-01',a:'2027-07-31'},
  {mat:'4795',n:['jesus','rodriguez'],de:'2027-08-02',a:'2027-08-31'},
  {mat:'3253',n:['faustino'],de:'2027-09-01',a:'2027-09-30'},
- {mat:'4623',n:['javier','garcia'],de:'2027-09-01',a:'2027-09-30'}];
+ {mat:'4623',n:['javier','garcia'],de:'2027-09-01',a:'2027-09-30'},
+ {mat:'4250',n:['zanoguera'],de:'2027-02-03',a:'2027-02-07'},
+ {mat:'4795',n:['jesus','rodriguez'],de:'2027-02-23',a:'2027-02-28'},
+ {mat:'3253',n:['faustino'],de:'2027-03-02',a:'2027-03-07'},
+ {mat:'4623',n:['javier','garcia'],de:'2027-03-16',a:'2027-03-21'},
+ {mat:'4045',n:['pedro','blanco'],de:'2027-10-25',a:'2027-10-31'},
+ {mat:'4677',n:['amigo'],de:'2027-11-08',a:'2027-11-14'},
+ {mat:'4747',n:['jaime','manera'],de:'2027-11-22',a:'2027-11-28'}];
 function buscaW(v){const m=S.w.filter(t=>t.mat&&String(t.mat).trim()==v.mat);if(m.length==1)return m[0].id;
  const q=S.w.filter(t=>v.n.every(p=>sinAc(t.nom).includes(p)));return q.length==1?q[0].id:''}
 const vacPend=()=>VAC27.filter(v=>{const w=buscaW(v);return !(w&&S.aus.some(a=>a.w==w&&a.t=='V'&&a.de==v.de&&a.a==v.a))});
