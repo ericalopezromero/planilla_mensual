@@ -504,7 +504,7 @@ const FIJAS=[
  ['4577','Fco Lopez','R-4/12A'],['4789','Joana Marti','BP2-12A-s'],['4784','Rosa Lopez','R-2/12A'],['4790','Montse Munne','BP3-12A-s'],
  ['4846','Manuel Parra','R-7/12B'],['5076','Gero Canaves','R-2/12B'],['4861','Victor García','BP2-12B-s'],['4892','J.M. Miro','R-8/12B'],
  ['5062','Sandra Nieto','LIST'],['5137','Rafa Garramuño','BP3-12B-s'],['5180','Carmen Bujosa','R-1/12B'],['5230','Lorena Ruiz','R-3/12A'],
- ['5835','Ruth Guerrero','BP1-12A-s'],['5875','Elena Mª Mingorance','R-3/12B']];
+ ['2584','Silverio Vivo','R-1/12A'],['5835','Ruth Guerrero','BP1-12A-s'],['5875','Elena Mª Mingorance','R-3/12B']];
 const nn=x=>sinAc(x).replace(/\(.*?\)/g,'').replace(/[^a-z ]/g,' ').replace(/\s+/g,' ').trim();
 function buscaF(f){const n=nn(f[1]);
  let q=S.w.filter(t=>nn(t.nom)==n);if(q.length==1)return q[0];
@@ -523,8 +523,12 @@ function pintaFijas(){const sl=slots(),
  oS=v=>'<option value="">— ninguno —</option>'+sl.map(q=>opt(q.id,q.nom,v)).join('');
  dlg.innerHTML=`<div class="fq lote"><h2>Rutas fijas</h2><p class="ayuda" style="margin-top:0">Revisa cada fila. Cuando el trabajador esté de servicio saldrá siempre en ese puesto; en descansos, ausencias, domingos y festivos no. Los que no tienen puesto en la web se quedan sin ruta fija: crea esa ruta en la pestaña Rutas y vuelve a abrir esto.</p>
  ${fj.map((x,i)=>`<div class="lrow frow"><div><b>${esc(x.f[1])}</b><br><small class="mute">Excel: ${esc(x.f[2])}</small></div><select aria-label="Trabajador" onchange="fj[${i}].w=this.value;refrescaFija(${i})">${oW(x.w)}</select><select aria-label="Puesto en la web" onchange="fj[${i}].s=this.value;refrescaFija(${i})">${oS(x.s)}</select><span class="mute" id="fe${i}">${estFija(x)}</span></div>`).join('')}
- <p style="margin-top:14px"><button class="on" id="fap" onclick="aplicarFijas()">Aplicar (${fj.filter(x=>estFija(x)=='Se pondrá').length})</button> <button onclick="dlg.close()">Cancelar</button></p></div>`;
+ <p style="margin-top:14px"><button class="on" id="fap" onclick="aplicarFijas()">Aplicar (${fj.filter(x=>estFija(x)=='Se pondrá').length})</button> ${faltanFijas().length?`<button onclick="crearRutasFijas()">Crear las rutas que faltan (${faltanFijas().length})</button> `:''}<button onclick="dlg.close()">Cancelar</button></p></div>`;
  if(!dlg.open)dlg.showModal()}
+const faltanFijas=()=>{const m={};fj.forEach(x=>{if(x.s)return;const c=String(x.f[2]).trim().replace(/-s$/i,'').replace(/\s*-\s*12A$/i,'');if(/\s-\s/.test(c)||!/^(BP\d|BL\d|SVP\d|R-?\d)/i.test(c))return;m[normR(c)]=c});return Object.values(m)};
+function crearRutasFijas(){const f=faltanFijas();if(!f.length)return;if(!confirm('Se crearán estas rutas: '+f.join(', ')+'. Cada una es un puesto más a cubrir cada día. ¿Continuar?'))return;
+ cambio(()=>f.forEach(c=>S.rutas.push({id:uid(),c,t:/^BP/i.test(c)?'bg':/^BL/i.test(c)?'bp':/^SVP/i.test(c)?'pa':'bm'})));
+ fj.forEach(x=>{if(!x.s)x.s=resuelveRuta(x.f[2])});pintaFijas()}
 function aplicarFijas(){const sl=slots(),l=fj.filter(x=>estFija(x)=='Se pondrá');
  if(!l.length){dlg.close();return alert('No hay nada nuevo que aplicar.')}
  const m={};S.w.forEach(t=>{if(t.fija)(m[t.fija]=m[t.fija]||[]).push(t.id)});
@@ -560,7 +564,7 @@ function vaciar(){fq(`<h2>Borrar todo</h2><p>Se borrarán trabajadores, rutas, a
 function leyenda(){return '<div class="ley">'+Object.entries(AUS).map(([k,l])=>`<span class="${k}"><b>${k}</b>${l}</span>`).join('')+'<span class="sub"><b>▲</b>Cubre un puesto superior</span><span class="D"><b>Morado</b>Domingo o festivo</span><span><b>·s</b>Soplado</span></div>'}
 const plano=r=>r&&/^https:\/\//.test(r.url||'')?`<button onclick="window.open(S.rutas.find(x=>x.id=='${r.id}').url)">Mi mapa</button>`:'';
 const CALLES={R1:{d:'Cid',i:'Vell de Sineu (este), Duc de Rubí, Rocinante, Jaume Bujosa, Garbell (este), Plató (este), Sor Patrocini, Blatera, Marqués de Tenerife, Muntanya',p:'Vell de Sineu (oeste), Civada, Ordi, Xeixa, Margalida Monlau, Segadors, Garbell (oeste), Plató (oeste), Batre, Andorra'},R2:{"d": "Cid, plaza Prevere Bartomeu Font", "i": "Civada, Ordi, Era, Babieca, Felanitx, Andorra, Margalida Monlau, Maria Anna Bonafé, Escola Nacional (oeste), Lleó XIII (oeste), Sant Joan de la Creu (oeste), Llorenç Frau (oeste)", "p": "Escola Nacional (este), Lleó XIII (este), Sant Joan de la Creu (este), Llorenç Frau (este), Blatera, Marqués de Tenerife, Muntanya"},R3:{"d": "Cid", "i": "Oeste: Faust Bonafé, Esperanto, Bartomeu Oliver, Manacor, Era, Babieca, Felanitx, Andorra, Margalida Monlau, Maria Anna Bonafé, Terol (en Manacor hay una papelera de solo vaciar)", "p": "Este: Faust Bonafé, Esperanto, Bartomeu Oliver de Can Tunis, Soldado Moll Corro, Miquel Salvà Duran, Cabot Hércules, Blatera, Marqués de Tenerife, Muntanya, Manacor"},R4:{"d": "", "i": "Milana, Muntanya, Pinsà, Tord, Agró, Cadernera, Terrola, Puput, Tudó, Rupit, Andreu Bibiloni, Son Majoral, Cid, Vell de Sineu, Diamant, Topazi, Maragda, Safir, Hospital Son Llàtzer", "p": "Puig Major, Puig de la Mola, Puig del Romaní, Puig de Son Ametler, Puig Gros, Puig de l’Ofre, Puig de la Cova Negra, Can Burell, Puig de l’Àguila, Puig de les Bruixes, Puig Tomir, Puig de na Franquesa"},R5:{"d": "Castillejos, Guasp, Siurell, Rafael Moger, Son Fondo, Lepanto, San Marino, Gandía, Covadonga, plaza de Joan Daurer", "i": "", "p": ""},R6:{"d": "Ma-30 (junto a Levante), Gavella, Cardenal Rossell y la isleta", "i": "", "p": ""},BP1:{"d": "Joan Maragall, Portitxol, Bartomeu Barceló i Mir, Vicari Joaquim Fuster, Born del Molinar, Sirena y calles cortas de al lado", "i": "Erwin Hubert, Sant Marçal, Estanislao de Kostka Aguiló, Josep Maria Camps i Palau, Son Orpí, Cal Saul, Llucmajor (este), Joan Nicolau i Barceló, Son Fleixes, Cardenal Cerdà, Manuel Bordoy, Sant Tomàs d’Aquino, Església del Remei, Aurora Picornell, Palmera, Gràcia, Cortecera, Romaguer, Timó, Ventada, Santueri", "p": "Quito, Cuba, Ciutat de la Plata, Guayaquil, Medellín, Cali, Francesc Femenias, Antoni Picornell, Llucmajor (oeste)"},BP2:{"d": "Vicari Joaquim Fuster, Jaume Pomar Fuster, Miquel Fullana", "i": "Llucmajor (este), Cardenal Rossell, Illa de Rodes, Gruta, Cala, Golf de Biscaia, Golf d’Alacant, Golf de Cadis, Golf de Lleó, Golf d’Almeria, Ciutadella (este)", "p": "Llucmajor (oeste), Mateu de Malferit, Alga, Bilbao, Can Xado, Viver, Segura, Moragues, Josep Amengual, Adobería, Llorenç Campins, Bernat Visca, Ciutadella (oeste), Albarrasí, Sor Isabel Cifre, Sor Damià Reixach, Rector Jaume Vallès, Mariscal Bartomeu Gayman, calle 218"},BP3:{"d": "Cardenal Rossell, Josep Tarongí, Illes Pitiüses, Illa de Malta (norte), Bernat Rigo (tramo)", "i": "Illa de Rodes, Francesc Villalonga, Lluís Ripoll, Nadal Batle, Illa de Xipre, Illa de Còrsega, Xesc Forteza, Illa de Sicília, Illa del Malgrat, Illa de Malta, Jacob Sureda, José Vargas Ponce", "p": "Bernat Rigo, Miquel Forteza i Pinya, Vicente Tofiño, Francesc Frontera, Pare Guillem Caselles, Joan Daurer, José Vargas Ponce, Son Rossinyol, Xiprer"},BL1:{"d": "Illa d’Elba, Cala Gamba, Cardenal Rossell (tramo)", "i": "Trafalgar, Illa de Corfú, Can Fonoll, Minguela, Cristina Valls, Josep Mascaró i Passarius, Josep Marqués i Talet, Illa de Samos, Arapiles, Església, Malberti, puerto de Cala Gamba", "p": "Cardenal Rossell, Can Pastilla, Darwin, Son Fangos, Moisés, Salomó, Ester, Rut, Judit, Can Caimari, Can Cabrer, Sant Joan de Déu, Bailén, Cantabric"}};
-const clave=c=>{const k=c.toUpperCase().replace(/S?-?12A|RUTA|[\s\/-]/g,'');return /^\d$/.test(k)?'R'+k:k};
+const clave=c=>{const u=String(c).toUpperCase().replace(/[\s_.\/-]/g,'');if(u.includes('12B'))return '12B'+u.replace('12B','').replace(/^RUTA/,'').replace(/^R(?=\d)/,'');const k=c.toUpperCase().replace(/S?-?12A|RUTA|[\s\/-]/g,'');return /^\d$/.test(k)?'R'+k:k};
 const calles=r=>r.calles||CALLES[clave(r.c)]||{};
 const faltanRutas=()=>Object.keys(CALLES).filter(k=>!S.rutas.some(r=>clave(r.c)==k));
 const gid=i=>document.getElementById(i);
@@ -585,7 +589,7 @@ function guardarRuta(id){const c=gid('rc').value.trim(),t=gid('rt').value,u=gid(
 function quitarRuta(id){const r=S.rutas.find(x=>x.id==id);if(!r)return;
  if(!confirm('¿Quitar la ruta '+r.c+'? Dejará de haber que cubrirla desde hoy. Los días pasados no cambian.'))return;
  cambio(()=>{S.rutas=S.rutas.filter(x=>x.id!=id);Object.values(S.man).forEach(m=>{for(const w in m)if(String(m[w]).startsWith(id+':'))delete m[w]});S.w.forEach(w=>{if(w.fija&&String(w.fija).startsWith(id+':'))w.fija=''})});dlg.close()}
-function marcarPlanos(){planos().then(()=>document.querySelectorAll('[data-pl]').forEach(e=>{const ok=typeof PLANOS!='undefined'&&!!PLANOS[e.dataset.pl];e.querySelector('.verp').hidden=!ok;e.querySelector('.sinp').hidden=ok})).catch(()=>{})}
+function marcarPlanos(){planos().then(()=>document.querySelectorAll('[data-pl]').forEach(e=>{const ok=typeof PLANOS!='undefined'&&!!(PLANOS[e.dataset.pl]||PLANOS[e.dataset.pl+'_1']);e.querySelector('.verp').hidden=!ok;e.querySelector('.sinp').hidden=ok})).catch(()=>{})}
 function imprimirHoja(){const f=dia,i=inf(f),r=i.r,impar=D(f).getUTCDay()%2;let h='';
  if(i.c)h='<p><b>Domingo o festivo: no hay servicio.</b></p>';
  else{
@@ -606,19 +610,30 @@ function delDia(r,f){const c=calles(r),d=D(f).getUTCDay(),g=d%2?'L-X-V':'M-J-S',
  return `<div style="white-space:normal;font-weight:400;font-size:.85em;max-width:420px;margin-top:6px">${c.d?`<div><b>A diario:</b> ${esc(c.d)}</div>`:''}${h?`<div><b>Hoy (${g}):</b> ${esc(h)}</div>`:''}</div>`}
 function celdaPlano(r,primera){if(!r||!primera)return '';
  return `${MAPS[clave(r.c)]?`<button class="on" onclick="verPlano('${r.id}')">Ver plano</button> `:''}${plano(r)}${delDia(r,dia)}`}
-const MAPS={R1:'Carrer del Cid, Son Ferriol',R2:'Plaça Prevere Bartomeu Font, Son Ferriol',R3:'Carrer Faust Bonafé, Son Ferriol',R4:'Carrer Milana, Son Ferriol',R5:'Carrer Castillejos, Coll d en Rabassa',R6:'Carrer Gavella',BP1:'Portixol',BP2:'Es Molinar',BP3:'Coll d en Rabassa',BL1:'Cala Gamba'};
-let pp;const planos=()=>pp=pp||new Promise((ok,ko)=>{const e=document.createElement('script');e.src='planos.js';e.onload=ok;e.onerror=()=>{pp=null;e.remove();ko()};document.head.appendChild(e)});
-async function verPlano(id,fe){const r=S.rutas.find(r=>r.id==id),k=clave(r.c),c=calles(r),f=fe||dia,impar=D(f).getUTCDay()%2;
+const MAPS={R1:'Carrer del Cid, Son Ferriol',R2:'Plaça Prevere Bartomeu Font, Son Ferriol',R3:'Carrer Faust Bonafé, Son Ferriol',R4:'Carrer Milana, Son Ferriol',R5:'Carrer Castillejos, Coll d en Rabassa',R6:'Carrer Gavella',BP1:'Portixol',BP2:'Es Molinar',BP3:'Coll d en Rabassa',BL1:'Cala Gamba','12B1':'Carrer Bartomeu Riutort, Can Pastilla','12B2':'Can Pastilla, Palma','12B3':'Can Pastilla, Palma','12B4':'Les Meravelles, Palma','12B5':'Calafell, Palma',SVP1:'Es Molinar, Palma',SVP2:'Cala Gamba, Palma',SVP3:'Coll d en Rabassa, Palma','12B6':'Platja de Palma','12B7':'Sant Jordi, Palma','12B8':'Platja de Palma','12B9':'Platja de Palma','12BBP1':'Can Pastilla, Palma','12BBP2':'Platja de Palma','12BBP3':'Platja de Palma','12BBP4':'Platja de Palma','12BBP5':'Platja de Palma','12BBP6':'Platja de Palma','12BBP7':'Platja de Palma','12BSVP1':'Platja de Palma','12BSVP2':'Platja de Palma','12BSVP3':'Platja de Palma'};
+const DG3={1:1,4:1,2:2,5:2,3:3,6:3},N3={1:'Lunes y jueves',2:'Martes y viernes',3:'Miércoles y sábado'},VERANO=[6,9];/* meses de verano (de, a) */
+const esVer=f=>{const m=+f.slice(5,7);return m>=VERANO[0]&&m<=VERANO[1]};
+const VARP={'12B6':{p:d=>DG3[d]||1,n:N3},'12B8':{p:d=>d&&d%2==0?2:1,n:{1:'Lunes, miércoles y viernes',2:'Martes, jueves y sábado'}},'12BBP1':{p:(d,f)=>esVer(f)?2:1,n:{1:'Invierno',2:'Verano'},temp:1}};
+VARP['12BBP2']=VARP['12BBP3']=VARP['12BBP1'];
+VARP['12BSVP1']={p:(d,f)=>esVer(f)?2:1,n:{1:'Invierno',2:'Verano'},temp:1,solo:1};
+VARP['12BSVP2']=VARP['12BSVP1'];
+VARP['12BBP5']={p:d=>d||1,n:{1:'Lunes',2:'Martes',3:'Miércoles',4:'Jueves',5:'Viernes',6:'Sábado'},dia:1};
+let pp;const carga=(f,opc)=>new Promise((ok,ko)=>{const e=document.createElement('script');e.src=f;e.onload=ok;e.onerror=()=>{e.remove();opc?ok():ko()};document.head.appendChild(e)});
+const planos=()=>pp=pp||carga('planos.js').then(()=>carga('planos2.js',1)).catch(e=>{pp=null;throw e});
+async function verPlano(id,fe,pv){const r=S.rutas.find(r=>r.id==id),k0=clave(r.c),c=calles(r),f=fe||dia,impar=D(f).getUTCDay()%2,dw=D(f).getUTCDay(),V=VARP[k0],vp=V?(pv||V.p(dw,f)):0,k=vp?k0+'_'+vp:k0;
  try{await planos()}catch(e){return alert('No se encuentra el archivo planos.js. Súbelo junto a la web.')}
  const img=new Image();img.src=PLANOS[k];try{await img.decode()}catch(e){return alert('No se ha podido abrir el plano.')}
  document.getElementById('vp')?.remove();
  const res=calc(f),quien=S.w.filter(t=>String(res[t.id]||'').startsWith(r.id+':')).map(t=>t.nom).join(', ')||'Sin cubrir';
  const GR=[{n:1,nom:'A diario',col:'#f2e600',txt:c.d,hoy:1},{n:2,nom:'L-X-V',col:'#00dede',txt:c.i,hoy:impar},{n:3,nom:'M-J-S',col:'#12c912',txt:c.p,hoy:!impar},{n:4,nom:'Papeleras',col:'#b070c0',txt:'Son los cuadraditos morados del plano.',hoy:1}];
- const hoyVis=()=>({1:1,2:impar?1:0,3:impar?0:1,4:1});let vis=hoyVis();
+ const GRN={'12BBP6':'Dos veces al mes','12BBP7':'Una vez al mes'};if(GRN[k0]){GR.splice(2,1);GR[1]={n:2,nom:GRN[k0],col:'#00dede',txt:'',hoy:0}}
+ let ov=0;if((V&&(V.dia||V.solo))||['12BSVP3','12BBP4'].includes(k0))GR.splice(1,2);if(V&&!V.temp&&!V.dia){ov=1;const VN=V.n;GR[1]={n:2,nom:VN[1],col:'#00dede',txt:'',hoy:vp==1};GR[2]={n:3,nom:VN[2],col:'#12c912',txt:'',hoy:vp==2};if(VN[3])GR.splice(3,0,{n:5,nom:VN[3],col:'#ff9a3c',txt:'',hoy:vp==3})}
+ else if(V&&V.temp&&!V.solo&&vp==1){ov=1;const g=DG3[dw]||0;GR[1]={n:2,nom:N3[1],col:'#00dede',txt:'',hoy:g==1};GR[2]={n:3,nom:N3[2],col:'#12c912',txt:'',hoy:g==2};GR.splice(3,0,{n:5,nom:N3[3],col:'#ff9a3c',txt:'',hoy:g==3})}
+ const hoyVis=()=>{if(GRN[k0])return {1:1,2:1,3:1,4:1,5:1};const o={1:1,2:impar?1:0,3:impar?0:1,4:1,5:1};if(ov)GR.forEach(g=>{o[g.n]=g.n==1||g.n==4||g.hoy?1:0});return o};let vis=hoyVis();
  const v=document.createElement('div');v.id='vp';
  v.innerHTML=`<div class="top"><div><h2>${esc(r.c)}</h2><div class="sub2">${esc(fl(f))} · ${esc(quien)}</div></div><span class="sp"></span><button data-a="maps">Google Maps</button><button data-a="print">Imprimir</button><button class="on" data-a="x">Cerrar</button></div>
- <div class="filtros"><b>Ver:</b>${GR.map(g=>`<button class="fl" data-g="${g.n}" aria-pressed="true"><i style="background:${g.col}"></i>${g.nom}</button>`).join('')}<span class="sp"></span><button data-a="hoy">Solo lo de hoy</button><button data-a="todo">Todo</button><button data-a="menos" aria-label="Alejar">−</button><button data-a="mas" aria-label="Acercar">+</button><button data-a="fit">Ver entero</button></div>
- <div class="cuerpo"><div class="sc"><canvas></canvas></div><div class="lado"><h3>Hoy toca: ${GR.filter(g=>g.hoy&&g.n<4).map(g=>g.nom).join(' + ')}</h3>${GR.map(g=>`<div class="gr2" data-g="${g.n}" style="border-color:${g.col}"><b>${g.nom}</b>${g.hoy&&g.n<4?'<span class="hoy2">hoy</span>':''}<div>${esc(g.txt||'—')}</div></div>`).join('')}<p class="ayuda">Pulsa un color para mostrarlo u ocultarlo. Arrastra para mover el plano; rueda o pellizco para acercar.</p></div></div>`;
+ <div class="filtros"><b>Ver:</b>${GR.map(g=>`<button class="fl" data-g="${g.n}" aria-pressed="true"><i style="background:${g.col}"></i>${g.nom}</button>`).join('')}<span class="sp"></span>${vp?Object.keys(V.n).map(Number).map(n=>`<button data-a="pv${n}" ${n==vp?'class="on"':''}>Plano: ${V.n[n]}</button>`).join(''):''}<button data-a="hoy">Solo lo de hoy</button><button data-a="todo">Todo</button><button data-a="menos" aria-label="Alejar">−</button><button data-a="mas" aria-label="Acercar">+</button><button data-a="fit">Ver entero</button></div>
+ <div class="cuerpo"><div class="sc"><canvas></canvas></div><div class="lado"><h3>Hoy toca: ${GR.filter(g=>g.hoy&&g.n!=4).map(g=>g.nom).join(' + ')}</h3>${GR.map(g=>`<div class="gr2" data-g="${g.n}" style="border-color:${g.col}"><b>${g.nom}</b>${g.hoy&&g.n!=4?'<span class="hoy2">hoy</span>':''}<div>${esc(g.txt||'—')}</div></div>`).join('')}<p class="ayuda">Pulsa un color para mostrarlo u ocultarlo. Arrastra para mover el plano; rueda o pellizco para acercar.</p></div></div>`;
  document.body.appendChild(v);
  const sc=v.querySelector('.sc'),cv=v.querySelector('canvas'),g=cv.getContext('2d',{willReadFrequently:true}),W=img.naturalWidth,H=img.naturalHeight;
  cv.width=W;cv.height=H;g.drawImage(img,0,0);
@@ -626,8 +641,8 @@ async function verPlano(id,fe){const r=S.rutas.find(r=>r.id==id),k=clave(r.c),c=
  for(let p=0,i=0;p<lab.length;p++,i+=4){const R=od[i],G=od[i+1],B=od[i+2],M=Math.max(R,G,B),d=M-Math.min(R,G,B);if(d<35)continue;
   const x=p%W,y=(p/W)|0;if(x>W*.5&&y>H*.86)continue;
   const h=60*(M==R?((G-B)/d+6)%6:M==G?(B-R)/d+2:(R-G)/d+4);
-  lab[p]=h>=40&&h<75?1:h>=75&&h<165?3:h>=165&&h<262?2:h>=262&&h<305?4:0}
- const pinta=()=>{for(let p=0,i=0;p<lab.length;p++,i+=4){const l=lab[p];if(!l)continue;const q=vis[l]?1:0;o[i]=255-(255-od[i])*q;o[i+1]=255-(255-od[i+1])*q;o[i+2]=255-(255-od[i+2])*q}g.putImageData(out,0,0);
+  lab[p]=h>=10&&h<40?5:h>=40&&h<75?1:h>=75&&h<165?3:h>=165&&h<262?2:h>=262&&h<305?4:0}
+ const pinta=()=>{for(let p=0,i=0;p<lab.length;p++,i+=4){const l=lab[p];if(!l)continue;const q=vis[l]===0?0:1;o[i]=255-(255-od[i])*q;o[i+1]=255-(255-od[i+1])*q;o[i+2]=255-(255-od[i+2])*q}g.putImageData(out,0,0);
   v.querySelectorAll('.fl').forEach(b=>{const on=vis[b.dataset.g];b.classList.toggle('on',!!on);b.classList.toggle('off',!on);b.setAttribute('aria-pressed',!!on)});
   v.querySelectorAll('.gr2').forEach(b=>b.classList.toggle('off',!vis[b.dataset.g]))};
  let z=1,z0=1,tx=0,ty=0;const apply=()=>cv.style.transform=`translate(${tx}px,${ty}px) scale(${z})`;
@@ -648,15 +663,16 @@ async function verPlano(id,fe){const r=S.rutas.find(r=>r.id==id),k=clave(r.c),c=
   if(b.dataset.g){vis[b.dataset.g]=vis[b.dataset.g]?0:1;pinta();return}
   const a=b.dataset.a;
   if(a=='x')cerrar();
-  else if(a=='maps')window.open('https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(MAPS[k]+', Palma'));
+  else if(a=='maps')window.open('https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(MAPS[k0]+', Palma'));
   else if(a=='print'){const ppe=gid('planoprint');
-   ppe.innerHTML=`<div class="pph">${LOGO}<div><h2>${esc(r.c)}</h2><div>${esc(fl(f))} · ${esc(quien)}</div></div></div><div class="ppc"><div class="ppi"><img alt="Plano ${esc(r.c)}" src="${cv.toDataURL('image/png')}"></div><div class="pps">${GR.filter(g=>vis[g.n]).map(g=>`<div class="ppg" style="border-color:${g.col}"><b>${g.nom}</b>${g.hoy&&g.n<4?' (hoy)':''}<div>${esc(g.txt||'—')}</div></div>`).join('')}</div></div>`;
+   ppe.innerHTML=`<div class="pph">${LOGO}<div><h2>${esc(r.c)}</h2><div>${esc(fl(f))} · ${esc(quien)}</div></div></div><div class="ppc"><div class="ppi"><img alt="Plano ${esc(r.c)}" src="${cv.toDataURL('image/png')}"></div><div class="pps">${GR.filter(g=>vis[g.n]).map(g=>`<div class="ppg" style="border-color:${g.col}"><b>${g.nom}</b>${g.hoy&&g.n!=4?' (hoy)':''}<div>${esc(g.txt||'—')}</div></div>`).join('')}</div></div>`;
    document.body.classList.add('planop');
    const fin=()=>{document.body.classList.remove('planop');ppe.innerHTML='';removeEventListener('afterprint',fin)};
    addEventListener('afterprint',fin);
    const im=ppe.querySelector('img');(im.decode?im.decode():Promise.resolve()).catch(()=>{}).then(()=>print())}
+  else if(/^pv\d$/.test(a)){if(+a[2]!=vp){cerrar();verPlano(id,fe,+a[2])}}
   else if(a=='hoy'){vis=hoyVis();pinta()}
-  else if(a=='todo'){vis={1:1,2:1,3:1,4:1};pinta()}
+  else if(a=='todo'){vis={1:1,2:1,3:1,4:1,5:1};pinta()}
   else if(a=='fit')fit();
   else centro(a=='mas'?1.4:1/1.4)};
  fit();pinta()}
