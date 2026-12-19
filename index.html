@@ -244,9 +244,12 @@ function compSemana(f){const l=lunesDe(f);if(cacheC[l])return cacheC[l];
    perdidos.forEach(L=>{if(falta<=0)return;falta--;
     const cand=dias.filter(d=>ok(d)&&!S.hist[d]&&!libra(t,d)&&!(res[d]&&res[d].has(t.id))&&!ausen(t,d)&&!(S.man[d]&&S.man[d][t.id]));
     if(!cand.length)return;
+    // Solo UN descanso de compensación por festivo: el día libre más cercano ANTES o el más cercano DESPUÉS (el que tenga menos gente descansando; si empatan, el posterior).
+    const antes=cand.filter(d=>d<L).sort().pop(),desp=cand.filter(d=>d>L).sort()[0],pos=[antes,desp].filter(Boolean);
     const dist=d=>Math.abs(Math.round((D(d)-D(L))/864e5));
-    cand.sort((x,y)=>cont[x]-cont[y]||dist(x)-dist(y)||(x>y?-1:1));
-    const d=cand[0];(res[d]=res[d]||new Set).add(t.id);cont[d]++})})}
+    const lista=pos.length?pos:cand;
+    lista.sort((x,y)=>cont[x]-cont[y]||dist(x)-dist(y)||(x>y?-1:1));
+    const d=lista[0];(res[d]=res[d]||new Set).add(t.id);cont[d]++})})}
  return cacheC[l]=res}
 function calc(f){
  if(S.hist[f])return S.hist[f];
@@ -254,7 +257,7 @@ function calc(f){
  const cerrado=D(f).getUTCDay()==0?'D':S.fest.includes(f)?'FE':'';
  const cm=cerrado?null:compSemana(f)[f];
  act().forEach(t=>{const a=S.aus.find(a=>a.w==t.id&&a.de<=f&&f<=a.a);
-  let v=man[t.id]||(cerrado||(a?a.t:(libra(t,f)||(cm&&cm.has(t.id)))?'DC':''));
+  let v=man[t.id]=='T'?'':man[t.id]||(cerrado||(a?a.t:(libra(t,f)||(cm&&cm.has(t.id)))?'DC':''));
   if(v){res[t.id]=v;if(v.includes(':'))used.add(v)}});
  if(cerrado)return res;
  if(S.vacio&&S.vacio[f])return res;
@@ -426,7 +429,7 @@ function letra(d){fs=Math.max(14,Math.min(26,fs+d*2));try{localStorage.setItem('
 function salir(){location.reload()}
 function fijar(f,w,v){const m=S.man[f]=S.man[f]||{};v?m[w]=v:delete m[w];delete S.hist[f]}
 function editar(w,f){const t=S.w.find(t=>t.id==w);
- dlg.innerHTML=`<p><b>${esc(t.nom)}</b><br>${esc(fl(f))}</p><select id="sel">${opt('','Automático (lo decide la web)')}${Object.entries(AUS).map(([k,l])=>opt(k,l)).join('')}${slots().map(s=>opt(s.id,s.nom)).join('')}</select> <button id="ok" class="on">Guardar</button> <button onclick="dlg.close()">Cancelar</button>`;
+ dlg.innerHTML=`<p><b>${esc(t.nom)}</b><br>${esc(fl(f))}</p><select id="sel">${opt('','Automático (lo decide la web)')}${opt('T','Trabaja (quitar el descanso de este día)')}${Object.entries(AUS).map(([k,l])=>opt(k,l)).join('')}${slots().map(s=>opt(s.id,s.nom)).join('')}</select> <button id="ok" class="on">Guardar</button> <button onclick="dlg.close()">Cancelar</button>`;
  ok.onclick=()=>{const v=sel.value;const r=calc(f);
   if(v.includes(':'))S.w.forEach(o=>{if(o.id!=w&&r[o.id]==v)delete (S.man[f]||{})[o.id]});
   fijar(f,w,v);save();dlg.close();draw()};dlg.showModal()}
