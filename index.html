@@ -136,7 +136,8 @@ button.peligro:disabled{opacity:.4;cursor:not-allowed;background:#fff;color:#b32
 .hj{border-collapse:collapse;width:100%;font-size:13px;margin-bottom:12px}.hj th,.hj td{border:1px solid #999;padding:6px 8px;text-align:left;vertical-align:top}.hj th{background:#e8ece3;cursor:default}
 .libre{overflow:visible;max-height:none}
 .libre table{width:100%}
-.libre th{top:calc(var(--fs)*3.5);cursor:help}
+.libre th{top:calc(var(--fs)*3.5);cursor:default}.libre th[title]{cursor:help}
+tr.curso td,tr.curso td.n{background:#fffbe6}
 tr.tot td{background:#e8ece3;font-weight:700}
 .z{color:#b9beb3}.nz{font-weight:700}
 @media(max-width:760px){.libre{overflow-x:auto}.libre th{position:static}}
@@ -255,6 +256,7 @@ function inf(f){const r=calc(f),sl=slots(),c=cerr(f),falt=c?[]:faltan(r,sl);
 function tira(fs){return `<div class="tira">${fs.map(f=>{const i=inf(f),k=i.c?'cer':i.falt.length?'mal':'ok';
  return `<button class="chip ${k} ${f==HOY?'hoyc':''}" title="${i.c?'Domingo o festivo':i.falt.length?i.falt.length+' sin cubrir':'Todo cubierto'}" onclick="dia='${f}';ir('dia')">${DN[D(f).getUTCDay()]}<b>${+f.slice(8)}</b>${i.falt.length?'<em>'+i.falt.length+'</em>':''}</button>`}).join('')}</div><p class="ley2">Verde: todo cubierto · Rojo: faltan puestos (el número dice cuántos) · Morado: domingo o festivo</p>`}
 const GRUPOS=[['Día a día',['hoy','dia','mes']],['Personas',['trab','aus','anual','res']],['Ajustes',['rutas','notas','copia']]];
+let af={w:'',t:'',p:'prox'};
 const fc=f=>D(f).toLocaleDateString('es-ES',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
 const claves=()=>Object.keys(NAV).filter(k=>!LECTOR||['hoy','mes','dia','anual','res'].includes(k));
 const bj=()=>['hoy','dia','mes','anual'].filter(k=>claves().includes(k));
@@ -300,10 +302,26 @@ rutas(){const res=calc(HOY),sl=slots(),cer=cerr(HOY),impar=D(HOY).getUTCDay()%2;
  return `<div class="bar"><button class="on" onclick="editarRuta('')">Añadir ruta</button>${faltanRutas().length?'<button onclick="cargarS12()">Añadir las rutas del S-12A que faltan</button>':''}</div>
  <p class="ayuda">Cada ruta es un puesto que hay que cubrir cada día. Aquí ves quién la hace hoy y las calles que le tocan.</p>`+
  (gs.length?gs.map(g=>`<h3>${esc(TIPO[g.k][0])}</h3><div class="rutas">${g.l.map(ficha).join('')}</div>`).join(''):'<div class="card">Todavía no hay rutas. Pulsa «Añadir ruta».</div>')},
-aus(){const l=S.aus.map((a,i)=>[a,i]).sort((x,y)=>x[0].de<y[0].de?1:x[0].de>y[0].de?-1:0);
+aus(){
+ const cmp=(x,y)=>x.a.de<y.a.de?-1:x.a.de>y.a.de?1:0,nom=w=>S.w.find(t=>t.id==w)?.nom||'(trabajador eliminado)',
+  base=S.aus.map((a,i)=>({a,i})).filter(({a})=>(!af.w||a.w==af.w)&&(!af.t||a.t==af.t)),
+  pas=x=>x.a.a<HOY,nProx=base.filter(x=>!pas(x)).length,nPas=base.length-nProx,
+  l=base.filter(x=>af.p=='prox'?!pas(x):af.p=='pas'?pas(x):true).sort((x,y)=>af.p=='pas'?-cmp(x,y):cmp(x,y)),
+  tipos=[...new Set(S.aus.map(a=>a.t))],
+  dd=f=>Math.round((D(f)-D(HOY))/864e5),
+  fila=x=>{const a=x.a,ahora=a.de<=HOY&&HOY<=a.a,n=Math.round((D(a.a)-D(a.de))/864e5)+1,
+   est=ahora?'<b>En curso</b>':a.de>HOY?(dd(a.de)==1?'Mañana':'Dentro de '+dd(a.de)+' días'):'Terminada';
+   return `<tr class="${ahora?'curso':''}"><td class="n" title="Ver su calendario anual" onclick="ay=${+a.de.slice(0,4)};verAnual('${a.w}')">${esc(nom(a.w))}</td><td><span class="pill ${AUS[a.t]?a.t:''}" ${AUS[a.t]?'':'style="background:#eceee8"'}>${esc(AUS[a.t]||a.t)}</span></td><td>${a.a>a.de?fc(a.de)+' al '+fc(a.a):fc(a.de)}<br><small class="mute">${est}</small></td><td>${n}</td><td><button onclick="editarAus(${x.i})">Editar</button> <button onclick="quitarAus(${x.i})">Quitar</button></td></tr>`};
+ let filas='',g='';
+ l.forEach(x=>{const ahora=af.p=='prox'&&x.a.de<=HOY&&HOY<=x.a.a,k=ahora?'En curso ahora':mesT(x.a.de.slice(0,7));
+  if(k!=g){g=k;filas+=`<tr><td class="gr" colspan="5"><span>${k}</span></td></tr>`}
+  filas+=fila(x)});
  return `<div class="bar"><b>Desde el día</b><input type="date" id="ad" value="${HOY}" aria-label="Día de inicio"><button class="on" onclick="faltaAlguien(ad.value||HOY)">Apuntar ausencia</button></div>
- <p class="ayuda">Pulsa el botón y te voy preguntando quién, por qué y cuántos días.</p>`+
- (l.length?`<div class="wrap"><table><tr><th>Trabajador</th><th>Motivo</th><th>Fechas</th><th></th></tr>${l.map(([a,i])=>`<tr><td style="text-align:left">${esc(S.w.find(t=>t.id==a.w)?.nom||'')}</td><td><span class="pill ${a.t}">${esc(AUS[a.t]||a.t)}</span></td><td>${a.a>a.de?fc(a.de)+' al '+fc(a.a):fc(a.de)}${a.de<=HOY&&HOY<=a.a?' <b>· ahora</b>':''}</td><td><button onclick="quitarAus(${i})">Quitar</button></td></tr>`).join('')}</table></div>`:'<div class="card">No hay ausencias apuntadas.</div>')},
+ <p class="ayuda">Pulsa el botón y te voy preguntando quién, por qué y cuántos días.</p>
+ <div class="bar"><select aria-label="Trabajador" onchange="af.w=this.value;draw()">${opt('','Todos los trabajadores',af.w)}${[2,1,0].map(k=>{const q=S.w.filter(t=>t.cat==k).sort(porAnt);return q.length?`<optgroup label="${CATP[k]}">`+q.map(t=>opt(t.id,t.nom,af.w)).join('')+'</optgroup>':''}).join('')}</select>
+ <select aria-label="Motivo" onchange="af.t=this.value;draw()">${opt('','Todos los motivos',af.t)}${tipos.map(k=>opt(k,AUS[k]||k,af.t)).join('')}</select>
+ <button class="${af.p=='prox'?'on':''}" onclick="af.p='prox';draw()">Ahora y próximas (${nProx})</button><button class="${af.p=='pas'?'on':''}" onclick="af.p='pas';draw()">Pasadas (${nPas})</button><button class="${af.p=='todas'?'on':''}" onclick="af.p='todas';draw()">Todas (${base.length})</button></div>`+
+ (l.length?`<div class="wrap libre"><table><tr><th>Trabajador</th><th>Motivo</th><th>Fechas</th><th>Días</th><th></th></tr>${filas}</table></div>`:`<div class="card">${S.aus.length?'No hay ausencias con estos filtros.':'No hay ausencias apuntadas.'}</div>`)},
 res(){const R=resumen(),y=R.y,k=R.keys,c=R.c,span=k.length+1,
  cel=(v,q)=>`<td class="${v?(['E','A','F','P'].includes(q)?q:'nz'):'z'}">${v||'·'}</td>`,
  nom=t=>`<td class="n" title="Ver su calendario anual" onclick="ay=${+y};verAnual('${t.id}')">${esc(t.nom)}</td>`;
@@ -412,7 +430,19 @@ function huecos(f){const t=S.w.find(t=>t.id==fa.w),sl=slots(),c=cerr(f),falt=c?[
 function ed(id,k,v){cambio(()=>{const t=S.w.find(t=>t.id==id);if(k=='tipo'&&v=='fijo'&&t.tipo!='fijo')t.fase=mod(t.fase+week(HOY),6);t[k]=v})}
 function borrar(l,id){if(confirm('¿Seguro que quieres quitarlo?'))cambio(()=>S[l]=S[l].filter(x=>x.id!=id))}
 function limpiar(de,a){for(let f in S.hist)if(f>=de&&f<=a)delete S.hist[f]}
-function quitarAus(i){const a=S.aus[i];congelar();limpiar(a.de,a.a);S.aus.splice(i,1);save();draw()}
+function quitarAus(i){const a=S.aus[i];if(!a)return;const t=S.w.find(w=>w.id==a.w);
+ if(!confirm('¿Quitar la ausencia de '+(t?t.nom:'este trabajador')+' ('+(AUS[a.t]||a.t).toLowerCase()+', '+(a.a>a.de?fc(a.de)+' al '+fc(a.a):fc(a.de))+')?'))return;
+ congelar();limpiar(a.de,a.a);S.aus.splice(i,1);save();draw()}
+function editarAus(i){const a=S.aus[i];if(!a)return;
+ const ts=[...new Set([...Object.keys(AUS).filter(k=>k!='DC'),a.t])];
+ fq(`<h2>${esc(S.w.find(t=>t.id==a.w)?.nom||'')}</h2>
+ <label>Motivo<select id="ea_t">${ts.map(k=>opt(k,AUS[k]||k,a.t)).join('')}</select></label>
+ <label>Desde<input type="date" id="ea_d" class="campo" value="${a.de}"></label>
+ <label>Hasta<input type="date" id="ea_h" class="campo" value="${a.a}"></label>
+ <p style="margin-top:16px"><button class="on" onclick="guardarAus(${i})">Guardar</button> <button onclick="dlg.close()">Cancelar</button></p>`)}
+function guardarAus(i){const a=S.aus[i],t=gid('ea_t').value,de=gid('ea_d').value,h=gid('ea_h').value;
+ if(!de||!h||h<de)return alert('Revisa las fechas: «hasta» tiene que ser el mismo día o uno posterior.');
+ congelar();limpiar(a.de,a.a);limpiar(de,h);S.aus[i]={...a,t,de,a:h};save();dlg.close();draw()}
 function festivo(){const i=S.fest.indexOf(dia);i<0?S.fest.push(dia):S.fest.splice(i,1);delete S.hist[dia];save();draw()}
 function quitaRutas(f){const m=S.man[f];if(m)for(const w in m)if(String(m[w]).includes(':'))delete m[w];delete S.hist[f]}
 function rellenarMes(){if(!confirm('Se repartirán otra vez todos los turnos del mes de forma automática, desde hoy en adelante. Se perderán los cambios de ruta hechos a mano en esos días. Los días ya pasados no se tocan. ¿Continuar?'))return;
@@ -558,7 +588,7 @@ function excelRes(){if(!window.XLSX)return alert('Hace falta internet');const R=
  XLSX.writeFile(b,`resumen-${anual?R.y:mes}.xlsx`)}
 function modoLector(){
  window.editar=()=>{};
- ['asignar','asignarF','ed','borrar','editarRuta','guardarRuta','quitarRuta','cargarS12','quitarAus','festivo','restaurar','vaciar','guardarNotas','quitarNota','cambio','copia','rellenarMes','vaciarMes','faltaAlguien','finAus','deshacer'].forEach(n=>window[n]=()=>{alert('Solo lectura: no puedes hacer cambios.');draw()});
+ ['asignar','asignarF','ed','borrar','editarRuta','guardarRuta','quitarRuta','cargarS12','quitarAus','editarAus','guardarAus','festivo','restaurar','vaciar','guardarNotas','quitarNota','cambio','copia','rellenarMes','vaciarMes','faltaAlguien','finAus','deshacer'].forEach(n=>window[n]=()=>{alert('Solo lectura: no puedes hacer cambios.');draw()});
  document.body.classList.add('lector')}
 function entrarOk(){hdl.innerHTML=LOGO+'<span class="sep"></span><div><b>Planilla mensual</b></div>';document.querySelector('link[rel=icon]').href=ICONO;document.body.classList.remove('login');vista='hoy';draw()}
 function inicio(){
