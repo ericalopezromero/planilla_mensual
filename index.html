@@ -240,7 +240,10 @@ function compSemana(f){const l=lunesDe(f);if(cacheC[l])return cacheC[l];
   dias.forEach(d=>{if(ok(d))cont[d]=act().filter(t=>libra(t,d)).length});
   orden().forEach(t=>{if(t.tipo=='rot')return;
    const perdidos=fs.filter(L=>libra(t,L)&&!ausen(t,L));
-   let falta=perdidos.length-dias.filter(d=>S.hist[d]&&S.hist[d][t.id]=='DC'&&!libra(t,d)).length;
+   // Descansos de compensación que ya existen (congelados o puestos a mano) cuentan como la compensación: así no se suman dos.
+   const previo=perdidos.includes(dias[0])?[add(dias[0],-2),...dias]:dias;
+   const yaHay=new Set(previo.filter(d=>!libra(t,d)&&!S.fest.includes(d)&&D(d).getUTCDay()&&((S.hist[d]&&S.hist[d][t.id]=='DC')||(S.man[d]&&S.man[d][t.id]=='DC'))));
+   let falta=perdidos.length-yaHay.size;
    perdidos.forEach(L=>{if(falta<=0)return;falta--;
     const cand=dias.filter(d=>ok(d)&&!S.hist[d]&&!libra(t,d)&&!(res[d]&&res[d].has(t.id))&&!ausen(t,d)&&!(S.man[d]&&S.man[d][t.id]));
     if(!cand.length)return;
