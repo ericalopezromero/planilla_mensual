@@ -310,11 +310,12 @@ hoy(){const i=inf(HOY),prox=[0,1,2,3,4,5,6].map(k=>add(HOY,k));
  }
  h+=cardMin()+cardDeudas()+`<div class="card"><h3>Próximos 7 días</h3>${tira(prox)}</div><div class="bar"><button class="on" onclick="dia=HOY;ir('dia')">Ver el día de hoy</button><button onclick="ir('mes')">Ver el mes</button></div>`;
  return h},
-mes(){const sl=slots(),ds=dias(),rs=ds.map(calc),adm=!LECTOR;
+mes(){const sl=slots(),ds=dias(),rs=ds.map(calc),adm=!LECTOR,
+  resW=(k,g)=>resCat(k,g,rs,ds,sl).map(([l,v],q)=>`<tr class="rc"><td class="n" style="background:#e8ece3;text-align:right;font-size:.8em;color:var(--mute)">${l}</td>${v.map((x,j)=>`<td class="${x===null?'D':''} ${ds[j]==HOY?'hoyc':''}" style="${x===null?'':'background:'+(q==2?(x<0?'#f6d3d0':'#cfe3f7'):'#e8ece3')+';font-size:.85em;'+(q==2?'font-weight:700;':'')+(q==2&&x<0?'color:#b3261e':'')}">${x===null?'':x}</td>`).join('')}</tr>`).join('');
  return `<div class="bar">${selMes()}<button onclick="excel()">Excel</button><button onclick="print()">Imprimir / PDF</button></div>
  <p class="ayuda">${adm?'Pulsa una casilla para cambiar ese día. ':''}Pulsa el número de un día para verlo completo.</p>
  <h2 class="no">${mesT(mes)}</h2>${tira(ds)}${leyenda()}<div class="wrap"><table><tr><th>Trabajador</th>${ds.map(f=>`<th class="${cerr(f)?'fiesta':''} ${f==HOY?'hoy':''}" onclick="dia='${f}';ir('dia')">${DN[D(f).getUTCDay()]}<br>${+f.slice(8)}</th>`).join('')}</tr>
- ${[2,1,0].map(k=>{const g=orden().filter(t=>t.cat==k);return g.length?`<tr><td class="gr" colspan="${ds.length+1}"><span>${CATP[k]}</span></td></tr>`+g.map(t=>`<tr><td class="n" title="Ver su calendario anual" onclick="verAnual('${t.id}')">${esc(t.nom)}</td>${ds.map((f,i)=>{const c=celda(t,f,rs[i],sl);return `<td class="c ${c.cls} ${f==HOY?'hoyc':''}" title="${esc(TT[c.cls.trim()]||'')}" onclick="editar('${t.id}','${f}')">${esc(c.txt)}</td>`}).join('')}</tr>`).join(''):''}).join('')}
+ ${[2,1,0].map(k=>{const g=orden().filter(t=>t.cat==k);return g.length?`<tr><td class="gr" colspan="${ds.length+1}"><span>${CATP[k]}</span></td></tr>`+g.map(t=>`<tr><td class="n" title="Ver su calendario anual" onclick="verAnual('${t.id}')">${esc(t.nom)}</td>${ds.map((f,i)=>{const c=celda(t,f,rs[i],sl);return `<td class="c ${c.cls} ${f==HOY?'hoyc':''}" title="${esc(TT[c.cls.trim()]||'')}" onclick="editar('${t.id}','${f}')">${esc(c.txt)}</td>`}).join('')}</tr>`).join('')+resW(k,g):''}).join('')}
  <tr><td class="n">Puestos sin cubrir</td>${ds.map((f,i)=>`<td class="falta ${f==HOY?'hoyc':''}">${cerr(f)?'':faltan(rs[i],sl).length||''}</td>`).join('')}</tr><tr><td class="n">Rutas duplicadas</td>${ds.map((f,i)=>`<td class="falta ${f==HOY?'hoyc':''}">${cerr(f)?'':dupes(rs[i],sl).length||''}</td>`).join('')}</tr></table></div>${adm?`<div class="card zona"><h3>Cambios de golpe en ${mesT(mes)}</h3><p class="ayuda" style="margin-top:0">Afectan a todos los días que quedan del mes (los ya pasados no se tocan). Antes de hacerlo te pido confirmación.</p><button class="peligro" onclick="rellenarMes()">Rellenar mes</button> <button class="peligro" onclick="vaciarMes()">Vaciar mes</button></div>`:''}`},
 dia(){const sl=slots(),r=calc(dia),adm=!LECTOR;
  return `<div class="bar"><button onclick="dia=add(dia,-1);draw()">‹ Anterior</button><input type="date" value="${dia}" onchange="dia=this.value||dia;draw()"><button onclick="dia=add(dia,1);draw()">Siguiente ›</button><button onclick="dia=HOY;draw()">Hoy</button>${adm?`<button onclick="faltaAlguien(dia)">Alguien no viene este día</button><button onclick="festivo()">${S.fest.includes(dia)?'Quitar festivo':'Marcar festivo'}</button>`:''}<button class="on" onclick="imprimirHoja()">Imprimir hoja del día</button></div>
@@ -583,6 +584,8 @@ const xf=h=>({type:'pattern',pattern:'solid',fgColor:{argb:'FF'+h}}),xl={style:'
 function xs(c,o={}){if(o.bg)c.fill=xf(o.bg);c.border=xbord;c.font={name:'Calibri',size:o.size||10,bold:!!o.bold,color:{argb:'FF'+(o.color||'111111')}};c.alignment={horizontal:o.al||'center',vertical:'middle',wrapText:!!o.wrap,shrinkToFit:!!o.shrink}}
 function xdescarga(wb,nombre){return wb.xlsx.writeBuffer().then(buf=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));a.download=nombre;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}).catch(()=>alert('No se ha podido crear el Excel.'))}
 const XPAG={paperSize:9,orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0,margins:{left:.3,right:.3,top:.4,bottom:.4,header:.2,footer:.2}};
+function resCat(k,g,rs,ds,sl){const ns=sl.filter(q=>q.req==k).length,au=j=>g.filter(t=>AUS[rs[j][t.id]]).length;
+ return [['Ausencias',ds.map((f,j)=>cerr(f)?null:au(j))],['Disponible / jornada',ds.map((f,j)=>cerr(f)?null:g.length-au(j))],['Sobrante o falta para '+ns+' servicios',ds.map((f,j)=>cerr(f)?null:g.length-au(j)-ns)]]}
 function excel(){if(!window.ExcelJS)return alert('Para descargar el Excel hace falta conexión a internet. Recarga la página.');
  let ult='SECTOR 12-A';try{ult=localStorage.getItem('tituloExcel')||ult}catch(e){}
  const tit=prompt('Título de la hoja (por ejemplo: SECTOR 12-A):',ult);if(tit===null)return;
@@ -613,7 +616,12 @@ function excel(){if(!window.ExcelJS)return alert('Para descargar el Excel hace f
    xs(ws.getCell(r,3),{al:'left',bold:1});ws.getCell(r,3).value=t.nom;ws.getCell(r,3).alignment={horizontal:'left',vertical:'middle',indent:1};
    ds.forEach((f,j)=>{const c=celda(t,f,rs[j],sl),cl=c.cls.trim(),x=ws.getCell(r,4+j);
     x.value=c.txt;xs(x,{bg:XC[cl],bold:1,size:9,shrink:1,color:cl=='dup'?'b3001b':'111111'})});
-   r++})});
+   r++});
+  // Resumen de la categoría: ausencias, disponibles y sobrante o falta
+  resCat(k,g,rs,ds,sl).forEach(([lb,vals],q)=>{for(let c=1;c<=last;c++)xs(ws.getCell(r,c),{bg:'e8ece3'});
+   ws.mergeCells(r,1,r,3);const L=ws.getCell(r,1);L.value=lb;L.alignment={horizontal:'right',vertical:'middle',indent:1};L.font={name:'Calibri',size:9,bold:true,color:{argb:'FF5B6258'}};
+   ds.forEach((f,j)=>{const x=ws.getCell(r,4+j),v=vals[j];if(v===null){xs(x,{bg:XC.D});return}
+    x.value=v;xs(x,{bg:q==2?(v<0?XC.dup:'cfe3f7'):'e8ece3',bold:q==2,size:9,color:q==2&&v<0?'b3261e':'111111'})});r++})});
  // Leyenda
  r++;ws.getCell(r,1).value='LEYENDA';ws.getCell(r,1).font={name:'Calibri',size:10,bold:true};r++;
  const ley=[...Object.entries(AUS).map(([k,l])=>[k,l,XC[k]]),['T','Trabaja domingo o festivo (voluntario)',XC.VOL],['▲','Cubre un puesto de categoría superior',XC.sub],['','Domingo o festivo',XC.D],['','Ruta duplicada: hay otra persona en la misma ruta',XC.dup],['·s','Soplado (segundo puesto de la ruta)',null]];
