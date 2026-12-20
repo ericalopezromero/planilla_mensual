@@ -56,7 +56,7 @@ body.lector td.c{cursor:default}
 .ley{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 14px}
 .ley span{padding:6px 12px;border-radius:4px;font-size:.8em;border:1px solid #0002}
 .ley span b{margin-right:4px}
-.DC{background:#92d050}.V{background:#00b0f0}.E,.A{background:#f3dcb4}.F{background:#efb9b4}.P{background:#dadde8}.D,.FE{background:#ecd4f4}.PFV{background:#c9c9c9}.DF{background:#b2dfdb}.DD{background:#cfe3f7}.VOL,.yr td.T{background:#ffe08a}.cl summary{cursor:pointer;font-weight:600;padding:6px 0}
+.DC{background:#92d050}.V{background:#00b0f0}.E,.A{background:#f3dcb4}.F{background:#efb9b4}.P{background:#dadde8}.D,.FE{background:#ecd4f4}.PFV{background:#c9c9c9}.DF{background:#b2dfdb}.DD{background:#cfe3f7}.VOL,.yr td.T{background:#ffe08a}.ruta.sinplano{border-color:#c0554d;border-left:6px solid #b3261e}#und,#rdo{font-size:1.3em;padding:2px 12px;line-height:1.4}#und:disabled,#rdo:disabled{opacity:.35;cursor:default}.cl summary{cursor:pointer;font-weight:600;padding:6px 0}
 th.fiesta{background:#ecd4f4;color:#b3001b}th.fiesta.hoy{background:var(--ink);color:#fff}
 .sub{background:var(--yellow);color:var(--ink)}.dup{background:#f6d3d0;color:#b3261e;font-weight:700}td.dup,td.c.dup{outline:2px solid #c0392b;outline-offset:-2px}.pill.dup{background:#b3261e;color:#fff}.card.dupc{border-color:#c0554d;border-left:6px solid #b3261e}.dupc h3{color:#b3261e}.dupl div{padding:2px 0}.falta{color:#b3261e;font-weight:700}
 dialog{border:1px solid var(--ink);border-top:5px solid var(--yellow);border-radius:8px;padding:22px}
@@ -173,7 +173,7 @@ tr.tot td{background:#e8ece3;font-weight:700}
 }
 </style></head><body class="login">
 <section id="lg"><div class="lgc"><div id="lgl"></div><h1>Planilla mensual</h1><p>Escribe la contraseña para entrar</p><input id="pw" type="password" placeholder="Contraseña" autocomplete="off" aria-label="Contraseña"><button id="go">Entrar</button><div id="err" role="alert"></div><small>Acceso privado</small></div></section>
-<header id="hd"><div class="brand" id="hdl"></div><div class="hd-r"><span id="est" class="est" role="status" aria-live="polite"></span><button id="und" onclick="deshacer()" style="display:none" title="Deshacer el último cambio">↶ Deshacer</button><button onclick="letra(-1)" title="Letra más pequeña">A−</button><button onclick="letra(1)" title="Letra más grande">A+</button><button onclick="salir()">Salir</button></div></header>
+<header id="hd"><div class="brand" id="hdl"></div><div class="hd-r"><span id="est" class="est" role="status" aria-live="polite"></span><button id="und" onclick="deshacer()" disabled title="Deshacer (Ctrl+Z)" aria-label="Deshacer">↶</button><button id="rdo" onclick="rehacer()" disabled title="Rehacer (Ctrl+Y)" aria-label="Rehacer">↷</button><button onclick="letra(-1)" title="Letra más pequeña">A−</button><button onclick="letra(1)" title="Letra más grande">A+</button><button onclick="salir()">Salir</button></div></header>
 <div id="ph"></div><div id="hojadia"></div><div id="planoprint"></div><nav id="nav"></nav><main id="main"></main><div id="tab"></div><dialog id="dlg"></dialog><button id="bn" onclick="notas()">Sugerencias</button>
 <dialog id="dn"><h2>Nueva sugerencia</h2><p>Apunta aquí lo que quieras cambiar o mejorar.</p><textarea id="tn" rows="12"></textarea><div class="bar"><button class="on" onclick="guardarNotas()">Guardar</button><button onclick="dn.close()">Cerrar sin guardar</button></div></dialog>
 <script>
@@ -203,7 +203,7 @@ function ejemplo(){
  return {start:HOY,rutas,w:cats.map((c,i)=>({id:'w'+i,nom:`${CAT[c]} ${i+1}`,cat:c,dias:9000-i,tipo:i%3?'sem':'alt',fase:i%6,fija:''})),aus:[],man:{},hist:{},fest:[]};
 }
 const SB_URL='https://uscmzvoalnnsqhudupuq.supabase.co',SB_KEY='sb_publishable_s-oAz0pWz9qSdkyyCN9jTw_RRnSqKTp';
-let S,ver=0,cred,token,cola=Promise.resolve(),anual=0,fs=18,pila=[],ultimo='';
+let S,ver=0,cred,token,cola=Promise.resolve(),anual=0,fs=18,pila=[],rpila=[],ultimo='';
 const estado=(t,k)=>{const e=document.getElementById('est');if(e){e.textContent=t;e.className='est '+(k||'')}};
 let pend=0;
 addEventListener('beforeunload',e=>{if(pend){e.preventDefault();e.returnValue=''}});
@@ -212,7 +212,7 @@ async function entrar(){const r=await fetch(SB_URL+'/auth/v1/token?grant_type=pa
 async function api(q,o={}){const go=()=>fetch(SB_URL+'/rest/v1/datos?'+q,{...o,headers:{apikey:SB_KEY,Authorization:'Bearer '+token,'Content-Type':'application/json',Prefer:'return=representation'}});
  let r=await go();if(r.status==401){await entrar();r=await go()}if(!r.ok)throw 'Tabla datos '+r.status+': '+await r.text();return r.json()}
 async function cargar(){const [f]=await api('id=eq.1');if(!f)throw 'La tabla datos no tiene la fila con id=1';ver=f.v;S=f.contenido||ejemplo();cacheC={};ultimo=JSON.stringify(S)}
-function save(sinPila){cacheC={};if(LECTOR)return;try{if(!sinPila&&ultimo)registra();const ahora=JSON.stringify(S);if(!sinPila&&ultimo&&ahora!==ultimo){pila.push(ultimo);if(pila.length>20)pila.shift()}ultimo=ahora}catch(e){}if(!SB_URL){try{localStorage.setItem('cuadrante2',JSON.stringify(S))}catch(e){alert('No se ha podido guardar')}return}
+function save(sinPila){cacheC={};if(LECTOR)return;try{if(!sinPila&&ultimo)registra();const ahora=JSON.stringify(S);if(!sinPila&&ultimo&&ahora!==ultimo){pila.push(ultimo);rpila=[];if(pila.length>20)pila.shift()}ultimo=ahora}catch(e){}if(!SB_URL){try{localStorage.setItem('cuadrante2',JSON.stringify(S))}catch(e){alert('No se ha podido guardar')}return}
  const body=JSON.stringify({contenido:S});
  pend++;estado('Guardando…','w');
  cola=cola.then(async()=>{
@@ -223,7 +223,7 @@ function save(sinPila){cacheC={};if(LECTOR)return;try{if(!sinPila&&ultimo)regist
     if(typeof e=='string'&&!/ 5\d\d: /.test(e)){alert('No se ha podido guardar este cambio. Recarga la página y, si sigue igual, avisa a quien se encarga de la web.');return 'err'}
     estado('Sin conexión, reintentando…','mal');await new Promise(r=>setTimeout(r,5000));continue}
    if(x.length){ver++;return 'ok'}
-   try{await cargar();pila=[];ultimo=JSON.stringify(S);draw()}catch(e){}
+   try{await cargar();pila=[];rpila=[];ultimo=JSON.stringify(S);draw()}catch(e){}
    alert('Alguien (u otro ordenador) ha cambiado datos mientras tú trabajabas. Ya se ha cargado lo último. Vuelve a hacer tu cambio.');return 'conf'}
  }).then(r=>{pend--;if(pend)return;if(r=='ok')estado('Guardado ✓','ok');else if(r=='conf')estado('Datos actualizados','w');else estado('⚠ No guardado','mal')})}
 const slots=()=>S.rutas.flatMap(r=>TIPO[r.t][1].map((req,i)=>({id:r.id+':'+i,req,code:r.c+(i?'·s':''),nom:r.c+' — '+TIPO[r.t][0]+(i?' (soplado)':'')})));
@@ -331,10 +331,10 @@ trab(){const sl=slots(),w=week(HOY);
 rutas(){const res=calc(HOY),sl=slots(),cer=cerr(HOY),impar=D(HOY).getUTCDay()%2;
  const ficha=r=>{const ps=sl.filter(s=>s.id.startsWith(r.id+':')),c=calles(r),k=clave(r.c),tp=!!MAPS[k],
    grp=[['d','A diario',1],['i','L-X-V',impar],['p','M-J-S',!impar]].filter(([q])=>c[q]);
-  return `<div class="card ruta" data-pl="${esc(k)}"><div class="rh"><h3>${esc(r.c)}</h3><span class="mute">${esc(TIPO[r.t][0])}</span></div>
+  return `<div class="card ruta${tp?'':' sinplano'}" data-pl="${esc(k)}"><div class="rh"><h3>${esc(r.c)}</h3><span class="mute">${esc(TIPO[r.t][0])}</span></div>
   ${ps.map((s,n)=>{const ts=S.w.filter(w=>res[w.id]==s.id),t=ts[0];return `<div class="row"><span>${CAT[s.req]}${n?' (soplado)':''}</span>${cer?'<span class="mute">Hoy sin servicio</span>':ts.length>1?`<span class="pill dup">RUTA DUPLICADA</span> <b>${ts.map(w=>esc(w.nom)).join(' + ')}</b>`:t?`<b>${esc(t.nom)}${t.cat<s.req?' ▲':''}</b>`:'<span class="pill F">Sin cubrir</span>'}</div>`}).join('')}
   ${grp.length?`<details class="cl"><summary>Calles</summary>${grp.map(([q,l,h])=>`<div class="${h?'hoyg':''}"><b>${l}</b>${h&&!cer?'<span class="hoy2">hoy</span>':''}<br>${esc(c[q])}</div>`).join('')}</details>`:''}
-  <div class="bar" style="margin:12px 0 0"><button class="verp on" onclick="verPlano('${r.id}',HOY)" ${tp?'':'hidden'}>Ver plano</button><span class="sinp" hidden></span><button onclick="editarRuta('${r.id}')">Editar</button></div></div>`};
+  <div class="bar" style="margin:12px 0 0"><button class="verp on" onclick="verPlano('${r.id}',HOY)" ${tp?'':'hidden'}>Ver plano</button><span class="sinp falta" hidden>Falta el plano</span><button onclick="editarRuta('${r.id}')">Editar</button></div></div>`};
  const gs=Object.keys(TIPO).map(k=>({k,l:S.rutas.filter(r=>r.t==k)})).filter(g=>g.l.length);
  return `<div class="card"><h3>Reparto de los que no son titulares</h3><p style="margin:0 0 8px">${S.autoRep?'<b>Automático:</b> la web pone a los que no tienen ruta fija en las rutas que quedan libres, por antigüedad.':'<b>Manual:</b> los que no tienen ruta fija salen con la casilla en blanco los días que trabajan. Las rutas libres salen como «Sin cubrir» y tú eliges quién las hace en la vista Día.'}</p>${LECTOR?'':`<button onclick="toggleAuto()">${S.autoRep?'Pasar a reparto manual':'Pasar a reparto automático'}</button>`}</div><div class="bar"><button class="on" onclick="editarRuta('')">Añadir ruta</button>${faltanRutas().length?'<button onclick="cargarS12()">Añadir las rutas del S-12A que faltan</button>':''}</div>
  <p class="ayuda">Cada ruta es un puesto que hay que cubrir cada día. Aquí ves quién la hace hoy y las calles que le tocan.</p>`+
@@ -429,7 +429,7 @@ function draw(){const ks=claves(),b=bj(),resto=ks.filter(k=>!b.includes(k));
  const tt=vista=='mes'?mesT(mes):vista=='dia'?fl(dia):vista=='res'?'Resumen '+(anual?mes.slice(0,4):mesT(mes)):NAV[vista][1];
  ph.innerHTML=`<div class="phl">${LOGO}<div><b>Planilla mensual</b></div></div><div class="phr">${esc(tt)}<br><small>Impreso el ${new Date().toLocaleDateString('es-ES')}</small></div>`;
  document.body.classList.toggle('vanual',vista=='anual');document.body.classList.remove('hoja');
- main.innerHTML=(vista=='hoy'?'':avisos())+V[vista]();und.style.display=!LECTOR&&pila.length?'':'none';if(vista=='rutas')marcarPlanos()}
+ main.innerHTML=(vista=='hoy'?'':avisos())+V[vista]();und.style.display=rdo.style.display=LECTOR?'none':'';und.disabled=!pila.length;rdo.disabled=!rpila.length;if(vista=='rutas')marcarPlanos()}
 function mas(){const rest=claves().filter(k=>!bj().includes(k));
  dlg.innerHTML='<h2 style="margin-top:0">Más opciones</h2>'+GRUPOS.map(([t,l])=>{const q=l.filter(k=>rest.includes(k));return q.length?`<h3>${t}</h3><div class="mas">`+q.map(k=>`<button onclick="dlg.close();ir('${k}')">${NAV[k][0]} ${NAV[k][1]}</button>`).join('')+'</div>':''}).join('')+'<p><button onclick="dlg.close()">Cerrar</button></p>';dlg.showModal()}
 function letra(d){fs=Math.max(14,Math.min(26,fs+d*2));try{localStorage.setItem('fs',fs)}catch(e){}document.documentElement.style.setProperty('--fs',fs+'px')}
@@ -448,7 +448,9 @@ function toggleAuto(){cambio(()=>{S.autoRep=!S.autoRep})}
 function quitarDeRuta(w){const s=calc(dia)[w];fijar(dia,w,'');save();const t=S.w.find(x=>x.id==w);
  if(calc(dia)[w]==s)alert((t?t.nom:'Esta persona')+' sigue en esa ruta porque es su ruta fija. Cámbiasela en Trabajadores, o asígnale otra ruta en la vista Día.');draw()}
 function asignar(s,w){asignarF(dia,s,w)}
-function deshacer(){if(LECTOR||!pila.length)return;try{S=JSON.parse(pila.pop())}catch(e){return}save(true);draw()}
+function deshacer(){if(LECTOR||!pila.length)return;const a=JSON.stringify(S);try{S=JSON.parse(pila.pop())}catch(e){return}rpila.push(a);save(true);draw()}
+function rehacer(){if(LECTOR||!rpila.length)return;const a=JSON.stringify(S);try{S=JSON.parse(rpila.pop())}catch(e){return}pila.push(a);save(true);draw()}
+addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey)||LECTOR||document.body.classList.contains('login'))return;const k=e.key.toLowerCase();if(/^(INPUT|TEXTAREA|SELECT)$/.test((e.target&&e.target.tagName)||'')||document.querySelector('dialog[open],#vp'))return;if(k=='z'&&!e.shiftKey){e.preventDefault();deshacer()}else if(k=='y'||(k=='z'&&e.shiftKey)){e.preventDefault();rehacer()}});
 function sugerir(f,s,rep=''){if(LECTOR||cerr(f))return '';
  const r=calc(f),ord=(a,b)=>b.cat-a.cat||b.dias-a.dias,ok=act().filter(t=>t.cat<=s.req),
   libres=ok.filter(t=>!r[t.id]).sort(ord),libran=ok.filter(t=>r[t.id]=='DC').sort(ord),
@@ -611,7 +613,7 @@ function guardarRuta(id){const c=gid('rc').value.trim(),t=gid('rt').value,u=gid(
 function quitarRuta(id){const r=S.rutas.find(x=>x.id==id);if(!r)return;
  if(!confirm('¿Quitar la ruta '+r.c+'? Dejará de haber que cubrirla desde hoy. Los días pasados no cambian.'))return;
  cambio(()=>{S.rutas=S.rutas.filter(x=>x.id!=id);Object.values(S.man).forEach(m=>{for(const w in m)if(String(m[w]).startsWith(id+':'))delete m[w]});S.w.forEach(w=>{if(w.fija&&String(w.fija).startsWith(id+':'))w.fija=''})});dlg.close()}
-function marcarPlanos(){planos().then(()=>document.querySelectorAll('[data-pl]').forEach(e=>{const ok=typeof PLANOS!='undefined'&&!!(PLANOS[e.dataset.pl]||PLANOS[e.dataset.pl+'_1']);e.querySelector('.verp').hidden=!ok;e.querySelector('.sinp').hidden=ok})).catch(()=>{})}
+function marcarPlanos(){planos().then(()=>document.querySelectorAll('[data-pl]').forEach(e=>{const ok=typeof PLANOS!='undefined'&&!!(PLANOS[e.dataset.pl]||PLANOS[e.dataset.pl+'_1']);e.querySelector('.verp').hidden=!ok;e.querySelector('.sinp').hidden=ok;e.classList.toggle('sinplano',!ok)})).catch(()=>{})}
 function imprimirHoja(){const f=dia,i=inf(f),r=i.r,impar=D(f).getUTCDay()%2;let h='';
  if(i.c)h='<p><b>Domingo o festivo: sin rutas de diario.</b></p><p><b>Voluntarios:</b> '+(volNombres(f)||'nadie')+'</p>';
  else{
@@ -799,7 +801,7 @@ function avisos(){if(LECTOR)return '';const dd=deudas().filter(d=>Math.round((D(
  return `<div class="card dupc"><h3>Avisos</h3>${dd?`<div class="row"><span>${dd} descanso(s) DD/DF a punto de vencer o vencidos</span><button onclick="ir('hoy')">Verlos</button></div>`:''}${pe?`<div class="row"><span>Falta personal para cubrir las rutas en ${pe} día(s) de los próximos 14</span><button onclick="ir('hoy')">Verlos</button></div>`:''}</div>`}
 function modoLector(){
  window.editar=()=>{};
- ['asignar','asignarF','ed','borrar','editarRuta','guardarRuta','quitarRuta','cargarS12','quitarAus','editarAus','guardarAus','abrirLote','guardarLote','cargarVac27','abrirFijas','aplicarFijas','festivo','restaurar','vaciar','guardarNotas','quitarNota','cambio','copia','rellenarMes','vaciarMes','faltaAlguien','finAus','deshacer','quitarDeRuta','toggleAuto','volAdd','volQuitar','darDescanso','festAdd','festQuitar'].forEach(n=>window[n]=()=>{alert('Solo lectura: no puedes hacer cambios.');draw()});
+ ['asignar','asignarF','ed','borrar','editarRuta','guardarRuta','quitarRuta','cargarS12','quitarAus','editarAus','guardarAus','abrirLote','guardarLote','cargarVac27','abrirFijas','aplicarFijas','festivo','restaurar','vaciar','guardarNotas','quitarNota','cambio','copia','rellenarMes','vaciarMes','faltaAlguien','finAus','deshacer','rehacer','quitarDeRuta','toggleAuto','volAdd','volQuitar','darDescanso','festAdd','festQuitar'].forEach(n=>window[n]=()=>{alert('Solo lectura: no puedes hacer cambios.');draw()});
  document.body.classList.add('lector')}
 function entrarOk(){hdl.innerHTML=LOGO+'<span class="sep"></span><div><b>Planilla mensual</b></div>';document.querySelector('link[rel=icon]').href=ICONO;document.body.classList.remove('login');vista='hoy';draw()}
 function inicio(){
