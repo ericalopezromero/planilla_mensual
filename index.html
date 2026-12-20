@@ -431,7 +431,7 @@ function draw(){const ks=claves(),b=bj(),resto=ks.filter(k=>!b.includes(k));
  const tt=vista=='mes'?mesT(mes):vista=='dia'?fl(dia):vista=='res'?'Resumen '+(anual?mes.slice(0,4):mesT(mes)):NAV[vista][1];
  ph.innerHTML=`<div class="phl">${LOGO}<div><b>Planilla mensual</b></div></div><div class="phr">${esc(tt)}<br><small>Impreso el ${new Date().toLocaleDateString('es-ES')}</small></div>`;
  document.body.classList.toggle('vanual',vista=='anual');document.body.classList.remove('hoja');
- main.innerHTML=(vista=='hoy'?'':avisos())+V[vista]();und.style.display=rdo.style.display=LECTOR?'none':'';und.disabled=!pila.length;rdo.disabled=!rpila.length;if(vista=='rutas')marcarPlanos()}
+ main.innerHTML=V[vista]();und.style.display=rdo.style.display=LECTOR?'none':'';und.disabled=!pila.length;rdo.disabled=!rpila.length;if(vista=='rutas')marcarPlanos()}
 function mas(){const rest=claves().filter(k=>!bj().includes(k));
  dlg.innerHTML='<h2 style="margin-top:0">Más opciones</h2>'+GRUPOS.map(([t,l])=>{const q=l.filter(k=>rest.includes(k));return q.length?`<h3>${t}</h3><div class="mas">`+q.map(k=>`<button onclick="dlg.close();ir('${k}')">${NAV[k][0]} ${NAV[k][1]}</button>`).join('')+'</div>':''}).join('')+'<p><button onclick="dlg.close()">Cerrar</button></p>';dlg.showModal()}
 function letra(d){fs=Math.max(14,Math.min(26,fs+d*2));try{localStorage.setItem('fs',fs)}catch(e){}document.documentElement.style.setProperty('--fs',fs+'px')}
@@ -852,8 +852,6 @@ function faltaPers(f){if(cerr(f))return '';const r=calc(f),sl=slots(),p=act().fi
  if(n[2]<nc[2])m.push('conductores de 1ª ('+n[2]+' de '+nc[2]+')');if(n[1]<nc[1])m.push('conductores ('+n[1]+' de '+nc[1]+')');if(n[0]<nc[0])m.push('personal en total ('+n[0]+' de '+nc[0]+')');return m.join(', ')}
 function diasMin(){const l=[];for(let i=0;i<14;i++){const f=add(HOY,i),m=faltaPers(f);if(m)l.push([f,m])}return l}
 function cardMin(){const l=diasMin();return l.length?`<div class="card dupc"><h3>Falta personal en los próximos 14 días</h3>${l.map(([f,m])=>`<div class="row"><span><b>${esc(fc(f))}</b>: no hay suficientes ${m}</span>${LECTOR?'':`<button onclick="dia='${f}';ir('dia')">Ver</button>`}</div>`).join('')}<p class="ayuda" style="margin:8px 0 0">Se cuenta a quien no está de descanso, vacaciones o ausente frente a los puestos de las rutas.</p></div>`:''}
-function avisos(){if(LECTOR)return '';const dd=deudas().filter(d=>Math.round((D(d.venc)-D(HOY))/864e5)<=5).length,pe=diasMin().length;if(!dd&&!pe)return '';
- return `<div class="card dupc"><h3>Avisos</h3>${dd?`<div class="row"><span>${dd} descanso(s) DD/DF a punto de vencer o vencidos</span><button onclick="ir('hoy')">Verlos</button></div>`:''}${pe?`<div class="row"><span>Falta personal para cubrir las rutas en ${pe} día(s) de los próximos 14</span><button onclick="ir('hoy')">Verlos</button></div>`:''}</div>`}
 function modoLector(){
  window.editar=()=>{};
  ['asignar','asignarF','ed','borrar','editarRuta','guardarRuta','quitarRuta','cargarS12','quitarAus','editarAus','guardarAus','abrirLote','guardarLote','cargarVac27','abrirFijas','aplicarFijas','festivo','restaurar','vaciar','guardarNotas','quitarNota','cambio','copia','rellenarMes','vaciarMes','faltaAlguien','finAus','deshacer','rehacer','quitarDeRuta','toggleAuto','volAdd','volQuitar','darDescanso','festAdd','festQuitar'].forEach(n=>window[n]=()=>{alert('Solo lectura: no puedes hacer cambios.');draw()});
