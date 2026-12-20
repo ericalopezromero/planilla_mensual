@@ -1,5 +1,5 @@
 <!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Planilla mensual</title><meta name="theme-color" content="#ffffff"><link rel="icon" href="data:,"><meta name="robots" content="noindex">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <style>
 :root{--ink:#111;--yellow:#F2C301;--green:#73AA4F;--blue:#3F96CB;--green-d:#4d7f33;--blue-d:#2b6f9c;--bg:#f4f5f2;--line:#d6dad2;--mute:#5b6258;--fs:18px;
 --stripe:linear-gradient(90deg,#F2C301 0 33.34%,#73AA4F 33.34% 66.67%,#3F96CB 66.67%)}
@@ -578,10 +578,72 @@ function rellenarMes(){if(!confirm('Se repartirán otra vez todos los turnos del
  congelar();dias().forEach(f=>{if(f>=HOY){quitaRutas(f);if(S.vacio)delete S.vacio[f]}});save();draw()}
 function vaciarMes(){if(!confirm('Se quitarán todas las rutas del mes, desde hoy en adelante (quedan las ausencias y los descansos). Los días ya pasados no se tocan. ¿Continuar?'))return;
  congelar();S.vacio=S.vacio||{};dias().forEach(f=>{if(f>=HOY){quitaRutas(f);S.vacio[f]=1}});save();draw()}
-function excel(){if(!window.XLSX)return alert('Para descargar el Excel hace falta conexión a internet. Recarga la página.');
- const sl=slots(),ds=dias(),rs=ds.map(calc);
- const ws=XLSX.utils.aoa_to_sheet([['Trabajador',...ds.map(f=>DN[D(f).getUTCDay()]+' '+ +f.slice(8))],...[2,1,0].flatMap(k=>{const g=orden().filter(t=>t.cat==k);return g.length?[[CATP[k].toUpperCase()],...g.map(t=>[t.nom,...ds.map((f,i)=>celda(t,f,rs[i],sl).txt)])]:[]})]);
- ws['!cols']=[{wch:24},...ds.map(()=>({wch:7}))];const b=XLSX.utils.book_new();XLSX.utils.book_append_sheet(b,ws,mes);XLSX.writeFile(b,`planilla-${mes}.xlsx`)}
+const XC={DC:'92d050',V:'00b0f0',E:'f3dcb4',A:'f3dcb4',F:'efb9b4',P:'dadde8',PFV:'c9c9c9',DF:'b2dfdb',DD:'cfe3f7',D:'ecd4f4',FE:'ecd4f4',VOL:'ffe08a',sub:'F2C301',dup:'f6d3d0'};
+const xf=h=>({type:'pattern',pattern:'solid',fgColor:{argb:'FF'+h}}),xl={style:'thin',color:{argb:'FF9AA093'}},xbord={top:xl,left:xl,bottom:xl,right:xl};
+function xs(c,o={}){if(o.bg)c.fill=xf(o.bg);c.border=xbord;c.font={name:'Calibri',size:o.size||10,bold:!!o.bold,color:{argb:'FF'+(o.color||'111111')}};c.alignment={horizontal:o.al||'center',vertical:'middle',wrapText:!!o.wrap,shrinkToFit:!!o.shrink}}
+function xdescarga(wb,nombre){return wb.xlsx.writeBuffer().then(buf=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));a.download=nombre;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}).catch(()=>alert('No se ha podido crear el Excel.'))}
+const XPAG={paperSize:9,orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0,margins:{left:.3,right:.3,top:.4,bottom:.4,header:.2,footer:.2}};
+function excel(){if(!window.ExcelJS)return alert('Para descargar el Excel hace falta conexión a internet. Recarga la página.');
+ let ult='SECTOR 12-A';try{ult=localStorage.getItem('tituloExcel')||ult}catch(e){}
+ const tit=prompt('Título de la hoja (por ejemplo: SECTOR 12-A):',ult);if(tit===null)return;
+ try{localStorage.setItem('tituloExcel',tit)}catch(e){}
+ const sl=slots(),ds=dias(),rs=ds.map(calc),n=ds.length,last=3+n,wb=new ExcelJS.Workbook(),
+  ws=wb.addWorksheet(mes,{views:[{state:'frozen',xSplit:3,ySplit:3}],pageSetup:XPAG});
+ ws.getColumn(1).width=4.5;ws.getColumn(2).width=9;ws.getColumn(3).width=28;for(let c=4;c<=last;c++)ws.getColumn(c).width=9.5;
+ // Fila 1: título, mes y año
+ const nm=D(mes+'-01').toLocaleDateString('es-ES',{month:'long',timeZone:'UTC'}).toUpperCase();
+ for(let c=1;c<=last;c++)xs(ws.getCell(1,c),{bg:'a6a6a6',bold:1,size:14});
+ ws.mergeCells(1,1,1,3);ws.mergeCells(1,4,1,last-3);ws.mergeCells(1,last-2,1,last);
+ ws.getCell(1,1).value=tit.toUpperCase();ws.getCell(1,1).alignment={horizontal:'left',vertical:'middle',indent:1};
+ ws.getCell(1,4).value=nm;ws.getCell(1,last-2).value=+mes.slice(0,4);ws.getCell(1,last-2).alignment={horizontal:'right',vertical:'middle',indent:1};
+ ws.getRow(1).height=26;
+ // Filas 2 y 3: letra y número del día
+ for(let c=1;c<=3;c++){xs(ws.getCell(2,c),{bg:'e8ece3'});xs(ws.getCell(3,c),{bg:'e8ece3',bold:1})}
+ ws.getCell(3,1).value='Nº';ws.getCell(3,2).value='Matrícula';ws.getCell(3,3).value='Operarios';ws.getCell(3,3).alignment={horizontal:'left',vertical:'middle',indent:1};
+ ds.forEach((f,j)=>{const bg=cerr(f)?'ecd4f4':'e8ece3',co=cerr(f)?'b3001b':'111111',a=ws.getCell(2,4+j),b=ws.getCell(3,4+j);
+  a.value=DN[D(f).getUTCDay()];b.value=+f.slice(8);xs(a,{bg,color:co,bold:1});xs(b,{bg,color:co,bold:1})});
+ // Trabajadores por categoría
+ let r=4;
+ [2,1,0].forEach(k=>{const g=orden().filter(t=>t.cat==k);if(!g.length)return;
+  for(let c=1;c<=last;c++)xs(ws.getCell(r,c),{bg:'1b1b1b',color:'ffffff',bold:1});
+  ws.mergeCells(r,1,r,last);const b=ws.getCell(r,1);b.value=CATP[k].toUpperCase();b.alignment={horizontal:'left',vertical:'middle',indent:1};r++;
+  g.forEach((t,i)=>{
+   xs(ws.getCell(r,1),{});ws.getCell(r,1).value=i+1;
+   xs(ws.getCell(r,2),{});ws.getCell(r,2).value=t.mat||'';
+   xs(ws.getCell(r,3),{al:'left',bold:1});ws.getCell(r,3).value=t.nom;ws.getCell(r,3).alignment={horizontal:'left',vertical:'middle',indent:1};
+   ds.forEach((f,j)=>{const c=celda(t,f,rs[j],sl),cl=c.cls.trim(),x=ws.getCell(r,4+j);
+    x.value=c.txt;xs(x,{bg:XC[cl],bold:1,size:9,shrink:1,color:cl=='dup'?'b3001b':'111111'})});
+   r++})});
+ // Leyenda
+ r++;ws.getCell(r,1).value='LEYENDA';ws.getCell(r,1).font={name:'Calibri',size:10,bold:true};r++;
+ const ley=[...Object.entries(AUS).map(([k,l])=>[k,l,XC[k]]),['T','Trabaja domingo o festivo (voluntario)',XC.VOL],['▲','Cubre un puesto de categoría superior',XC.sub],['','Domingo o festivo',XC.D],['','Ruta duplicada: hay otra persona en la misma ruta',XC.dup],['·s','Soplado (segundo puesto de la ruta)',null]];
+ ley.forEach(([k,l,bg])=>{const a=ws.getCell(r,2);a.value=k;xs(a,{bg,bold:1});ws.mergeCells(r,3,r,9);const d=ws.getCell(r,3);d.value=l;d.alignment={horizontal:'left',vertical:'middle',indent:1};d.font={name:'Calibri',size:10};r++});
+ ws.pageSetup.printTitlesRow='1:3';
+ return xdescarga(wb,`planilla-${mes}.xlsx`)}
+function xtabla(wb,nombre,titulo,cab,filas,ancho,colorFn){
+ const nc=cab.length,ws=wb.addWorksheet(nombre,{views:[{state:'frozen',xSplit:1,ySplit:2}],pageSetup:XPAG});
+ ws.getColumn(1).width=ancho;for(let c=2;c<=nc;c++)ws.getColumn(c).width=15;
+ for(let c=1;c<=nc;c++)xs(ws.getCell(1,c),{bg:'a6a6a6',bold:1,size:14});
+ ws.mergeCells(1,1,1,nc);ws.getCell(1,1).value=titulo;ws.getCell(1,1).alignment={horizontal:'left',vertical:'middle',indent:1};ws.getRow(1).height=26;
+ cab.forEach((h,i)=>{const c=ws.getCell(2,i+1);c.value=h;xs(c,{bg:'e8ece3',bold:1,wrap:1})});ws.getRow(2).height=34;
+ let r=3;
+ filas.forEach(f=>{
+  if(f.b){for(let c=1;c<=nc;c++)xs(ws.getCell(r,c),{bg:'1b1b1b',color:'ffffff',bold:1});ws.mergeCells(r,1,r,nc);const c=ws.getCell(r,1);c.value=f.b;c.alignment={horizontal:'left',vertical:'middle',indent:1}}
+  else f.v.forEach((v,i)=>{const c=ws.getCell(r,i+1);c.value=v;xs(c,{bg:f.tot?'e8ece3':(i&&typeof v=='number'&&v>0?colorFn(i,v):null)||undefined,bold:!!f.tot||i==0,al:i?'center':'left'});
+   if(i==0)c.alignment={horizontal:'left',vertical:'middle',indent:1};if(typeof v=='number')c.numFmt='0;-0;"·"'});
+  r++});
+ ws.pageSetup.printTitlesRow='1:2';return ws}
+function excelRes(){if(!window.ExcelJS)return alert('Hace falta internet');
+ const R=resumen(),wb=new ExcelJS.Workbook(),per=anual?R.y:mesT(mes),CK={DC:'DC',V:'V',E:'E',A:'A',F:'F',P:'P',PFV:'PFV',DF:'DF',DD:'DD',vol:'VOL',sup:'sub'},
+  filas=[];
+ R.grupos.forEach(g=>{filas.push({b:g.nom.toUpperCase()});g.ws.forEach(t=>filas.push({v:[t.nom,...R.keys.map(q=>R.c[t.id][q])]}))});
+ filas.push({tot:1,v:['TOTAL',...R.keys.map(q=>R.tot[q])]});
+ xtabla(wb,'Resumen','RESUMEN '+per,['Trabajador',...R.keys.map(q=>RCAB[q][0])],filas,30,(i,v)=>XC[CK[R.keys[i-1]]]);
+ if(anual){const yn=+R.y,SA=saldoAnio(orden(),yn),f2=[];
+  [2,1,0].forEach(g=>{const l=SA.filter(o=>o.t.cat==g);if(!l.length)return;f2.push({b:CATP[g].toUpperCase()});
+   l.forEach(o=>{const x=saldoDD(o.t,yn);f2.push({v:[o.t.nom,o.u.DC,o.tot?o.tot.DC:'',o.u.V,o.tot?o.tot.V:'',o.u.PFV,o.tot?o.tot.PFV:'',x.DD.wy,x.DD.gy,x.DD.p,x.DF.wy,x.DF.gy,x.DF.p]})})});
+  xtabla(wb,'Saldo','SALDO DEL AÑO '+R.y,['Trabajador','Descansos usados','Descansos total','Vacaciones usadas','Vacaciones total','Permisos frac. usados','Permisos frac. total','DD trabajados','DD dados','DD pendientes','DF trabajados','DF dados','DF pendientes'],f2,30,()=>null)}
+ return xdescarga(wb,`resumen-${anual?R.y:mes}.xlsx`)}
 function copia(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));a.download=`copia-planilla-${HOY}.json`;a.click()}
 async function restaurar(f){if(!f)return;try{const x=JSON.parse(await f.text());if(!x.w||!x.rutas)throw 0;if(!confirm('Se sustituirán TODOS los datos actuales por los de esta copia. ¿Continuar?'))return;S=x;festivos();save();draw();alert('Copia recuperada')}catch(e){alert('Ese archivo no es una copia de la planilla')}}
 function vaciar(){fq(`<h2>Borrar todo</h2><p>Se borrarán trabajadores, rutas, ausencias y todo el historial. <b>No se puede deshacer.</b></p><p>Para confirmar, escribe <b>BORRAR</b>:</p><p><input id="bw" autocomplete="off" aria-label="Escribe BORRAR"></p><p><button id="bok" class="peligro" disabled>Borrar todo</button> <button onclick="dlg.close()">Cancelar</button></p>`);
@@ -726,15 +788,6 @@ function saldoAnio(ws,yn){const UA={};for(let yy=Math.min(BASE,yn);yy<=yn;yy++)U
   return o})}
 function selAnio(){const y=+mes.slice(0,4),hy=+HOY.slice(0,4),ys=[...new Set([hy-1,hy,hy+1,y])].sort();
  return `<button onclick="mes=(${y-1})+mes.slice(4);draw()" aria-label="Año anterior">‹</button><select aria-label="Año" onchange="mes=this.value+mes.slice(4);draw()">${ys.map(a=>opt(a,a,y)).join('')}</select><button onclick="mes=(${y+1})+mes.slice(4);draw()" aria-label="Año siguiente">›</button><button onclick="mes=HOY.slice(0,7);draw()">Este año</button>`}
-function excelRes(){if(!window.XLSX)return alert('Hace falta internet');const R=resumen(),b=XLSX.utils.book_new(),rows=[['Trabajador',...R.keys.map(q=>RCAB[q][0])]];
- R.grupos.forEach(g=>{rows.push([g.nom.toUpperCase()]);g.ws.forEach(t=>rows.push([t.nom,...R.keys.map(q=>R.c[t.id][q])]))});
- rows.push(['TOTAL',...R.keys.map(q=>R.tot[q])]);
- const w=XLSX.utils.aoa_to_sheet(rows);w['!cols']=[{wch:30},...R.keys.map(()=>({wch:16}))];XLSX.utils.book_append_sheet(b,w,'Resumen');
- if(anual){const yn=+R.y,SA=saldoAnio(orden(),yn),r2=[['Trabajador','Descansos usados','Descansos total','Vacaciones usadas','Vacaciones total','Permisos frac. usados','Permisos frac. total','DD trabajados','DD dados','DD pendientes','DF trabajados','DF dados','DF pendientes']];
-  SA.forEach(o=>r2.push([o.t.nom,o.u.DC,o.tot?o.tot.DC:'',o.u.V,o.tot?o.tot.V:'',o.u.PFV,o.tot?o.tot.PFV:'',...(x=>[x.DD.wy,x.DD.gy,x.DD.p,x.DF.wy,x.DF.gy,x.DF.p])(saldoDD(o.t,yn))]));
-  const w2=XLSX.utils.aoa_to_sheet(r2);w2['!cols']=[{wch:30},...Array(12).fill({wch:20})];XLSX.utils.book_append_sheet(b,w2,'Saldo')}
- XLSX.writeFile(b,`resumen-${anual?R.y:mes}.xlsx`)}
-
 function saldoDD(t,yn){const fin=yn+'-12-31',lim=fin<HOY?fin:HOY,r={};
  ['DD','DF'].forEach(k=>{let w=0,wy=0,g=0,gy=0;
   Object.keys(S.vol||{}).forEach(f=>{if(f<=lim&&S.vol[f].includes(t.id)&&(S.fest.includes(f)?'DF':'DD')==k){w++;if(f.startsWith(yn+'-'))wy++}});
