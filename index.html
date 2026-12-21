@@ -176,6 +176,7 @@ tr.tot td{background:#e8ece3;font-weight:700}
  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
 .mtr{display:inline-block;min-width:4em;box-sizing:border-box;padding:0 .3em;margin-right:.5em;text-align:center;font:400 .85em/1.45 ui-monospace,Consolas,monospace;color:#1d211c;background:#eceee8;border:1px solid #b9bfb3;border-radius:4px;-webkit-print-color-adjust:exact;print-color-adjust:exact}.mtr.vacia{visibility:hidden}.nmb{font-weight:600}
+@media print{.zona{display:none!important}}
 </style></head><body class="login">
 <section id="lg"><div class="lgc"><div id="lgl"></div><h1>Planilla mensual</h1><p>Escribe la contraseña para entrar</p><input id="pw" type="password" placeholder="Contraseña" autocomplete="off" aria-label="Contraseña"><button id="go">Entrar</button><div id="err" role="alert"></div><small>Acceso privado</small></div></section>
 <header id="hd"><div class="brand" id="hdl"></div><div class="hd-r"><span id="est" class="est" role="status" aria-live="polite"></span><button id="und" onclick="deshacer()" disabled title="Deshacer (Ctrl+Z)" aria-label="Deshacer">↶</button><button id="rdo" onclick="rehacer()" disabled title="Rehacer (Ctrl+Y)" aria-label="Rehacer">↷</button><button onclick="window.open('https://www.google.com/maps')" title="Abrir Google Maps">Google Maps</button><button onclick="letra(-1)" title="Letra más pequeña">A−</button><button onclick="letra(1)" title="Letra más grande">A+</button><button onclick="salir()">Salir</button></div></header>
