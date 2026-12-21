@@ -333,7 +333,7 @@ mes(){const sl=slots(),ds=dias(),rs=ds.map(calc),adm=!LECTOR,
  return `<div class="bar">${selMes()}<button onclick="excel()">Excel</button><button onclick="print()">Imprimir / PDF</button></div>
  <p class="ayuda">${adm?'Pulsa una casilla para cambiar ese día. ':''}Pulsa el número de un día para verlo completo.</p>
  <h2 class="no">${mesT(mes)}</h2>${tira(ds)}${leyenda()}<div class="wrap"><table><tr><th>Trabajador</th>${ds.map(f=>`<th class="${cerr(f)?'fiesta':''} ${f==HOY?'hoy':''}" onclick="dia='${f}';ir('dia')">${DN[D(f).getUTCDay()]}<br>${+f.slice(8)}</th>`).join('')}</tr>
- ${[2,1,0].map(k=>{const g=orden().filter(t=>t.cat==k);return g.length?`<tr><td class="gr" colspan="${ds.length+1}"><span>${CATP[k]}</span></td></tr>`+g.map(t=>`<tr><td class="n" title="Ver su calendario anual" onclick="verAnual('${t.id}')">${esc(t.nom)}</td>${ds.map((f,i)=>{const c=celda(t,f,rs[i],sl);return `<td class="c ${c.cls} ${f==HOY?'hoyc':''}" title="${esc(TT[c.cls.trim()]||'')}" onclick="editar('${t.id}','${f}')">${esc(c.txt)}</td>`}).join('')}</tr>`).join('')+resW(k,g):''}).join('')}
+ ${[2,1,0].map(k=>{const g=orden().filter(t=>t.cat==k);return g.length?`<tr><td class="gr" colspan="${ds.length+1}"><span>${CATP[k]}</span></td></tr>`+g.map(t=>`<tr><td class="n" title="Ver su calendario anual" onclick="verAnual('${t.id}')">${esc(conMat(t))}</td>${ds.map((f,i)=>{const c=celda(t,f,rs[i],sl);return `<td class="c ${c.cls} ${f==HOY?'hoyc':''}" title="${esc(TT[c.cls.trim()]||'')}" onclick="editar('${t.id}','${f}')">${esc(c.txt)}</td>`}).join('')}</tr>`).join('')+resW(k,g):''}).join('')}
  <tr><td class="n">Puestos sin cubrir</td>${ds.map((f,i)=>`<td class="falta ${f==HOY?'hoyc':''}">${cerr(f)?'':faltan(rs[i],sl).length||''}</td>`).join('')}</tr><tr><td class="n">Rutas duplicadas</td>${ds.map((f,i)=>`<td class="falta ${f==HOY?'hoyc':''}">${cerr(f)?'':dupes(rs[i],sl).length||''}</td>`).join('')}</tr></table></div>${adm?`<div class="card zona"><h3>Cambios de golpe en ${mesT(mes)}</h3><p class="ayuda" style="margin-top:0">Afectan a todos los días que quedan del mes (los ya pasados no se tocan). Antes de hacerlo te pido confirmación.</p><button class="peligro" onclick="rellenarMes()">Rellenar mes</button> <button class="peligro" onclick="rellenarTitulares()">Rellenar mes solo titulares</button> <button class="peligro" onclick="vaciarMes()">Vaciar mes</button></div>`:''}`},
 dia(){const sl=slotsOrd(),r=calc(dia),adm=!LECTOR;
  return `<div class="bar"><button onclick="dia=add(dia,-1);draw()">‹ Anterior</button><input type="date" value="${dia}" onchange="dia=this.value||dia;draw()"><button onclick="dia=add(dia,1);draw()">Siguiente ›</button><button onclick="dia=HOY;draw()">Hoy</button>${adm?`<button onclick="faltaAlguien(dia)">Alguien no viene este día</button><button onclick="festivo()">${S.fest.includes(dia)?'Quitar festivo':'Marcar festivo'}</button>`:''}<button class="on" onclick="imprimirHoja()">Imprimir hoja del día</button></div>
@@ -353,7 +353,7 @@ rutas(){const res=calc(HOY),sl=slots(),cer=cerr(HOY),impar=D(HOY).getUTCDay()%2;
  const ficha=r=>{const ps=sl.filter(s=>s.id.startsWith(r.id+':')),c=calles(r),k=clave(r.c),tp=!!MAPS[k],
    grp=[['d','A diario',1],['i','L-X-V',impar],['p','M-J-S',!impar]].filter(([q])=>c[q]);
   return `<div class="card ruta${tp?'':' sinplano'}" data-pl="${esc(k)}"><div class="rh"><h3>${esc(r.c)}</h3><span class="mute">${esc(TIPO[r.t][0])}</span></div>
-  ${ps.map((s,n)=>{const ts=S.w.filter(w=>res[w.id]==s.id),t=ts[0];return `<div class="row"><span>${CAT[s.req]}${n?' (soplado)':''}</span>${cer?'<span class="mute">Hoy sin servicio</span>':ts.length>1?`<span class="pill dup">RUTA DUPLICADA</span> <b>${ts.map(w=>esc(w.nom)).join(' + ')}</b>`:t?`<b>${esc(t.nom)}${t.cat<s.req?' ▲':''}</b>${etq(HOY,t,s.id)}`:'<span class="pill F">Sin cubrir</span>'}</div>`}).join('')}
+  ${ps.map((s,n)=>{const ts=S.w.filter(w=>res[w.id]==s.id),t=ts[0];return `<div class="row"><span>${CAT[s.req]}${n?' (soplado)':''}</span>${cer?'<span class="mute">Hoy sin servicio</span>':ts.length>1?`<span class="pill dup">RUTA DUPLICADA</span> <b>${ts.map(w=>esc(conMat(w))).join(' + ')}</b>`:t?`<b>${esc(conMat(t))}${t.cat<s.req?' ▲':''}</b>${etq(HOY,t,s.id)}`:'<span class="pill F">Sin cubrir</span>'}</div>`}).join('')}
   ${grp.length?`<details class="cl"><summary>Calles</summary>${grp.map(([q,l,h])=>`<div class="${h?'hoyg':''}"><b>${l}</b>${h&&!cer?'<span class="hoy2">hoy</span>':''}<br>${esc(c[q])}</div>`).join('')}</details>`:''}
   <div class="bar" style="margin:12px 0 0"><button class="verp on" onclick="verPlano('${r.id}',HOY)" ${tp?'':'hidden'}>Ver plano</button><span class="sinp falta" hidden>Falta el plano</span><button onclick="editarRuta('${r.id}')">Editar</button></div></div>`};
  const gs=Object.keys(TIPO).map(k=>({k,l:S.rutas.filter(r=>r.t==k)})).filter(g=>g.l.length);
@@ -361,7 +361,7 @@ rutas(){const res=calc(HOY),sl=slots(),cer=cerr(HOY),impar=D(HOY).getUTCDay()%2;
  <p class="ayuda">Cada ruta es un puesto que hay que cubrir cada día. Aquí ves quién la hace hoy y las calles que le tocan.</p>`+
  (gs.length?gs.map(g=>`<h3>${esc(TIPO[g.k][0])}</h3><div class="rutas">${g.l.map(ficha).join('')}</div>`).join(''):'<div class="card">Todavía no hay rutas. Pulsa «Añadir ruta».</div>')},
 aus(){
- const cmp=(x,y)=>x.a.de<y.a.de?-1:x.a.de>y.a.de?1:0,nom=w=>S.w.find(t=>t.id==w)?.nom||'(trabajador eliminado)',
+ const cmp=(x,y)=>x.a.de<y.a.de?-1:x.a.de>y.a.de?1:0,nom=w=>{const t=S.w.find(t=>t.id==w);return t?conMat(t):'(trabajador eliminado)'},
   base=S.aus.map((a,i)=>({a,i})).filter(({a})=>(!af.w||a.w==af.w)&&(!af.t||a.t==af.t)),
   pas=x=>x.a.a<HOY,nProx=base.filter(x=>!pas(x)).length,nPas=base.length-nProx,
   l=base.filter(x=>af.p=='prox'?!pas(x):af.p=='pas'?pas(x):true).sort((x,y)=>af.p=='pas'?-cmp(x,y):cmp(x,y)),
@@ -376,13 +376,13 @@ aus(){
   filas+=fila(x)});
  return cardDeudas()+`<div class="bar"><b>Desde el día</b><input type="date" id="ad" value="${HOY}" aria-label="Día de inicio"><button class="on" onclick="faltaAlguien(ad.value||HOY)">Apuntar ausencia</button><button onclick="abrirLote()">Añadir varias a la vez</button>${vacPend().length?'<button onclick="cargarVac27()">Cargar vacaciones 2027</button>':''}</div>
  <p class="ayuda">Pulsa el botón y te voy preguntando quién, por qué y cuántos días.</p>
- <div class="bar"><select aria-label="Trabajador" onchange="af.w=this.value;draw()">${opt('','Todos los trabajadores',af.w)}${[2,1,0].map(k=>{const q=S.w.filter(t=>t.cat==k).sort(porAnt);return q.length?`<optgroup label="${CATP[k]}">`+q.map(t=>opt(t.id,t.nom,af.w)).join('')+'</optgroup>':''}).join('')}</select>
+ <div class="bar"><select aria-label="Trabajador" onchange="af.w=this.value;draw()">${opt('','Todos los trabajadores',af.w)}${[2,1,0].map(k=>{const q=S.w.filter(t=>t.cat==k).sort(porAnt);return q.length?`<optgroup label="${CATP[k]}">`+q.map(t=>opt(t.id,conMat(t),af.w)).join('')+'</optgroup>':''}).join('')}</select>
  <select aria-label="Motivo" onchange="af.t=this.value;draw()">${opt('','Todos los motivos',af.t)}${tipos.map(k=>opt(k,AUS[k]||k,af.t)).join('')}</select>
  <button class="${af.p=='prox'?'on':''}" onclick="af.p='prox';draw()">Ahora y próximas (${nProx})</button><button class="${af.p=='pas'?'on':''}" onclick="af.p='pas';draw()">Pasadas (${nPas})</button><button class="${af.p=='todas'?'on':''}" onclick="af.p='todas';draw()">Todas (${base.length})</button></div>`+
  (l.length?`<div class="wrap libre"><table><tr><th>Trabajador</th><th>Motivo</th><th>Fechas</th><th>Días</th><th></th></tr>${filas}</table></div>`:`<div class="card">${S.aus.length?'No hay ausencias con estos filtros.':'No hay ausencias apuntadas.'}</div>`)},
 res(){const R=resumen(),y=R.y,k=R.keys,c=R.c,span=k.length+1,
  cel=(v,q)=>`<td class="${v?(['E','A','F','P'].includes(q)?q:'nz'):'z'}">${v||'·'}</td>`,
- nom=t=>`<td class="n" title="Ver su calendario anual" onclick="ay=${+y};verAnual('${t.id}')">${esc(t.nom)}</td>`;
+ nom=t=>`<td class="n" title="Ver su calendario anual" onclick="ay=${+y};verAnual('${t.id}')">${esc(conMat(t))}</td>`;
  let h=`<div class="bar">${anual?selAnio():selMes()}<button class="${anual?'':'on'}" onclick="anual=0;draw()">Mes</button><button class="${anual?'on':''}" onclick="anual=1;draw()">Año</button><button onclick="excelRes()">Excel</button><button onclick="print()">Imprimir / PDF</button></div>
  <h2 class="no">Resumen ${anual?y:mesT(mes)}</h2>`;
  if(R.desde>R.hasta)h+=`<div class="card">Este periodo todavía no ha empezado: el resumen cuenta hasta hoy.</div>`;
@@ -676,12 +676,12 @@ function xtabla(wb,nombre,titulo,cab,filas,ancho,colorFn){
 function excelRes(){if(!window.ExcelJS)return alert('Hace falta internet');
  const R=resumen(),wb=new ExcelJS.Workbook(),per=anual?R.y:mesT(mes),CK={DC:'DC',V:'V',E:'E',A:'A',F:'F',P:'P',PFV:'PFV',DF:'DF',DD:'DD',vol:'VOL',sup:'sub'},
   filas=[];
- R.grupos.forEach(g=>{filas.push({b:g.nom.toUpperCase()});g.ws.forEach(t=>filas.push({v:[t.nom,...R.keys.map(q=>R.c[t.id][q])]}))});
+ R.grupos.forEach(g=>{filas.push({b:g.nom.toUpperCase()});g.ws.forEach(t=>filas.push({v:[conMat(t),...R.keys.map(q=>R.c[t.id][q])]}))});
  filas.push({tot:1,v:['TOTAL',...R.keys.map(q=>R.tot[q])]});
  xtabla(wb,'Resumen','RESUMEN '+per,['Trabajador',...R.keys.map(q=>RCAB[q][0])],filas,30,(i,v)=>XC[CK[R.keys[i-1]]]);
  if(anual){const yn=+R.y,SA=saldoAnio(orden(),yn),f2=[];
   [2,1,0].forEach(g=>{const l=SA.filter(o=>o.t.cat==g);if(!l.length)return;f2.push({b:CATP[g].toUpperCase()});
-   l.forEach(o=>{const x=saldoDD(o.t,yn);f2.push({v:[o.t.nom,o.u.DC,o.tot?o.tot.DC:'',o.u.V,o.tot?o.tot.V:'',o.u.PFV,o.tot?o.tot.PFV:'',x.DD.wy,x.DD.gy,x.DD.p,x.DF.wy,x.DF.gy,x.DF.p]})})});
+   l.forEach(o=>{const x=saldoDD(o.t,yn);f2.push({v:[conMat(o.t),o.u.DC,o.tot?o.tot.DC:'',o.u.V,o.tot?o.tot.V:'',o.u.PFV,o.tot?o.tot.PFV:'',x.DD.wy,x.DD.gy,x.DD.p,x.DF.wy,x.DF.gy,x.DF.p]})})});
   xtabla(wb,'Saldo','SALDO DEL AÑO '+R.y,['Trabajador','Descansos usados','Descansos total','Vacaciones usadas','Vacaciones total','Permisos frac. usados','Permisos frac. total','DD trabajados','DD dados','DD pendientes','DF trabajados','DF dados','DF pendientes'],f2,30,()=>null)}
  return xdescarga(wb,`resumen-${anual?R.y:mes}.xlsx`)}
 function copia(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));a.download=`copia-planilla-${HOY}.json`;a.click()}
