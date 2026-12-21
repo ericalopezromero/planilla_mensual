@@ -287,6 +287,7 @@ const dias=()=>{const o=[];for(let f=mes+'-01';f.startsWith(mes);f=add(f,1))o.pu
 const auto=()=>S.repAuto!==false;
 const origen=(f,t,sid)=>{const m=S.man[f]&&S.man[f][t.id];return m==sid?'man':t.fija==sid?'fija':'auto'};
 const etq=(f,t,sid)=>{const o=origen(f,t,sid);return `<span class="org ${o}" title="${{fija:'Es su ruta fija',auto:'La web lo ha puesto sola',man:'Lo has puesto tú'}[o]}">${{fija:'Ruta fija',auto:'Automático',man:'A mano'}[o]}</span>`};
+const conMat=t=>t.nom+(t.mat?' · '+t.mat:'');
 const act=()=>S.w.filter(t=>t.activo!==false);
 const porAnt=(a,b)=>b.cat-a.cat||b.dias-a.dias;
 const orden=()=>act().sort(porAnt);
@@ -332,8 +333,8 @@ dia(){const sl=slots(),r=calc(dia),adm=!LECTOR;
  <p class="ayuda">${adm?'Elige quién cubre cada puesto. Si pones a alguien en una ruta que ya tiene otra persona, los dos se quedan en ella y se marca en rojo como RUTA DUPLICADA: decide tú quién la hace. Cada puesto lleva una etiqueta: «Ruta fija» (es su ruta), «Automático» (lo ha puesto la web con alguien que trabaja ese día) o «A mano» (lo has puesto tú). Si cambias a alguien automático, la web recoloca al anterior sola. Si un puesto queda sin cubrir, te propongo a quién poner. El amarillo indica que cubre un puesto de categoría superior.':'Quién cubre cada puesto este día.'}</p>
  <h2 class="no">${fl(dia)}</h2>`+
  (cerr(dia)?cardVol(dia):`<div class="wrap"><table>${sl.map(s=>{const ts=S.w.filter(t=>r[t.id]==s.id),t=ts[0];
- if(ts.length>1)return `<tr><td class="n">${esc(s.nom)}</td><td class="dup"><b>RUTA DUPLICADA</b>${ts.map(w=>`<div>${esc(w.nom)}${w.cat<s.req?' ▲':''} ${etq(dia,w,s.id)}${adm?` <button onclick="quitarDeRuta('${w.id}')">Quitar de aquí</button>`:''}</div>`).join('')}</td><td style="text-align:left">${celdaPlano(S.rutas.find(r=>r.id==s.id.split(':')[0]),s.id.endsWith(':0'))}</td></tr>`;
- return `<tr><td class="n">${esc(s.nom)}</td><td class="${t?(t.cat<s.req?'sub':''):'falta'}">${adm?`<select onchange="asignar('${s.id}',this.value)">${opt('','Sin cubrir',t?.id)}${[2,1,0].map(k=>{const g=orden().filter(w=>w.cat==k);return g.length?`<optgroup label="${CATP[k]}">`+g.map(w=>{const v=r[w.id];return opt(w.id,w.nom+(AUS[v]?' ('+AUS[v]+')':''),t?.id)}).join('')+'</optgroup>':''}).join('')}</select>${t?etq(dia,t,s.id):sugerir(dia,s)}`:esc(t?t.nom:'Sin cubrir')+(t?etq(dia,t,s.id):'')}</td><td style="text-align:left">${celdaPlano(S.rutas.find(r=>r.id==s.id.split(':')[0]),s.id.endsWith(':0'))}</td></tr>`}).join('')}</table></div>`)},
+ if(ts.length>1)return `<tr><td class="n">${esc(s.nom)}</td><td class="dup"><b>RUTA DUPLICADA</b>${ts.map(w=>`<div>${esc(conMat(w))}${w.cat<s.req?' ▲':''} ${etq(dia,w,s.id)}${adm?` <button onclick="quitarDeRuta('${w.id}')">Quitar de aquí</button>`:''}</div>`).join('')}</td><td style="text-align:left">${celdaPlano(S.rutas.find(r=>r.id==s.id.split(':')[0]),s.id.endsWith(':0'))}</td></tr>`;
+ return `<tr><td class="n">${esc(s.nom)}</td><td class="${t?(t.cat<s.req?'sub':''):'falta'}">${adm?`<select onchange="asignar('${s.id}',this.value)">${opt('','Sin cubrir',t?.id)}${[2,1,0].map(k=>{const g=orden().filter(w=>w.cat==k);return g.length?`<optgroup label="${CATP[k]}">`+g.map(w=>{const v=r[w.id];return opt(w.id,conMat(w)+(AUS[v]?' ('+AUS[v]+')':''),t?.id)}).join('')+'</optgroup>':''}).join('')}</select>${t?etq(dia,t,s.id):sugerir(dia,s)}`:esc(t?conMat(t):'Sin cubrir')+(t?etq(dia,t,s.id):'')}</td><td style="text-align:left">${celdaPlano(S.rutas.find(r=>r.id==s.id.split(':')[0]),s.id.endsWith(':0'))}</td></tr>`}).join('')}</table></div>`)},
 trab(){const sl=slots(),w=week(HOY);
  const L=['lunes','martes','miércoles','jueves','viernes'];
  const fases=t=>t.tipo=='rot'?Array.from({length:10},(_,p)=>p%2?L[(p-1)/2]:'sábado (próx. '+L[p/2%5]+')'):t.tipo=='sem'||t.tipo=='fijo'?['lunes','martes','miércoles','jueves','viernes','sábado']:['lunes y martes','nada (próx. mié-jue)','miércoles y jueves','nada (próx. vie-sáb)','viernes y sábado','nada (próx. lun-mar)'];
@@ -436,13 +437,17 @@ function selMes(){const [y,m]=mes.split('-').map(Number),hy=+HOY.slice(0,4),p=n=
  ys=[...new Set([hy-1,hy,hy+1,hy+2,y])].sort();
  return `<button onclick="moverMes(-1)" aria-label="Mes anterior">‹</button><select aria-label="Mes" onchange="mes='${y}-'+this.value;draw()">${Array.from({length:12},(_,i)=>opt(p(i+1),D('2026-'+p(i+1)+'-01').toLocaleDateString('es-ES',{month:'long',timeZone:'UTC'}).replace(/^./,c=>c.toUpperCase()),p(m))).join('')}</select><select aria-label="Año" onchange="mes=this.value+'-${p(m)}';draw()">${ys.map(a=>opt(a,a,y)).join('')}</select><button onclick="moverMes(1)" aria-label="Mes siguiente">›</button><button onclick="mes=HOY.slice(0,7);draw()">Este mes</button>`}
 function ir(k){vista=k;draw();scrollTo(0,0)}
-function draw(){const ks=claves(),b=bj(),resto=ks.filter(k=>!b.includes(k));
+let vistaAnt='';
+function draw(){const igual=vista===vistaAnt,px=scrollX,py=scrollY,cajas=igual?[...main.querySelectorAll('.wrap')].map(e=>[e.scrollTop,e.scrollLeft]):[];
+ const ks=claves(),b=bj(),resto=ks.filter(k=>!b.includes(k));
  nav.innerHTML=GRUPOS.map(([t,l])=>{const q=l.filter(k=>ks.includes(k));return q.length?`<div class="ng"><span class="ngt">${t}</span><div class="ngb">`+q.map(k=>`<button class="${k==vista?'on':''}" onclick="ir('${k}')" title="${NAV[k][1]}">${NAV[k][0]} ${SH[k]||NAV[k][1]}</button>`).join('')+'</div></div>':''}).join('');
  tab.innerHTML=b.map(k=>`<button class="${k==vista?'on':''}" onclick="ir('${k}')"><span>${NAV[k][0]}</span>${k=='anual'?'Anual':NAV[k][1]}</button>`).join('')+(resto.length?`<button class="${b.includes(vista)?'':'on'}" onclick="mas()"><span>⋯</span>Más</button>`:'');
  const tt=vista=='mes'?mesT(mes):vista=='dia'?fl(dia):vista=='res'?'Resumen '+(anual?mes.slice(0,4):mesT(mes)):NAV[vista][1];
  ph.innerHTML=`<div class="phl">${LOGO}<div><b>Planilla mensual</b></div></div><div class="phr">${esc(tt)}<br><small>Impreso el ${new Date().toLocaleDateString('es-ES')}</small></div>`;
  document.body.classList.toggle('vanual',vista=='anual');document.body.classList.remove('hoja');
- main.innerHTML=V[vista]();und.style.display=rdo.style.display=LECTOR?'none':'';und.disabled=!pila.length;rdo.disabled=!rpila.length;if(vista=='rutas')marcarPlanos()}
+ main.innerHTML=V[vista]();und.style.display=rdo.style.display=LECTOR?'none':'';und.disabled=!pila.length;rdo.disabled=!rpila.length;if(vista=='rutas')marcarPlanos();
+ if(igual){main.querySelectorAll('.wrap').forEach((e,i)=>{if(cajas[i]){e.scrollTop=cajas[i][0];e.scrollLeft=cajas[i][1]}});scrollTo(px,py)}
+ vistaAnt=vista}
 function mas(){const rest=claves().filter(k=>!bj().includes(k));
  dlg.innerHTML='<h2 style="margin-top:0">Más opciones</h2>'+GRUPOS.map(([t,l])=>{const q=l.filter(k=>rest.includes(k));return q.length?`<h3>${t}</h3><div class="mas">`+q.map(k=>`<button onclick="dlg.close();ir('${k}')">${NAV[k][0]} ${NAV[k][1]}</button>`).join('')+'</div>':''}).join('')+'<p><button onclick="dlg.close()">Cerrar</button></p>';dlg.showModal()}
 function letra(d){fs=Math.max(14,Math.min(26,fs+d*2));try{localStorage.setItem('fs',fs)}catch(e){}document.documentElement.style.setProperty('--fs',fs+'px')}
@@ -474,14 +479,14 @@ addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey)||LECTOR||document.body
 function sugerir(f,s,rep=''){if(LECTOR||cerr(f))return '';
  const r=calc(f),ord=(a,b)=>b.cat-a.cat||b.dias-a.dias,ok=act().filter(t=>t.cat<=s.req),
   libres=ok.filter(t=>!r[t.id]).sort(ord),libran=ok.filter(t=>r[t.id]=='DC').sort(ord),
-  b=(t,x)=>`<button onclick="asignarF('${f}','${s.id}','${t.id}');${rep}">${esc(t.nom)}${t.cat<s.req?' ▲':''}${x?' (libra)':''}</button>`,
+  b=(t,x)=>`<button onclick="asignarF('${f}','${s.id}','${t.id}');${rep}">${esc(conMat(t))}${t.cat<s.req?' ▲':''}${x?' (libra)':''}</button>`,
   l=[...libres.map(t=>b(t,0)),...libran.map(t=>b(t,1))].slice(0,8);
  return `<div class="sug">${l.length?`<small>Puedes poner a:</small>${l.join('')}${libran.length?'<small>«libra» = ese día descansa. Si lo pones, pierde ese descanso.</small>':''}`:'<small>No queda nadie disponible para este puesto.</small>'}</div>`}
 let fa={};
 const fq=h=>{dlg.innerHTML='<div class="fq">'+h+'</div>';if(!dlg.open)dlg.showModal()};
 function faltaAlguien(f){fa={f};falta1()}
 function falta1(){const r=calc(fa.f),sl=slots();
- fq(`<h2>¿Quién no viene?</h2><p style="margin:0 0 6px">${esc(fl(fa.f))}</p>${[2,1,0].map(k=>{const g=orden().filter(t=>t.cat==k);return g.length?`<h3>${CATP[k]}</h3><div class="pick">${g.map(t=>{const x=sl.find(x=>x.id==r[t.id]);return `<button onclick="fa.w='${t.id}';falta2()">${esc(t.nom)}<small>${x?'Ruta '+esc(x.code):esc(AUS[r[t.id]]||'')}</small></button>`}).join('')}</div>`:''}).join('')}<p><button onclick="dlg.close()">Cancelar</button></p>`)}
+ fq(`<h2>¿Quién no viene?</h2><p style="margin:0 0 6px">${esc(fl(fa.f))}</p>${[2,1,0].map(k=>{const g=orden().filter(t=>t.cat==k);return g.length?`<h3>${CATP[k]}</h3><div class="pick">${g.map(t=>{const x=sl.find(x=>x.id==r[t.id]);return `<button onclick="fa.w='${t.id}';falta2()">${esc(conMat(t))}<small>${x?'Ruta '+esc(x.code):esc(AUS[r[t.id]]||'')}</small></button>`}).join('')}</div>`:''}).join('')}<p><button onclick="dlg.close()">Cancelar</button></p>`)}
 function falta2(){const t=S.w.find(t=>t.id==fa.w);
  fq(`<h2>${esc(t.nom)}</h2><p style="margin:0 0 6px">${esc(fl(fa.f))}</p><h3>¿Por qué?</h3><div class="pick">${['E','A','F','P','V','PFV','DF','DD'].map(k=>`<button onclick="fa.t='${k}';falta3()">${AUS[k]}</button>`).join('')}</div><p><button onclick="falta1()">‹ Atrás</button> <button onclick="dlg.close()">Cancelar</button></p>`)}
 function falta3(){const t=S.w.find(t=>t.id==fa.w);
@@ -710,11 +715,11 @@ function imprimirHoja(){const f=dia,i=inf(f),r=i.r,impar=D(f).getUTCDay()%2;let 
    const ps=i.sl.filter(s=>s.id.startsWith(ru.id+':')),cl=calles(ru),hc=impar?cl.i:cl.p,
     txt=[cl.d&&'<b>A diario:</b> '+esc(cl.d),hc&&'<b>'+(impar?'L-X-V':'M-J-S')+':</b> '+esc(hc)].filter(Boolean).join('<br>');
    return ps.map((s,n)=>{const ts=S.w.filter(w=>r[w.id]==s.id),t=ts[0];
-    return '<tr>'+(n?'':`<td rowspan="${ps.length}"><b>${esc(ru.c)}</b><br><small>${esc(TIPO[ru.t][0])}</small></td>`)+`<td>${CAT[s.req]}${n?' (soplado)':''}</td><td>${ts.length>1?`<b class="falta">RUTA DUPLICADA: ${ts.map(w=>esc(w.nom)).join(' + ')}</b>`:t?`<b>${esc(t.nom)}</b>${t.cat<s.req?' ▲':''}`:'<b class="falta">SIN CUBRIR</b>'}</td>`+(n?'':`<td rowspan="${ps.length}">${txt||'—'}</td>`)+'</tr>'}).join('')}).join('')+'</table>';
+    return '<tr>'+(n?'':`<td rowspan="${ps.length}"><b>${esc(ru.c)}</b><br><small>${esc(TIPO[ru.t][0])}</small></td>`)+`<td>${CAT[s.req]}${n?' (soplado)':''}</td><td>${ts.length>1?`<b class="falta">RUTA DUPLICADA: ${ts.map(w=>esc(conMat(w))).join(' + ')}</b>`:t?`<b>${esc(conMat(t))}</b>${t.cat<s.req?' ▲':''}`:'<b class="falta">SIN CUBRIR</b>'}</td>`+(n?'':`<td rowspan="${ps.length}">${txt||'—'}</td>`)+'</tr>'}).join('')}).join('')+'</table>';
   const nov=act().filter(t=>AUS[r[t.id]]&&!['DC','DD','DF'].includes(r[t.id])),lib=act().filter(t=>['DC','DD','DF'].includes(r[t.id]));
   if(i.dup.length)h+=`<p><b class="falta">Rutas duplicadas (${i.dup.length}):</b> ${i.dup.map(d=>esc(d.s.nom)).join(', ')}</p>`;
   if(i.falt.length)h+=`<p><b>Puestos sin cubrir (${i.falt.length}):</b> ${i.falt.map(s=>esc(s.nom)).join(', ')}</p>`;
-  h+=`<p><b>No vienen:</b> ${nov.length?nov.map(t=>esc(t.nom)+' ('+AUS[r[t.id]].toLowerCase()+')').join(', '):'nadie'}</p><p><b>Libran:</b> ${lib.length?lib.map(t=>esc(t.nom)).join(', '):'nadie'}</p><p><small>▲ cubre un puesto de categoría superior</small></p>`}
+  h+=`<p><b>No vienen:</b> ${nov.length?nov.map(t=>esc(conMat(t))+' ('+AUS[r[t.id]].toLowerCase()+')').join(', '):'nadie'}</p><p><b>Libran:</b> ${lib.length?lib.map(t=>esc(conMat(t))).join(', '):'nadie'}</p><p><small>▲ cubre un puesto de categoría superior</small></p>`}
  gid('hojadia').innerHTML=h;document.body.classList.add('hoja');
  const fin=()=>{document.body.classList.remove('hoja');gid('hojadia').innerHTML='';removeEventListener('afterprint',fin)};
  addEventListener('afterprint',fin);setTimeout(print,50)}
@@ -821,14 +826,14 @@ function saldoDD(t,yn){const fin=yn+'-12-31',lim=fin<HOY?fin:HOY,r={};
  return r}
 function celDD(t,yn){const x=saldoDD(t,yn);return ['DD','DF'].map(k=>{const o=x[k];return o.wy||o.gy||o.p?`<td><b>${o.wy}</b> trabajados, <b>${o.gy}</b> dados<br><small class="${o.p?'falta':'mute'}">${o.p?'pendientes '+o.p:'al día'}</small></td>`:'<td class="z">·</td>'}).join('')}
 function esVol(w,f){return !!(S.vol&&S.vol[f]&&S.vol[f].includes(w))}
-function volNombres(f){return ((S.vol&&S.vol[f])||[]).map(id=>S.w.find(t=>t.id==id)?.nom).filter(Boolean).map(esc).join(', ')}
+function volNombres(f){return ((S.vol&&S.vol[f])||[]).map(id=>S.w.find(t=>t.id==id)).filter(Boolean).map(t=>esc(conMat(t))).join(', ')}
 function volAdd(f,w){if(!w)return;cambio(()=>{S.vol=S.vol||{};const l=S.vol[f]=S.vol[f]||[];if(!l.includes(w))l.push(w)})}
 function volQuitar(f,w){cambio(()=>{const l=((S.vol&&S.vol[f])||[]).filter(x=>x!=w);if(l.length)S.vol[f]=l;else if(S.vol)delete S.vol[f]})}
 function darDescanso(w,k,f){cambio(()=>{limpiar(f,f);S.aus.push({w,t:k,de:f,a:f})})}
-function cardVol(f,hoy){const l=(S.vol&&S.vol[f])||[],fe=S.fest.includes(f),k=fe?'DF':'DD',adm=!LECTOR,nom=id=>S.w.find(t=>t.id==id)?.nom||'(eliminado)';
+function cardVol(f,hoy){const l=(S.vol&&S.vol[f])||[],fe=S.fest.includes(f),k=fe?'DF':'DD',adm=!LECTOR,nom=id=>{const t=S.w.find(t=>t.id==id);return t?conMat(t):'(eliminado)'};
  let h=`<div class="card"><h3>${fe?'Festivo':'Domingo'}: trabajo voluntario</h3><p class="ayuda" style="margin:0 0 8px">No hay rutas de diario: las hacen desde otro centro. Quien trabaja se apunta aquí y se le debe un ${k} (${AUS[k].toLowerCase()}).</p>`;
  h+=l.length?l.map(id=>`<div class="row"><b>${esc(nom(id))}</b>${adm&&!hoy?`<button onclick="volQuitar('${f}','${id}')">Quitar</button>`:''}</div>`).join(''):'<p class="mute" style="margin:0 0 8px">Nadie apuntado.</p>';
- if(adm)h+=hoy?`<p style="margin:10px 0 0"><button class="on" onclick="dia=HOY;ir('dia')">Apuntar voluntarios</button></p>`:`<p style="margin:10px 0 0"><select aria-label="Apuntar voluntario" onchange="volAdd('${f}',this.value)"><option value="">Apuntar a…</option>${[2,1,0].map(c=>{const g=orden().filter(w=>w.cat==c&&!l.includes(w.id));return g.length?`<optgroup label="${CATP[c]}">`+g.map(w=>opt(w.id,w.nom,'')).join('')+'</optgroup>':''}).join('')}</select></p>`;
+ if(adm)h+=hoy?`<p style="margin:10px 0 0"><button class="on" onclick="dia=HOY;ir('dia')">Apuntar voluntarios</button></p>`:`<p style="margin:10px 0 0"><select aria-label="Apuntar voluntario" onchange="volAdd('${f}',this.value)"><option value="">Apuntar a…</option>${[2,1,0].map(c=>{const g=orden().filter(w=>w.cat==c&&!l.includes(w.id));return g.length?`<optgroup label="${CATP[c]}">`+g.map(w=>opt(w.id,conMat(w),'')).join('')+'</optgroup>':''}).join('')}</select></p>`;
  return h+'</div>'}
 function deudas(){const o=[];act().forEach(t=>['DD','DF'].forEach(k=>{
  const v=Object.keys(S.vol||{}).filter(f=>f<=HOY&&S.vol[f].includes(t.id)&&(S.fest.includes(f)?'DF':'DD')==k).sort();
