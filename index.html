@@ -288,6 +288,13 @@ const auto=()=>S.repAuto!==false;
 const origen=(f,t,sid)=>{const m=S.man[f]&&S.man[f][t.id];return m==sid?'man':t.fija==sid?'fija':'auto'};
 const etq=(f,t,sid)=>{const o=origen(f,t,sid);return `<span class="org ${o}" title="${{fija:'Es su ruta fija',auto:'La web lo ha puesto sola',man:'Lo has puesto tú'}[o]}">${{fija:'Ruta fija',auto:'Automático',man:'A mano'}[o]}</span>`};
 const conMat=t=>t.nom+(t.mat?' · '+t.mat:'');
+// Orden para rellenar el servicio: R (12A, 12B), BP (12A, 12B), sopladores BP (12A, 12B), SVP (12A, 12B) y después el resto
+function posRuta(c,sop){const k=clave(c),z=k.startsWith('12B')?1:0,b=z?k.slice(3):k,m=b.match(/^(BP|SVP|BL|R)?(\d+)/);
+ if(!m||(!m[1]&&!z))return [9,z,0];
+ const p=m[1]||'R',g=p=='R'?0:p=='BP'?(sop?2:1):p=='SVP'?3:p=='BL'?(sop?5:4):9;
+ return [g,z,+m[2]]}
+const cmpPos=(a,b)=>a[0]-b[0]||a[1]-b[1]||a[2]-b[2];
+const slotsOrd=()=>slots().map(q=>{const [id,i]=q.id.split(':');return {q,p:posRuta(S.rutas.find(r=>r.id==id).c,i=='1')}}).sort((a,b)=>cmpPos(a.p,b.p)).map(x=>x.q);
 const act=()=>S.w.filter(t=>t.activo!==false);
 const porAnt=(a,b)=>b.cat-a.cat||b.dias-a.dias;
 const orden=()=>act().sort(porAnt);
@@ -328,7 +335,7 @@ mes(){const sl=slots(),ds=dias(),rs=ds.map(calc),adm=!LECTOR,
  <h2 class="no">${mesT(mes)}</h2>${tira(ds)}${leyenda()}<div class="wrap"><table><tr><th>Trabajador</th>${ds.map(f=>`<th class="${cerr(f)?'fiesta':''} ${f==HOY?'hoy':''}" onclick="dia='${f}';ir('dia')">${DN[D(f).getUTCDay()]}<br>${+f.slice(8)}</th>`).join('')}</tr>
  ${[2,1,0].map(k=>{const g=orden().filter(t=>t.cat==k);return g.length?`<tr><td class="gr" colspan="${ds.length+1}"><span>${CATP[k]}</span></td></tr>`+g.map(t=>`<tr><td class="n" title="Ver su calendario anual" onclick="verAnual('${t.id}')">${esc(t.nom)}</td>${ds.map((f,i)=>{const c=celda(t,f,rs[i],sl);return `<td class="c ${c.cls} ${f==HOY?'hoyc':''}" title="${esc(TT[c.cls.trim()]||'')}" onclick="editar('${t.id}','${f}')">${esc(c.txt)}</td>`}).join('')}</tr>`).join('')+resW(k,g):''}).join('')}
  <tr><td class="n">Puestos sin cubrir</td>${ds.map((f,i)=>`<td class="falta ${f==HOY?'hoyc':''}">${cerr(f)?'':faltan(rs[i],sl).length||''}</td>`).join('')}</tr><tr><td class="n">Rutas duplicadas</td>${ds.map((f,i)=>`<td class="falta ${f==HOY?'hoyc':''}">${cerr(f)?'':dupes(rs[i],sl).length||''}</td>`).join('')}</tr></table></div>${adm?`<div class="card zona"><h3>Cambios de golpe en ${mesT(mes)}</h3><p class="ayuda" style="margin-top:0">Afectan a todos los días que quedan del mes (los ya pasados no se tocan). Antes de hacerlo te pido confirmación.</p><button class="peligro" onclick="rellenarMes()">Rellenar mes</button> <button class="peligro" onclick="vaciarMes()">Vaciar mes</button></div>`:''}`},
-dia(){const sl=slots(),r=calc(dia),adm=!LECTOR;
+dia(){const sl=slotsOrd(),r=calc(dia),adm=!LECTOR;
  return `<div class="bar"><button onclick="dia=add(dia,-1);draw()">‹ Anterior</button><input type="date" value="${dia}" onchange="dia=this.value||dia;draw()"><button onclick="dia=add(dia,1);draw()">Siguiente ›</button><button onclick="dia=HOY;draw()">Hoy</button>${adm?`<button onclick="faltaAlguien(dia)">Alguien no viene este día</button><button onclick="festivo()">${S.fest.includes(dia)?'Quitar festivo':'Marcar festivo'}</button>`:''}<button class="on" onclick="imprimirHoja()">Imprimir hoja del día</button></div>
  <p class="ayuda">${adm?'Elige quién cubre cada puesto. Si pones a alguien en una ruta que ya tiene otra persona, los dos se quedan en ella y se marca en rojo como RUTA DUPLICADA: decide tú quién la hace. Cada puesto lleva una etiqueta: «Ruta fija» (es su ruta), «Automático» (lo ha puesto la web con alguien que trabaja ese día) o «A mano» (lo has puesto tú). Si cambias a alguien automático, la web recoloca al anterior sola. Si un puesto queda sin cubrir, te propongo a quién poner. El amarillo indica que cubre un puesto de categoría superior.':'Quién cubre cada puesto este día.'}</p>
  <h2 class="no">${fl(dia)}</h2>`+
@@ -712,7 +719,7 @@ function marcarPlanos(){planos().then(()=>document.querySelectorAll('[data-pl]')
 function imprimirHoja(){const f=dia,i=inf(f),r=i.r,impar=D(f).getUTCDay()%2;let h='';
  if(i.c)h='<p><b>Domingo o festivo: sin rutas de diario.</b></p><p><b>Voluntarios:</b> '+(volNombres(f)||'nadie')+'</p>';
  else{
-  h='<table class="hj"><tr><th>Ruta</th><th>Puesto</th><th>Quién</th><th>Calles de hoy</th></tr>'+S.rutas.map(ru=>{
+  h='<table class="hj"><tr><th>Ruta</th><th>Puesto</th><th>Quién</th><th>Calles de hoy</th></tr>'+[...S.rutas].sort((a,b)=>cmpPos(posRuta(a.c),posRuta(b.c))).map(ru=>{
    const ps=i.sl.filter(s=>s.id.startsWith(ru.id+':')),cl=calles(ru),hc=impar?cl.i:cl.p,
     txt=[cl.d&&'<b>A diario:</b> '+esc(cl.d),hc&&'<b>'+(impar?'L-X-V':'M-J-S')+':</b> '+esc(hc)].filter(Boolean).join('<br>');
    return ps.map((s,n)=>{const ts=S.w.filter(w=>r[w.id]==s.id),t=ts[0];
@@ -872,7 +879,7 @@ V.fest=()=>{const l=[...S.fest].sort();
 function festAdd(f){if(!f)return alert('Elige una fecha.');if(S.fest.includes(f))return alert('Ese día ya es festivo.');cambio(()=>{S.fest.push(f);if(f>=HOY)delete S.hist[f]})}
 function festQuitar(f){if(!confirm('¿Quitar el festivo del '+fc(f)+'?'))return;cambio(()=>{S.fest=S.fest.filter(x=>x!=f);if(f>=HOY)delete S.hist[f]})}
 // Vista semanal
-V.sem=()=>{const sl=slots(),ds=[0,1,2,3,4,5,6].map(i=>add(sm,i)),rs=ds.map(calc);
+V.sem=()=>{const sl=slotsOrd(),ds=[0,1,2,3,4,5,6].map(i=>add(sm,i)),rs=ds.map(calc);
  return `<div class="bar"><button onclick="sm=add(sm,-7);draw()">‹ Semana anterior</button><button onclick="sm=lunesDe(HOY);draw()">Esta semana</button><button onclick="sm=add(sm,7);draw()">Semana siguiente ›</button><button onclick="print()">Imprimir / PDF</button></div>
  <h2 class="no">Semana del ${fc(ds[0])} al ${fc(ds[6])}</h2><p class="ayuda">Quién hace cada ruta cada día.${LECTOR?'':' Arrastra un nombre hacia otro día de la misma ruta para copiarlo (rellena también los días de en medio), o pulsa una casilla para elegir los días.'} Pulsa el número de un día para verlo completo.</p>
  <div class="wrap libre"><table><tr><th>Ruta</th>${ds.map(f=>`<th class="${cerr(f)?'fiesta':''} ${f==HOY?'hoy':''}" onclick="dia='${f}';ir('dia')">${DN[D(f).getUTCDay()]}<br>${+f.slice(8)}</th>`).join('')}</tr>
