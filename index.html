@@ -316,14 +316,14 @@ const fc=f=>D(f).toLocaleDateString('es-ES',{day:'numeric',month:'short',year:'n
 const claves=()=>Object.keys(NAV).filter(k=>!LECTOR||['hoy','mes','dia','sem','anual','res'].includes(k));
 const bj=()=>['hoy','dia','mes','anual'].filter(k=>claves().includes(k));
 // Todos los descansos convenio del mes, automáticos y manuales, agrupando días seguidos
-function dcLista(){const ds=dias(),rs=ds.map(f=>f<S.start?{}:calc(f)),filas=[];
+function dcLista(tipo){const ds=dias(),rs=ds.map(f=>f<S.start?{}:calc(f)),filas=[];
  orden().filter(t=>!af.w||t.id==af.w).forEach(t=>{let g=null;
-  ds.forEach((f,i)=>{if(rs[i][t.id]!='DC'||S.aus.some(a=>a.w==t.id&&a.t=='DC'&&a.de<=f&&f<=a.a)){g=null;return}
-   const o=S.man[f]&&S.man[f][t.id]=='DC'?'man':'auto';
+  ds.forEach((f,i)=>{if(rs[i][t.id]!=tipo||S.aus.some(a=>a.w==t.id&&a.t==tipo&&a.de<=f&&f<=a.a)){g=null;return}
+   const o=S.man[f]&&S.man[f][t.id]==tipo?'man':'auto';
    if(g&&g.o==o){g.a=f;g.n++}else filas.push(g={t,o,de:f,a:f,n:1})})});
  S.aus.forEach((a,i)=>{const t=S.w.find(t=>t.id==a.w);
-  if(t&&a.t=='DC'&&(!af.w||a.w==af.w)&&a.de<=ds[ds.length-1]&&a.a>=ds[0])filas.push({t,o:'aus',i,de:a.de,a:a.a,n:Math.round((D(a.a)-D(a.de))/864e5)+1})});
- if(!filas.length)return `<div class="card">No hay descansos convenio en ${mesT(mes)}.</div>`;
+  if(t&&a.t==tipo&&(!af.w||a.w==af.w)&&a.de<=ds[ds.length-1]&&a.a>=ds[0])filas.push({t,o:'aus',i,de:a.de,a:a.a,n:Math.round((D(a.a)-D(a.de))/864e5)+1})});
+ if(!filas.length)return `<div class="card">No hay ${(AUS[tipo]||tipo).toLowerCase()} en ${mesT(mes)}.</div>`;
  filas.sort((x,y)=>x.de<y.de?-1:x.de>y.de?1:0);
  return `<div class="wrap libre"><table><tr><th>Trabajador</th><th>Fechas</th><th>Días</th><th>Origen</th><th></th></tr>${filas.map(x=>`<tr><td class="n" title="Ver su calendario anual" onclick="ay=${+x.de.slice(0,4)};verAnual('${x.t.id}')">${conMatH(x.t)}</td><td>${x.a>x.de?fc(x.de)+' al '+fc(x.a):fc(x.de)}</td><td>${x.n}</td><td>${x.o=='auto'?'Automático':'A mano'}</td><td>${x.o=='aus'&&!LECTOR?`<button onclick="editarAus(${x.i})">Editar</button> <button onclick="quitarAus(${x.i})">Quitar</button>`:''}</td></tr>`).join('')}</table></div>`}
 const V={
@@ -393,8 +393,8 @@ aus(){
  <p class="ayuda">Pulsa el botón y te voy preguntando quién, por qué y cuántos días.</p>
  <div class="bar"><select aria-label="Trabajador" onchange="af.w=this.value;draw()">${opt('','Todos los trabajadores',af.w)}${[2,1,0].map(k=>{const q=S.w.filter(t=>t.cat==k).sort(porAnt);return q.length?`<optgroup label="${CATP[k]}">`+q.map(t=>opt(t.id,conMat(t),af.w)).join('')+'</optgroup>':''}).join('')}</select>
  <select aria-label="Motivo" onchange="af.t=this.value;draw()">${opt('','Todos los motivos',af.t)}${tipos.map(k=>opt(k,AUS[k]||k,af.t)).join('')}</select>
- ${af.t=='DC'?selMes():`<button class="${af.p=='prox'?'on':''}" onclick="af.p='prox';draw()">Ahora y próximas (${nProx})</button><button class="${af.p=='pas'?'on':''}" onclick="af.p='pas';draw()">Pasadas (${nPas})</button><button class="${af.p=='todas'?'on':''}" onclick="af.p='todas';draw()">Todas (${base.length})</button>`}</div>`+
- (af.t=='DC'?dcLista():l.length?`<div class="wrap libre"><table><tr><th>Trabajador</th><th>Motivo</th><th>Fechas</th><th>Días</th><th></th></tr>${filas}</table></div>`:`<div class="card">${S.aus.length?'No hay ausencias con estos filtros.':'No hay ausencias apuntadas.'}</div>`)},
+ ${['DC','DD','DF'].includes(af.t)?selMes():`<button class="${af.p=='prox'?'on':''}" onclick="af.p='prox';draw()">Ahora y próximas (${nProx})</button><button class="${af.p=='pas'?'on':''}" onclick="af.p='pas';draw()">Pasadas (${nPas})</button><button class="${af.p=='todas'?'on':''}" onclick="af.p='todas';draw()">Todas (${base.length})</button>`}</div>`+
+ (['DC','DD','DF'].includes(af.t)?dcLista(af.t):l.length?`<div class="wrap libre"><table><tr><th>Trabajador</th><th>Motivo</th><th>Fechas</th><th>Días</th><th></th></tr>${filas}</table></div>`:`<div class="card">${S.aus.length?'No hay ausencias con estos filtros.':'No hay ausencias apuntadas.'}</div>`)},
 res(){const R=resumen(),y=R.y,k=R.keys,c=R.c,span=k.length+1,
  cel=(v,q)=>`<td class="${v?(['E','A','F','FSJ','P'].includes(q)?q:'nz'):'z'}">${v||'·'}</td>`,
  nom=t=>`<td class="n" title="Ver su calendario anual" onclick="ay=${+y};verAnual('${t.id}')">${conMatH(t)}</td>`;
