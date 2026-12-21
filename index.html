@@ -460,7 +460,8 @@ function editar(w,f){const t=S.w.find(t=>t.id==w);
   fijar(f,w,v);save();dlg.close();draw()};dlg.showModal()}
 function congelaAuto(f,r,exc){const k=(S.keep=S.keep||{})[f]=S.keep[f]||{};exc.forEach(x=>delete k[x]);
  S.w.forEach(t=>{const v=r[t.id];if(v&&v.includes(':')&&!exc.includes(t.id)&&origen(f,t,v)=='auto')k[t.id]=v});if(!Object.keys(k).length)delete S.keep[f]}
-function asignarF(f,s,w){const r=calc(f);S.sinCub=S.sinCub||{};
+function asignarF(f,s,w){ponerEn(f,s,w);save();draw()}
+function ponerEn(f,s,w){cacheC={};const r=calc(f);S.sinCub=S.sinCub||{};
  // Los demás que estaban puestos automáticamente se quedan donde están: así al cambiar uno no se recoloca todo.
  const ocu=S.w.filter(t=>r[t.id]==s).map(t=>t.id);
  if(w){const l=(S.sinCub[f]||[]).filter(x=>x!=s);if(l.length)S.sinCub[f]=l;else delete S.sinCub[f];
@@ -468,7 +469,7 @@ function asignarF(f,s,w){const r=calc(f);S.sinCub=S.sinCub||{};
   congelaAuto(f,r,[w,...viejos]);
   S.w.forEach(t=>{if(t.id!=w&&r[t.id]==s&&origen(f,t,s)!='auto')fijar(f,t.id,s)});fijar(f,w,s)}
  else{const l=S.sinCub[f]||(S.sinCub[f]=[]);if(!l.includes(s))l.push(s);congelaAuto(f,r,ocu);S.w.forEach(t=>{if(r[t.id]==s)fijar(f,t.id,'')});delete S.hist[f]}
- save();draw()}
+ cacheC={}}
 function toggleAuto(){cambio(()=>{S.repAuto=!auto()})}
 function quitarDeRuta(w){const s=calc(dia)[w];fijar(dia,w,'');save();const t=S.w.find(x=>x.id==w);
  if(calc(dia)[w]==s)alert((t?t.nom:'Esta persona')+' sigue en esa ruta porque es su ruta fija. Cámbiasela en Trabajadores, o asígnale otra ruta en la vista Día.');draw()}
@@ -873,10 +874,44 @@ function festQuitar(f){if(!confirm('¿Quitar el festivo del '+fc(f)+'?'))return;
 // Vista semanal
 V.sem=()=>{const sl=slots(),ds=[0,1,2,3,4,5,6].map(i=>add(sm,i)),rs=ds.map(calc);
  return `<div class="bar"><button onclick="sm=add(sm,-7);draw()">‹ Semana anterior</button><button onclick="sm=lunesDe(HOY);draw()">Esta semana</button><button onclick="sm=add(sm,7);draw()">Semana siguiente ›</button><button onclick="print()">Imprimir / PDF</button></div>
- <h2 class="no">Semana del ${fc(ds[0])} al ${fc(ds[6])}</h2><p class="ayuda">Quién hace cada ruta cada día. Pulsa un día para verlo completo.</p>
+ <h2 class="no">Semana del ${fc(ds[0])} al ${fc(ds[6])}</h2><p class="ayuda">Quién hace cada ruta cada día.${LECTOR?'':' Arrastra un nombre hacia otro día de la misma ruta para copiarlo (rellena también los días de en medio), o pulsa una casilla para elegir los días.'} Pulsa el número de un día para verlo completo.</p>
  <div class="wrap libre"><table><tr><th>Ruta</th>${ds.map(f=>`<th class="${cerr(f)?'fiesta':''} ${f==HOY?'hoy':''}" onclick="dia='${f}';ir('dia')">${DN[D(f).getUTCDay()]}<br>${+f.slice(8)}</th>`).join('')}</tr>
- ${sl.map(s=>`<tr><td class="n">${esc(s.nom)}</td>${ds.map((f,i)=>{if(cerr(f))return '<td class="FE"></td>';const ts=S.w.filter(t=>rs[i][t.id]==s.id);return `<td class="${ts.length>1?'dup':ts.length?'':'falta'}" style="font-size:.85em">${ts.length?ts.map(t=>esc(t.nom)).join(' + '):'—'}</td>`}).join('')}</tr>`).join('')}
- <tr class="tot"><td class="n">No vienen o libran</td>${ds.map((f,i)=>cerr(f)?`<td class="FE" style="font-size:.8em;text-align:left">${volNombres(f)?'Voluntarios:<br>'+volNombres(f):''}</td>`:`<td style="font-size:.8em;text-align:left">${act().filter(t=>AUS[rs[i][t.id]]).map(t=>esc(t.nom)+' ('+rs[i][t.id]+')').join('<br>')||'—'}</td>`).join('')}</tr></table></div>`};
+ ${sl.map(s=>`<tr><td class="n">${esc(s.nom)}</td>${ds.map((f,i)=>{if(cerr(f))return '<td class="FE"></td>';const ts=S.w.filter(t=>rs[i][t.id]==s.id);return `<td class="${ts.length>1?'dup':ts.length?'':'falta'}" style="font-size:.85em${LECTOR?'':';cursor:pointer'}"${LECTOR?'':` data-s="${s.id}" data-f="${f}" data-w="${ts.length==1?ts[0].id:''}" draggable="${ts.length==1}" onclick="repetir('${s.id}','${f}')"`}>${ts.length?ts.map(t=>esc(conMat(t))).join(' + '):'—'}</td>`}).join('')}</tr>`).join('')}
+ <tr class="tot"><td class="n">No vienen o libran</td>${ds.map((f,i)=>cerr(f)?`<td class="FE" style="font-size:.8em;text-align:left">${volNombres(f)?'Voluntarios:<br>'+volNombres(f):''}</td>`:`<td style="font-size:.8em;text-align:left">${act().filter(t=>AUS[rs[i][t.id]]).map(t=>esc(conMat(t))+' ('+rs[i][t.id]+')').join('<br>')||'—'}</td>`).join('')}</tr></table></div>`};
+// Repetir un operario en varios días (vista Semana)
+const diaC=f=>DN[D(f).getUTCDay()]+' '+(+f.slice(8));
+function noPuede(f,w){const v=calc(f)[w];return AUS[v]?AUS[v].toLowerCase():''}
+function copiarA(s,w,fechas){if(LECTOR||!w||!fechas.length)return;
+ const t=S.w.find(t=>t.id==w),sl=slots(),no=[],av=[];let n=0;congelar();
+ fechas.forEach(f=>{if(cerr(f))return;cacheC={};
+  const m=noPuede(f,w);if(m){no.push(diaC(f)+': '+m);return}
+  const antes=calc(f)[w];if(antes==s&&S.man[f]&&S.man[f][w]==s)return;
+  ponerEn(f,s,w);n++;
+  if(antes&&antes!=s&&antes.includes(':'))av.push(diaC(f)+': estaba en '+(sl.find(q=>q.id==antes)?.code||'otra ruta')+' y lo he cambiado');
+  const otros=S.w.filter(o=>o.id!=w&&calc(f)[o.id]==s);
+  if(otros.length)av.push(diaC(f)+': RUTA DUPLICADA con '+otros.map(o=>o.nom).join(' y '))});
+ if(n)save();draw();
+ if(no.length||av.length)alert(conMat(t)+(no.length?'\n\nNo lo he puesto estos días:\n'+no.join('\n'):'')+(av.length?'\n\nRevisa:\n'+av.join('\n'):''))}
+function repetir(s,f){if(LECTOR||cerr(f))return;const r=calc(f),q=slots().find(q=>q.id==s),w=S.w.find(t=>r[t.id]==s)?.id||'';
+ const sig=[];for(let x=add(f,1),i=0;sig.length<6&&i<20;x=add(x,1),i++)if(!cerr(x))sig.push(x);
+ fq(`<h2>${esc(q.nom)}</h2><p style="margin:0">${esc(fl(f))}</p>
+ <label>Operario<select id="rp_w" class="campo" onchange="repDias()"><option value="">Elige operario…</option>${[2,1,0].map(k=>{const g=orden().filter(t=>t.cat==k);return g.length?`<optgroup label="${CATP[k]}">`+g.map(t=>opt(t.id,conMat(t),w)).join('')+'</optgroup>':''}).join('')}</select></label>
+ <h3>Poner también estos días</h3><div id="rp_d" data-f="${f}" data-dias="${sig.join(',')}"></div>
+ <p><button onclick="document.querySelectorAll('#rp_d input:not(:disabled)').forEach(c=>c.checked=true)">Marcar todos</button></p>
+ <p><button class="on" onclick="guardarRep('${s}','${f}')">Guardar</button> <button onclick="dlg.close()">Cancelar</button></p>`);repDias()}
+function repDias(){const c=gid('rp_d'),w=gid('rp_w').value;
+ c.innerHTML=c.dataset.dias.split(',').map(f=>{const m=w?noPuede(f,w):'';return `<label style="font-weight:400;margin:6px 0"><input type="checkbox" value="${f}" ${m?'disabled':''}> ${esc(fl(f))}${m?' <span class="falta">('+esc(m)+')</span>':''}</label>`}).join('')}
+function guardarRep(s,f){const w=gid('rp_w').value;if(!w)return alert('Elige el operario.');
+ const l=[f,...[...document.querySelectorAll('#rp_d input:checked')].map(c=>c.value)];dlg.close();copiarA(s,w,l)}
+let arr=null;
+const celdaS=e=>e.target.closest&&e.target.closest('td[data-s]');
+main.addEventListener('dragstart',e=>{const c=celdaS(e);if(!c||!c.dataset.w)return;arr={...c.dataset};e.dataTransfer.setData('text/plain',c.textContent);e.dataTransfer.effectAllowed='copy'});
+main.addEventListener('dragover',e=>{const c=celdaS(e);if(arr&&c&&c.dataset.s==arr.s&&c.dataset.f!=arr.f){e.preventDefault();e.dataTransfer.dropEffect='copy'}});
+main.addEventListener('drop',e=>{const c=celdaS(e);if(!arr||!c||c.dataset.s!=arr.s)return;e.preventDefault();
+ const a=arr,h=c.dataset.f,l=[];arr=null;
+ if(h>a.f)for(let f=add(a.f,1);f<=h;f=add(f,1))l.push(f);else for(let f=h;f<a.f;f=add(f,1))l.push(f);
+ copiarA(a.s,a.w,l)});
+main.addEventListener('dragend',()=>arr=null);
 // Avisos de mínimos y plazos
 function faltaPers(f){if(cerr(f))return '';const r=calc(f),sl=slots(),p=act().filter(t=>!AUS[r[t.id]]),n=[0,1,2].map(c=>p.filter(t=>t.cat>=c).length),nc=[0,1,2].map(c=>sl.filter(s=>s.req>=c).length),m=[];
  if(n[2]<nc[2])m.push('conductores de 1ª ('+n[2]+' de '+nc[2]+')');if(n[1]<nc[1])m.push('conductores ('+n[1]+' de '+nc[1]+')');if(n[0]<nc[0])m.push('personal en total ('+n[0]+' de '+nc[0]+')');return m.join(', ')}
