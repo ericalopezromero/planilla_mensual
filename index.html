@@ -192,7 +192,7 @@ tr.tot td{background:#e8ece3;font-weight:700}
 const CAT=['Peón','Conductor 2ª','Conductor 1ª'];
 // La listera (categoría 3) tiene su propio puesto: no es una ruta, no la cubre nadie automáticamente ni cuenta como puesto sin cubrir
 const LIST={id:'LIST:0',req:3,code:'LIST',nom:'Listera'},sup=(t,s)=>s.req<3&&t.cat<s.req;
-const TIPO={bg:['Barredora pesada',[2,0]],bp:['Barredora ligera',[1,0]],pa:['Servicio vaciado papeleras',[1]],bm:['Barrido de ruta',[0]],ep:['Equipo de presión',[1]],ct:['Camión de trastos',[1]],ba:['Baldeadora',[2]],po:['Polivalente',[0]]};
+const TIPO={bg:['Barredora pesada',[2,0]],bp:['Barredora ligera',[1,0]],pa:['Servicio vaciado papeleras',[1]],bm:['Barrido de ruta',[0]],ep:['Equipo de presión',[1]],ct:['Camión de trastos',[1]],ba:['Baldeadora',[1]],po:['Polivalente',[1]]};
 const AUS={DC:'Descanso convenio',V:'Vacaciones',E:'Enfermo',A:'Accidente',F:'Falta',FSJ:'Falta sin justificar',P:'Permiso',PFV:'Permiso fraccionado de vacaciones',DF:'Descanso por festivo trabajado',DD:'Descanso por domingo trabajado',DP:'Deuda pendiente (de otro año)'},DN=['D','L','M','X','J','V','S'];
 const TT={...AUS,VOL:'Trabaja (voluntario)',D:'Domingo',FE:'Festivo',sub:'Cubre un puesto de categoría superior',dup:'Ruta duplicada: hay otra persona en esta misma ruta'};
 const NOMC={DC:'Descansos',V:'Vacaciones',PFV:'Permisos de vacaciones'},nomK=k=>`${NOMC[k]} (${k})`;
