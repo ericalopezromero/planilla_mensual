@@ -44,7 +44,7 @@ function editar(w,f){const t=S.w.find(t=>t.id==w);
   if(v.includes(':'))S.w.forEach(o=>{if(o.id!=w&&r[o.id]==v)fijar(f,o.id,v)});
   fijar(f,w,v);save();dlg.close();draw()};dlg.showModal()}
 function sugerir(f,s,rep=''){if(LECTOR||cerr(f))return '';
- const r=calc(f),ord=(a,b)=>b.cat-a.cat||b.dias-a.dias,ok=act().filter(t=>t.cat<=s.req),
+ const r=calc(f),ord=(a,b)=>b.cat-a.cat||b.dias-a.dias,ok=act().filter(t=>s.id==LIST.id?t.cat==0:t.cat<=s.req),
   libres=ok.filter(t=>!r[t.id]).sort(ord),libran=ok.filter(t=>r[t.id]=='DC').sort(ord),
   b=(t,x)=>`<button onclick="asignarF('${f}','${s.id}','${t.id}');${rep}">${conMatH(t)}${sup(t,s)?' ▲':''}${x?' (libra)':''}</button>`,
   l=[...libres.map(t=>b(t,0)),...libran.map(t=>b(t,1))].slice(0,8);

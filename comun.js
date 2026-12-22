@@ -40,6 +40,11 @@ function calc(f){
  if(cerrado)return res;
  if(S.vacio&&S.vacio[f])return res;
  const pon=(t,s)=>{res[t.id]=s.id;used.add(s.id)};
+ // Listera: primero la titular; si no viene, la suplente (antes de repartir las rutas).
+ act().forEach(t=>{if(t.fija==LIST.id&&!res[t.id])pon(t,LIST)});
+ if(!used.has(LIST.id)&&!(S.sinCub&&S.sinCub[f]&&S.sinCub[f].includes(LIST.id))){
+  const t=act().find(t=>t.supl&&t.cat==0&&!man[t.id]&&(!res[t.id]||res[t.id]==kp(t)));
+  if(t){used.delete(res[t.id]);pon(t,LIST)}}
  act().forEach(t=>{const s=sl.find(s=>s.id==t.fija);if(s&&!res[t.id])pon(t,s)});
  if(auto()&&!(S.soloTit&&S.soloTit[f]))slotsOrd(f).filter(s=>s.req<3).sort((a,b)=>b.req-a.req).forEach(s=>{if(used.has(s.id)||(S.sinCub&&S.sinCub[f]&&S.sinCub[f].includes(s.id)))return;
   const t=act().filter(t=>!res[t.id]&&t.cat<=s.req).sort((a,b)=>b.cat-a.cat||b.dias-a.dias)[0];

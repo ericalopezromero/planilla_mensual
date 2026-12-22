@@ -3,8 +3,8 @@ const xf=h=>({type:'pattern',pattern:'solid',fgColor:{argb:'FF'+h}}),xl={style:'
 function xs(c,o={}){if(o.bg)c.fill=xf(o.bg);c.border=xbord;c.font={name:'Calibri',size:o.size||10,bold:!!o.bold,color:{argb:'FF'+(o.color||'111111')}};c.alignment={horizontal:o.al||'center',vertical:'middle',wrapText:!!o.wrap,shrinkToFit:!!o.shrink}}
 function xdescarga(wb,nombre){return wb.xlsx.writeBuffer().then(buf=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));a.download=nombre;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}).catch(()=>alert('No se ha podido crear el Excel.'))}
 const XPAG={paperSize:9,orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0,margins:{left:.3,right:.3,top:.4,bottom:.4,header:.2,footer:.2}};
-function resCat(k,g,rs,ds,sl){if(k==3)return [];const ns=sl.filter(q=>q.req==k).length,au=j=>g.filter(t=>AUS[rs[j][t.id]]).length;
- return [['Ausencias',ds.map((f,j)=>cerr(f)?null:au(j))],['Disponible / jornada',ds.map((f,j)=>cerr(f)?null:g.length-au(j))],['Sobrante o falta para '+ns+' servicios',ds.map((f,j)=>cerr(f)?null:g.length-au(j)-ns)]]}
+function resCat(k,g,rs,ds,sl){if(k==3)return [];const ns=sl.filter(q=>q.req==k).length,au=j=>g.filter(t=>AUS[rs[j][t.id]]).length,li=j=>g.filter(t=>rs[j][t.id]==LIST.id).length;
+ return [['Ausencias',ds.map((f,j)=>cerr(f)?null:au(j))],['Disponible / jornada',ds.map((f,j)=>cerr(f)?null:g.length-au(j)-li(j))],['Sobrante o falta para '+ns+' servicios',ds.map((f,j)=>cerr(f)?null:g.length-au(j)-li(j)-ns)]]}
 function excel(){if(!window.ExcelJS)return alert('Para descargar el Excel hace falta conexión a internet. Recarga la página.');
  let ult='SECTOR 12-A';try{ult=localStorage.getItem('tituloExcel')||ult}catch(e){}
  const tit=prompt('Título de la hoja (por ejemplo: SECTOR 12-A):',ult);if(tit===null)return;

@@ -6,7 +6,7 @@ function entrarOk(){hdl.innerHTML=LOGO+'<span class="sep"></span><div><b>Planill
 function inicio(){
  
  try{fs=+localStorage.getItem('fs')||18}catch(e){}document.documentElement.style.setProperty('--fs',fs+'px');
- if(!SB_URL){S=local()||ejemplo();festivos();congelar();baldeadoras();polivalentes();veraniegas();rutaBP5();return entrarOk()}
+ if(!SB_URL){S=local()||ejemplo();festivos();congelar();baldeadoras();polivalentes();veraniegas();rutaBP5();listera();return entrarOk()}
  pw.onkeydown=e=>{if(e.key=='Enter')go.click()};pw.focus();
  go.onclick=async()=>{const p=pw.value;if(!p){err.textContent='Escribe la contraseña';return}
   err.textContent='';go.disabled=true;go.textContent='Entrando…';
@@ -15,7 +15,7 @@ function inicio(){
     cred={email:mail,password:p};
     try{await entrar()}catch(e){continue}
     LECTOR=lec;
-    try{await cargar();if(LECTOR)modoLector();festivos();congelar();baldeadoras();polivalentes();veraniegas();rutaBP5();entrarOk()}
+    try{await cargar();if(LECTOR)modoLector();festivos();congelar();baldeadoras();polivalentes();veraniegas();rutaBP5();listera();entrarOk()}
     catch(e){err.textContent='Has entrado, pero no se pueden leer los datos. '+(typeof e=='string'?e:'')}
     return}
    err.textContent='Contraseña incorrecta (o no hay conexión).'

@@ -40,12 +40,19 @@ function veraniegas(){if(LECTOR||S.verAuto)return;S.verAuto=1;
 // BP5-12B: todo el año, con un plano distinto según el día
 function rutaBP5(){if(LECTOR||S.bp5Auto)return;S.bp5Auto=1;
  if(!S.rutas.some(r=>clave(r.c)=='12BBP5'))S.rutas.push({id:'bp5b',c:'BP5-12B',t:'bg'});save()}
+// Listera: ya no es una categoría. Sandra es la titular y Cristina la suplente (se marca una sola vez).
+function listera(){let c=0;S.w.forEach(t=>{if(t.cat==3){t.cat=0;c=1}});
+ const una=(flag,a,b,fn)=>{if(S[flag])return;const q=S.w.filter(t=>sinAc(t.nom).includes(a)&&sinAc(t.nom).includes(b));if(q.length==1){fn(q[0]);S[flag]=1;c=1}};
+ una('listTit','sandra','nieto',t=>t.fija=LIST.id);
+ una('listMat','sandra','nieto',t=>{if(!t.mat)t.mat='205062'});
+ una('listSup','cristina','martinez',t=>t.supl=true);
+ if(c)save(true)}
 function festivos(){if(LECTOR)return;S.fest=S.fest||[];S.festAuto=S.festAuto||[];FEST.forEach(f=>{if(f>=HOY&&!S.festAuto.includes(f)){S.festAuto.push(f);if(!S.fest.includes(f))S.fest.push(f)}})}
 function deshacer(){if(LECTOR||!pila.length)return;const a=JSON.stringify(S);try{S=JSON.parse(pila.pop())}catch(e){return}rpila.push(a);save(true);draw()}
 function rehacer(){if(LECTOR||!rpila.length)return;const a=JSON.stringify(S);try{S=JSON.parse(rpila.pop())}catch(e){return}pila.push(a);save(true);draw()}
 addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey)||LECTOR||document.body.classList.contains('login'))return;const k=e.key.toLowerCase();if(/^(INPUT|TEXTAREA|SELECT)$/.test((e.target&&e.target.tagName)||'')||document.querySelector('dialog[open],#vp'))return;if(k=='z'&&!e.shiftKey){e.preventDefault();deshacer()}else if(k=='y'||(k=='z'&&e.shiftKey)){e.preventDefault();rehacer()}});
 function copia(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));a.download=`copia-planilla-${HOY}.json`;a.click()}
-async function restaurar(f){if(!f)return;try{const x=JSON.parse(await f.text());if(!x.w||!x.rutas)throw 0;if(!confirm('Se sustituirán TODOS los datos actuales por los de esta copia. ¿Continuar?'))return;S=x;festivos();save();draw();alert('Copia recuperada')}catch(e){alert('Ese archivo no es una copia de la planilla')}}
+async function restaurar(f){if(!f)return;try{const x=JSON.parse(await f.text());if(!x.w||!x.rutas)throw 0;if(!confirm('Se sustituirán TODOS los datos actuales por los de esta copia. ¿Continuar?'))return;S=x;listera();festivos();save();draw();alert('Copia recuperada')}catch(e){alert('Ese archivo no es una copia de la planilla')}}
 function vaciar(){fq(`<h2>Borrar todo</h2><p>Se borrarán trabajadores, rutas, ausencias y todo el historial. <b>No se puede deshacer.</b></p><p>Para confirmar, escribe <b>BORRAR</b>:</p><p><input id="bw" autocomplete="off" aria-label="Escribe BORRAR"></p><p><button id="bok" class="peligro" disabled>Borrar todo</button> <button onclick="dlg.close()">Cancelar</button></p>`);
  bw.oninput=()=>{bok.disabled=bw.value.trim().toUpperCase()!='BORRAR'};
  bok.onclick=()=>{S={start:HOY,rutas:[],w:[],aus:[],man:{},hist:{},fest:[]};save();dlg.close();draw()}}
@@ -58,7 +65,7 @@ function cambios(a,b){const o=[],nw=id=>(b.w.find(t=>t.id==id)||a.w.find(t=>t.id
  dif(a.fest,b.fest,x=>x,x=>fc(x),'Festivo añadido: ','Festivo quitado: ');
  dif(fv(a),fv(b),x=>x.f+x.w,x=>nw(x.w)+', '+fc(x.f),'Voluntario apuntado: ','Voluntario quitado: ');
  dif(a.w,b.w,x=>x.id,x=>x.nom,'Trabajador añadido: ','Trabajador quitado: ');
- b.w.forEach(t=>{const p=a.w.find(x=>x.id==t.id);if(p)[['nom','nombre'],['cat','categoría'],['activo','en plantilla'],['tipo','tipo de descanso'],['fase','día que libra'],['fija','ruta fija'],['mat','matrícula']].forEach(([k,l])=>{if(String(p[k])!=String(t[k]))o.push(t.nom+': cambia '+l)})});
+ b.w.forEach(t=>{const p=a.w.find(x=>x.id==t.id);if(p)[['nom','nombre'],['cat','categoría'],['activo','en plantilla'],['tipo','tipo de descanso'],['fase','día que libra'],['fija','ruta fija'],['mat','matrícula'],['supl','suplente de listera']].forEach(([k,l])=>{if(String(p[k])!=String(t[k]))o.push(t.nom+': cambia '+l)})});
  const dm=[...new Set([...Object.keys(a.man||{}),...Object.keys(b.man||{})])].filter(f=>JSON.stringify((a.man||{})[f]||{})!=JSON.stringify((b.man||{})[f]||{})).sort();
  if(dm.length)o.push('Cambios a mano en rutas o descansos: '+dm.slice(0,4).map(fc).join(', ')+(dm.length>4?' y '+(dm.length-4)+' días más':''));
  if((a.repAuto!==false)!=(b.repAuto!==false))o.push('Reparto '+(b.repAuto!==false?'automático':'manual'));

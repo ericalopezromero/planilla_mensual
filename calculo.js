@@ -1,4 +1,4 @@
-const slots=f=>S.rutas.filter(r=>!f||!r.ver||esVer(f)).flatMap(r=>TIPO[r.t][1].map((req,i)=>({id:r.id+':'+i,req,code:r.c+(i?'·s':''),nom:r.c+' — '+TIPO[r.t][0]+(i?' (soplado)':'')})));
+const slots=f=>S.rutas.filter(r=>!f||!r.ver||esVer(f)).flatMap(r=>TIPO[r.t][1].map((req,i)=>({id:r.id+':'+i,req,code:r.c+(i?'·s':''),nom:r.c+' — '+TIPO[r.t][0]+(i?' (soplado)':'')}))).concat(LIST);
 function libra(t,f){const d=D(f).getUTCDay();
  if(t.tipo=='sem')return d==mod(t.fase+week(f),6)+1;
  if(t.tipo=='fijo')return d==mod(t.fase,6)+1;
@@ -22,7 +22,7 @@ function arrastre(t){const c={};for(const k in CUPO)c[k]=+t['p'+k]||0;
  for(let y=BASE;y<ay;y++){const u=usados(t,y);for(const k in CUPO)c[k]+=CUPO[k]-u[k]}return c}
 function fijar(f,w,v){const m=S.man[f]=S.man[f]||{};v?m[w]=v:delete m[w];delete S.hist[f]}
 function congelaAuto(f,r,exc){const k=(S.keep=S.keep||{})[f]=S.keep[f]||{};exc.forEach(x=>delete k[x]);
- S.w.forEach(t=>{const v=r[t.id];if(v&&v.includes(':')&&!exc.includes(t.id)&&origen(f,t,v)=='auto')k[t.id]=v});if(!Object.keys(k).length)delete S.keep[f]}
+ S.w.forEach(t=>{const v=r[t.id];if(v&&v.includes(':')&&v!=LIST.id&&!exc.includes(t.id)&&origen(f,t,v)=='auto')k[t.id]=v});if(!Object.keys(k).length)delete S.keep[f]}
 function asignarF(f,s,w){ponerEn(f,s,w);save();draw()}
 function ponerEn(f,s,w){cacheC={};const r=calc(f);S.sinCub=S.sinCub||{};
  // Los demás que estaban puestos automáticamente se quedan donde están: así al cambiar uno no se recoloca todo.
@@ -82,6 +82,6 @@ function deudas(){const o=[];act().forEach(t=>['DD','DF'].forEach(k=>{
  const p=v.slice(g);if(p.length)o.push({t,k,n:p.length,desde:p[0],venc:add(p[0],21)})}));
  return o.sort((a,b)=>a.venc<b.venc?-1:a.venc>b.venc?1:0)}
 // Avisos de mínimos y plazos
-function faltaPers(f){if(cerr(f))return '';const r=calc(f),sl=slots(f),p=act().filter(t=>t.cat<3&&!AUS[r[t.id]]),n=[0,1,2].map(c=>p.filter(t=>t.cat>=c).length),nc=[0,1,2].map(c=>sl.filter(s=>s.req<3&&s.req>=c).length),m=[];
+function faltaPers(f){if(cerr(f))return '';const r=calc(f),sl=slots(f),p=act().filter(t=>t.cat<3&&!AUS[r[t.id]]&&r[t.id]!=LIST.id),n=[0,1,2].map(c=>p.filter(t=>t.cat>=c).length),nc=[0,1,2].map(c=>sl.filter(s=>s.req<3&&s.req>=c).length),m=[];
  if(n[2]<nc[2])m.push('conductores de 1ª ('+n[2]+' de '+nc[2]+')');if(n[1]<nc[1])m.push('conductores ('+n[1]+' de '+nc[1]+')');if(n[0]<nc[0])m.push('personal en total ('+n[0]+' de '+nc[0]+')');return m.join(', ')}
 function diasMin(){const l=[];for(let i=0;i<14;i++){const f=add(HOY,i),m=faltaPers(f);if(m)l.push([f,m])}return l}
