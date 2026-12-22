@@ -1033,4 +1033,9 @@ function cambioDeDia(){const nuevo=hoyReal();
  if(pendDraw&&S&&!document.body.classList.contains('login')&&!document.querySelector('dialog[open],#vp')){pendDraw=false;draw()}}
 setInterval(cambioDeDia,30000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)cambioDeDia()});addEventListener('focus',cambioDeDia);
-</script></body></html>
+</script><style>.cerrarX{position:sticky;top:0;float:right;z-index:5;width:44px;height:44px;min-width:44px;padding:0;margin:-12px -12px 4px 12px;font-size:28px;line-height:1}@media print{.cerrarX{display:none}}</style>
+<script>
+// X arriba a la derecha en todas las ventanas; se vuelve a poner si la ventana se repinta.
+document.querySelectorAll('dialog').forEach(d=>{const pon=()=>{if(d.querySelector(':scope>.cerrarX'))return;const b=document.createElement('button');b.type='button';b.className='cerrarX';b.textContent='×';b.title='Cerrar';b.setAttribute('aria-label','Cerrar');b.onclick=()=>d.close();d.prepend(b)};new MutationObserver(pon).observe(d,{childList:true});pon()});
+</script>
+</body></html>
