@@ -8,6 +8,7 @@ body{font:var(--fs) "Segoe UI",system-ui,sans-serif;margin:0;background:var(--bg
 h2{font-size:1.5em;color:var(--ink);margin:12px 0;font-weight:700;letter-spacing:-.2px}
 h3{margin:12px 0}
 button,select,input{font:inherit;padding:9px 14px;border:1px solid #b9beb3;border-radius:6px;background:#fff;color:inherit}
+input[type=date]{font-size:1.25em;padding:11px 14px;accent-color:var(--ink);color-scheme:light}
 button{cursor:pointer;font-weight:600}button:hover{border-color:var(--ink);background:#f1f3ee}
 button.on{background:var(--ink);color:#fff;border-color:var(--ink)}button.on:hover{background:#333}
 button:disabled{opacity:.6;cursor:wait}
@@ -241,7 +242,7 @@ function save(sinPila){cacheC={};if(LECTOR)return;try{if(!sinPila&&ultimo)regist
    try{await cargar();pila=[];rpila=[];ultimo=JSON.stringify(S);draw()}catch(e){}
    alert('Alguien (u otro ordenador) ha cambiado datos mientras tú trabajabas. Ya se ha cargado lo último. Vuelve a hacer tu cambio.');return 'conf'}
  }).then(r=>{pend--;if(pend)return;if(r=='ok')estado('Guardado ✓','ok');else if(r=='conf')estado('Datos actualizados','w');else estado('⚠ No guardado','mal')})}
-const slots=f=>S.rutas.filter(r=>!f||!r.ver||esVer(f)).flatMap(r=>TIPO[r.t][1].map((req,i)=>({id:r.id+':'+i,req,code:r.c+(i?'·s':''),nom:r.c+' — '+TIPO[r.t][0]+(i?' (soplado)':'')})));
+const slots=f=>S.rutas.filter(r=>!f||!r.ver||esVer(f)).flatMap(r=>(r.sinSoplado?TIPO[r.t][1].slice(0,1):TIPO[r.t][1]).map((req,i)=>({id:r.id+':'+i,req,code:r.c+(i?'·s':''),nom:r.c+' — '+TIPO[r.t][0]+(i?' (soplado)':'')})));
 function libra(t,f){const d=D(f).getUTCDay();
  if(t.tipo=='sem')return d==mod(t.fase+week(f),6)+1;
  if(t.tipo=='fijo')return d==mod(t.fase,6)+1;
@@ -304,8 +305,11 @@ function polivalentes(){if(LECTOR||S.poliAuto)return;S.poliAuto=1;
 function veraniegas(){if(LECTOR||S.verAuto)return;S.verAuto=1;
  [4,6,7].forEach(n=>{const c=`BP${n}-12B`,r=S.rutas.find(r=>clave(r.c)=='12BBP'+n);if(r)r.ver=1;else S.rutas.push({id:'ver'+n,c,t:'bg',ver:1})});save()}
 // BP5-12B: todo el año, con un plano distinto según el día
-function rutaBP5(){if(LECTOR||S.bp5Auto)return;S.bp5Auto=1;
- if(!S.rutas.some(r=>clave(r.c)=='12BBP5'))S.rutas.push({id:'bp5b',c:'BP5-12B',t:'bg'});save()}
+function rutaBP5(){if(LECTOR)return;let chg=0;
+ if(!S.bp5Auto){S.bp5Auto=1;if(!S.rutas.some(r=>clave(r.c)=='12BBP5'))S.rutas.push({id:'bp5b',c:'BP5-12B',t:'bg'});chg=1}
+ // BP5-12B es la única barredora pesada sin soplado: solo tiene el puesto principal
+ const r=S.rutas.find(r=>clave(r.c)=='12BBP5');if(r&&!r.sinSoplado){r.sinSoplado=1;chg=1}
+ if(chg)save()}
 function festivos(){if(LECTOR)return;S.fest=S.fest||[];S.festAuto=S.festAuto||[];FEST.forEach(f=>{if(f>=HOY&&!S.festAuto.includes(f)){S.festAuto.push(f);if(!S.fest.includes(f))S.fest.push(f)}})}
 let vista='hoy',mes=HOY.slice(0,7),dia=HOY,sm=lunesDe(HOY);
 const celda=(t,f,r,sl)=>{const v=r[t.id]||'',s=v==LIST.id?LIST:sl.find(s=>s.id==v);
