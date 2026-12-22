@@ -402,7 +402,7 @@ rutas(){const res=calc(HOY),sl=slots(),cer=cerr(HOY),impar=D(HOY).getUTCDay()%2;
  const ficha=r=>{const ps=sl.filter(s=>s.id.startsWith(r.id+':')),c=calles(r),k=clave(r.c),tp=!!MAPS[k],
    grp=[['d','A diario',1],['i','L-X-V',impar],['p','M-J-S',!impar]].filter(([q])=>c[q]);
   return `<div class="card ruta${r.ver&&!esVer(HOY)?' fuera':''}${tp||['ba','po'].includes(r.t)?'':' sinplano'}" ${['ba','po'].includes(r.t)?'':`data-pl="${esc(k)}"`}><div class="rh"><h3>${esc(r.c)}</h3><span class="mute">${esc(TIPO[r.t][0])}${r.ver?' · Solo verano':''}</span></div>
-  ${r.ver&&!esVer(HOY)?'<div class="ftemp">FUERA DE TEMPORADA<small>Vuelve en junio</small></div>':''}
+  ${r.ver&&!esVer(HOY)?'<div class="ftemp">FUERA DE TEMPORADA<small>Vuelve en abril</small></div>':''}
   ${ps.map((s,n)=>{const ts=S.w.filter(w=>res[w.id]==s.id),t=ts[0];return `<div class="row"><span>${CAT[s.req]}${n?' (soplado)':''}</span>${r.ver&&!esVer(HOY)?'<span class="mute">—</span>':cer?'<span class="mute">Hoy sin servicio</span>':ts.length>1?`<span class="pill dup">RUTA DUPLICADA</span> <b>${ts.map(w=>conMatH(w)).join(' + ')}</b>`:t?`<b>${conMatH(t)}${sup(t,s)?' ▲':''}</b>${etq(HOY,t,s.id)}`:'<span class="pill F">Sin cubrir</span>'}</div>`}).join('')}
   ${grp.length?`<details class="cl"><summary>Calles</summary>${grp.map(([q,l,h])=>`<div class="${h?'hoyg':''}"><b>${l}</b>${h&&!cer?'<span class="hoy2">hoy</span>':''}<br>${esc(c[q])}</div>`).join('')}</details>`:''}
   <div class="bar" style="margin:12px 0 0"><button class="verp on" onclick="verPlano('${r.id}',HOY)" ${tp?'':'hidden'}>Ver plano</button><span class="sinp falta" hidden>Falta el plano</span><button onclick="editarRuta('${r.id}')">Editar</button></div></div>`};
@@ -806,7 +806,7 @@ function delDia(r,f){const c=calles(r),d=D(f).getUTCDay(),g=d%2?'L-X-V':'M-J-S',
 function celdaPlano(r,primera){if(!r||!primera)return '';
  return `${MAPS[clave(r.c)]?`<button class="on" onclick="verPlano('${r.id}')">Ver plano</button> `:''}${plano(r)}${delDia(r,dia)}`}
 const MAPS={R1:'Carrer del Cid, Son Ferriol',R2:'Plaça Prevere Bartomeu Font, Son Ferriol',R3:'Carrer Faust Bonafé, Son Ferriol',R4:'Carrer Milana, Son Ferriol',R5:'Carrer Castillejos, Coll d en Rabassa',R6:'Carrer Gavella',BP1:'Portixol',BP2:'Es Molinar',BP3:'Coll d en Rabassa',BL1:'Cala Gamba','12B1':'Carrer Bartomeu Riutort, Can Pastilla','12B2':'Can Pastilla, Palma','12B3':'Can Pastilla, Palma','12B4':'Les Meravelles, Palma','12B5':'Calafell, Palma',SVP1:'Es Molinar, Palma',SVP2:'Cala Gamba, Palma',SVP3:'Coll d en Rabassa, Palma','12B6':'Platja de Palma','12B7':'Sant Jordi, Palma','12B8':'Platja de Palma','12B9':'Platja de Palma','12BBP1':'Can Pastilla, Palma','12BBP2':'Platja de Palma','12BBP3':'Platja de Palma','12BBP4':'Platja de Palma','12BBP5':'Platja de Palma','12BBP6':'Platja de Palma','12BBP7':'Platja de Palma','12BSVP1':'Platja de Palma','12BSVP2':'Platja de Palma','12BSVP3':'Platja de Palma'};
-const DG3={1:1,4:1,2:2,5:2,3:3,6:3},N3={1:'Lunes y jueves',2:'Martes y viernes',3:'Miércoles y sábado'},VERANO=[6,9];/* meses de verano (de, a) */
+const DG3={1:1,4:1,2:2,5:2,3:3,6:3},N3={1:'Lunes y jueves',2:'Martes y viernes',3:'Miércoles y sábado'},VERANO=[4,9];/* meses de verano (de, a) */
 const esVer=f=>{const m=+f.slice(5,7);return m>=VERANO[0]&&m<=VERANO[1]};
 const VARP={'12B6':{p:d=>DG3[d]||1,n:N3},'12B8':{p:d=>d&&d%2==0?2:1,n:{1:'Lunes, miércoles y viernes',2:'Martes, jueves y sábado'}},'12BBP1':{p:(d,f)=>esVer(f)?2:1,n:{1:'Invierno',2:'Verano'},temp:1}};
 VARP['12BBP2']=VARP['12BBP3']=VARP['12BBP1'];
