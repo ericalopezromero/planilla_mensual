@@ -22,9 +22,9 @@ V.hoy=function(){const i=inf(HOY),prox=[0,1,2,3,4,5,6].map(k=>add(HOY,k)),dq=d=>
 V.mes=function(){const sl=slots(mes+'-01'),ds=dias(),rs=ds.map(calc),adm=!LECTOR,
   resW=(k,g)=>resCat(k,g,rs,ds,sl).map(([l,v],q)=>`<tr class="rc"><td class="n" style="background:#e8ece3;text-align:right;font-size:.8em;color:var(--mute)">${l}</td>${v.map((x,j)=>`<td class="${x===null?'D':''} ${ds[j]==HOY?'hoyc':''}" style="${x===null?'':'background:'+(q==2?(x<0?'#f6d3d0':'#cfe3f7'):'#e8ece3')+';font-size:.85em;'+(q==2?'font-weight:700;':'')+(q==2&&x<0?'color:#b3261e':'')}">${x===null?'':x}</td>`).join('')}</tr>`).join('');
  return `<div class="bar">${selMes()}<button onclick="excel()">Excel</button><button onclick="print()">Imprimir / PDF</button></div>
- <p class="ayuda">${adm?'Pulsa una casilla para cambiar ese día. ':''}Pulsa el número de un día para verlo completo.</p>
+ <p class="ayuda">${adm?'Pulsa una casilla para cambiar ese día (y marcar los siguientes). Arrastra una ruta a lo largo de la fila para copiarla. ':''}Pulsa el número de un día para verlo completo.</p>
  <h2 class="no">${mesT(mes)}</h2>${tira(ds)}${leyenda()}<div class="wrap"><table><tr><th>Trabajador</th>${ds.map(f=>`<th class="${cerr(f)?'fiesta':''} ${f==HOY?'hoy':''}" onclick="dia='${f}';ir('dia')">${DN[D(f).getUTCDay()]}<br>${+f.slice(8)}</th>`).join('')}</tr>
- ${[2,1,0,3].map(k=>{const g=orden().filter(t=>t.cat==k);return g.length?`<tr><td class="gr" colspan="${ds.length+1}"><span>${CATP[k]}</span></td></tr>`+g.map(t=>`<tr><td class="n" title="Ver su calendario anual" onclick="verAnual('${t.id}')">${conMatH(t)}</td>${ds.map((f,i)=>{const c=celda(t,f,rs[i],sl);return `<td class="c ${c.cls} ${f==HOY?'hoyc':''}" title="${esc(TT[c.cls.trim()]||'')}" onclick="editar('${t.id}','${f}')">${esc(c.txt)}</td>`}).join('')}</tr>`).join('')+resW(k,g):''}).join('')}
+ ${[2,1,0,3].map(k=>{const g=orden().filter(t=>t.cat==k);return g.length?`<tr><td class="gr" colspan="${ds.length+1}"><span>${CATP[k]}</span></td></tr>`+g.map(t=>`<tr><td class="n" title="Ver su calendario anual" onclick="verAnual('${t.id}')">${conMatH(t)}</td>${ds.map((f,i)=>{const c=celda(t,f,rs[i],sl);return `<td class="c ${c.cls} ${f==HOY?'hoyc':''}" title="${esc(TT[c.cls.trim()]||'')}"${adm?` data-r="${t.id}" data-f="${f}"${String(rs[i][t.id]||'').includes(':')?` data-s="${rs[i][t.id]}" data-w="${t.id}" draggable="true"`:''}`:''} onclick="editar('${t.id}','${f}')">${esc(c.txt)}</td>`}).join('')}</tr>`).join('')+resW(k,g):''}).join('')}
  <tr><td class="n">Puestos sin cubrir</td>${ds.map((f,i)=>`<td class="falta ${f==HOY?'hoyc':''}">${cerr(f)?'':faltan(rs[i],sl).length||''}</td>`).join('')}</tr><tr><td class="n">Rutas duplicadas</td>${ds.map((f,i)=>`<td class="falta ${f==HOY?'hoyc':''}">${cerr(f)?'':dupes(rs[i],sl).length||''}</td>`).join('')}</tr></table></div>${adm?`<div class="card zona"><h3>Cambios de golpe en ${mesT(mes)}</h3><p class="ayuda" style="margin-top:0">Afectan a todos los días que quedan del mes (los ya pasados no se tocan). Antes de hacerlo te pido confirmación.</p><button class="peligro" onclick="rellenarMes()">Rellenar mes</button> <button class="peligro" onclick="rellenarTitulares()">Rellenar mes solo titulares</button> <button class="peligro" onclick="vaciarMes()">Vaciar mes</button></div>`:''}`};
 // Pantalla «dia»
 V.dia=function(){const sl=slotsOrd(dia),r=calc(dia),adm=!LECTOR;
@@ -38,11 +38,17 @@ V.dia=function(){const sl=slotsOrd(dia),r=calc(dia),adm=!LECTOR;
 V.notas=function(){const l=lista();return '<h2>Sugerencias</h2><p class="ayuda">Lo que se quiera cambiar o mejorar de la web.</p><div class="bar"><button class="on" onclick="notas()">Escribir una sugerencia</button></div>'+(l.length?`<div class="wrap"><table>${l.map((x,i)=>`<tr><td>${x.f}</td><td style="text-align:left;white-space:pre-wrap;max-width:700px">${esc(x.t)}</td><td><button onclick="quitarNota(${i})">Hecha, borrar</button></td></tr>`).reverse().join('')}</table></div>`:'<p>Todavía no hay sugerencias.</p>')};
 // Pantalla «copia»
 V.copia=function(){return `<div class="card"><h3>Copia de seguridad</h3><p style="margin-top:0">Descarga una copia cada semana. «Recuperar» sustituye todos los datos.</p><button class="on" onclick="copia()">Descargar copia</button><p>Recuperar una copia: <input type="file" accept=".json" onchange="restaurar(this.files[0])"></p></div><div class="card zona"><h3>Zona peligrosa</h3><p class="ayuda" style="margin-top:0">Borra trabajadores, rutas, ausencias y todo el historial. No se puede deshacer.</p><button class="peligro" onclick="vaciar()">Borrar todo y empezar de cero</button></div>`};
-function editar(w,f){const t=S.w.find(t=>t.id==w);
- dlg.innerHTML=`<p><b>${esc(t.nom)}</b><br>${esc(fl(f))}</p><select id="sel">${opt('','Automático (lo decide la web)')}${opt('T','Trabaja (quitar el descanso de este día)')}${Object.entries(AUS).map(([k,l])=>opt(k,l)).join('')}${slots().map(s=>opt(s.id,s.nom)).join('')}</select> <button id="ok" class="on">Guardar</button> <button onclick="dlg.close()">Cancelar</button>`;
- ok.onclick=()=>{const v=sel.value;const r=calc(f);
-  if(v.includes(':'))S.w.forEach(o=>{if(o.id!=w&&r[o.id]==v)fijar(f,o.id,v)});
-  fijar(f,w,v);save();dlg.close();draw()};dlg.showModal()}
+function editar(w,f){const t=S.w.find(t=>t.id==w),sig=[];
+ for(let x=add(f,1);x.slice(0,7)==f.slice(0,7);x=add(x,1))if(!cerr(x))sig.push(x);
+ fq(`<h2>${esc(t.nom)}</h2><p style="margin:0 0 8px">${esc(fl(f))}</p><select id="sel">${opt('','Automático (lo decide la web)')}${opt('T','Trabaja (quitar el descanso de este día)')}${Object.entries(AUS).map(([k,l])=>opt(k,l)).join('')}${slots().map(s=>opt(s.id,s.nom)).join('')}</select>
+ ${sig.length?`<h3>Poner también estos días</h3><p style="margin:0"><button onclick="document.querySelectorAll('#ed_d input').forEach(c=>c.checked=true)">Marcar todos</button></p><div id="ed_d" style="max-height:35vh;overflow:auto">${sig.map(x=>{const m=noPuede(x,w);return `<label style="font-weight:400;margin:6px 0"><input type="checkbox" value="${x}"> ${esc(fl(x))}${m?' <span class="mute">('+esc(m)+')</span>':''}</label>`}).join('')}</div>`:''}
+ <p><button id="ok" class="on">Guardar</button> <button onclick="dlg.close()">Cancelar</button></p>`);
+ ok.onclick=()=>{const v=sel.value,mas=[...document.querySelectorAll('#ed_d input:checked')].map(c=>c.value),ruta=v.includes(':');
+  congelar();
+  (ruta?[f]:[f,...mas]).forEach(d=>{cacheC={};const r=calc(d);
+   if(ruta)S.w.forEach(o=>{if(o.id!=w&&r[o.id]==v)fijar(d,o.id,v)});
+   fijar(d,w,v)});
+  save();dlg.close();draw();if(ruta)copiarA(v,w,mas)};}
 function sugerir(f,s,rep=''){if(LECTOR||cerr(f))return '';
  const r=calc(f),ord=(a,b)=>b.cat-a.cat||b.dias-a.dias,ok=act().filter(t=>s.id==LIST.id?t.cat==0:t.cat<=s.req),
   libres=ok.filter(t=>!r[t.id]).sort(ord),libran=ok.filter(t=>r[t.id]=='DC').sort(ord),
@@ -122,10 +128,12 @@ function repDias(){const c=gid('rp_d'),w=gid('rp_w').value;
 function guardarRep(s,f){const w=gid('rp_w').value;if(!w)return alert('Elige el operario.');
  const l=[f,...[...document.querySelectorAll('#rp_d input:checked')].map(c=>c.value)];dlg.close();copiarA(s,w,l)}
 let arr=null;
-const celdaS=e=>e.target.closest&&e.target.closest('td[data-s]');
+const celdaS=e=>e.target.closest&&e.target.closest('td[data-f]');
+// Semana: se copia dentro de la misma ruta. Mes: dentro de la fila del mismo trabajador.
+const destino=c=>c&&(arr.r?c.dataset.r==arr.r:!c.dataset.r&&c.dataset.s==arr.s);
 main.addEventListener('dragstart',e=>{const c=celdaS(e);if(!c||!c.dataset.w)return;arr={...c.dataset};e.dataTransfer.setData('text/plain',c.textContent);e.dataTransfer.effectAllowed='copy'});
-main.addEventListener('dragover',e=>{const c=celdaS(e);if(arr&&c&&c.dataset.s==arr.s&&c.dataset.f!=arr.f){e.preventDefault();e.dataTransfer.dropEffect='copy'}});
-main.addEventListener('drop',e=>{const c=celdaS(e);if(!arr||!c||c.dataset.s!=arr.s)return;e.preventDefault();
+main.addEventListener('dragover',e=>{const c=celdaS(e);if(arr&&destino(c)&&c.dataset.f!=arr.f){e.preventDefault();e.dataTransfer.dropEffect='copy'}});
+main.addEventListener('drop',e=>{const c=celdaS(e);if(!arr||!destino(c))return;e.preventDefault();
  const a=arr,h=c.dataset.f,l=[];arr=null;
  if(h>a.f)for(let f=add(a.f,1);f<=h;f=add(f,1))l.push(f);else for(let f=h;f<a.f;f=add(f,1))l.push(f);
  copiarA(a.s,a.w,l)});
