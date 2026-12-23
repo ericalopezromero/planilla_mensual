@@ -186,6 +186,12 @@ tr.tot td{background:#e8ece3;font-weight:700}
 @media screen{.wrap table{font-size:calc(var(--fs) + 1px)}.wrap .mtr{font-size:.95em}.wrap td.gr{font-size:.9em}}
 .wrap.todo{max-height:none;overflow:hidden}.wrap.todo td,.wrap.todo th{padding:1px 3px;min-width:0;line-height:1.25;white-space:nowrap}.wrap.todo td.c{min-width:26px}.wrap.todo tr.rc,.wrap.todo .mtr{display:none}
 tr.marca td{background-image:linear-gradient(#f2c30155,#f2c30155);border-block:2px solid #111}
+.wrap.estrecho table{width:100%}.wrap.estrecho td,.wrap.estrecho th{padding:4px 1px;min-width:0}.wrap.estrecho td.c{min-width:27px;font-size:.68em;line-height:1.15}.wrap.estrecho th{font-size:.75em}.wrap.estrecho td.n{padding:4px 6px;font-size:.78em}.wrap.estrecho td.gr{padding:4px 8px}.wrap.estrecho .mtr{min-width:3em;margin-right:4px}
+@media(min-width:761px){.tira.una{flex-wrap:nowrap;gap:3px}.tira.una .chip{flex:1 1 0;min-width:0;padding:5px 0;font-size:.72em}.tira.una .chip em{padding:0 3px}.tira.una .chip.hoyc{outline-width:2px}}
+.dtab table{font-size:calc(var(--fs) - 3px)}.dtab td{padding:2px 8px}.wrap.dtab{max-height:none}.dtab select,.dtab button{padding:2px 8px;font-size:1em}.dtab .org{padding:0 6px}
+.mini{display:inline-block;vertical-align:middle;margin-left:8px;text-align:left;font-size:.9em}.mini summary{cursor:pointer;font-weight:600}.mini[open]{display:block}
+td.sel{box-shadow:inset 0 0 0 2px #111,inset 0 0 0 99px #3F96CB66!important}
+#sbar{position:fixed;left:50%;transform:translateX(-50%);bottom:14px;z-index:25;display:flex;gap:8px;align-items:center;white-space:nowrap;background:#fff;border:2px solid #111;border-radius:8px;padding:8px 12px;box-shadow:0 6px 20px #0004;font-size:15px}#sbar button{padding:5px 10px}
 </style></head><body class="login">
 <section id="lg"><div class="lgc"><div id="lgl"></div><h1>Planilla mensual</h1><p>Escribe la contraseña para entrar</p><input id="pw" type="password" placeholder="Contraseña" autocomplete="off" aria-label="Contraseña"><button id="go">Entrar</button><div id="err" role="alert"></div><small>Acceso privado</small></div></section>
 <header id="hd"><div class="brand" id="hdl"></div><div class="hd-r"><input id="bq" list="bql" placeholder="Buscar trabajador…" aria-label="Buscar trabajador" onfocus="listaBusca()" onchange="buscar(this.value)" style="padding:6px 10px;width:220px"><datalist id="bql"></datalist><span id="est" class="est" role="status" aria-live="polite"></span><button id="und" onclick="deshacer()" disabled title="Deshacer (Ctrl+Z)" aria-label="Deshacer">↶</button><button id="rdo" onclick="rehacer()" disabled title="Rehacer (Ctrl+Y)" aria-label="Rehacer">↷</button><button onclick="window.open('https://www.google.com/maps')" title="Abrir Google Maps">Google Maps</button><button onclick="letra(-1)" title="Letra más pequeña">A−</button><button onclick="letra(1)" title="Letra más grande">A+</button><button onclick="salir()">Salir</button></div></header>
@@ -339,7 +345,7 @@ const cerr=f=>!D(f).getUTCDay()||S.fest.includes(f);
 const opt=(v,l,sel)=>`<option value="${v}" ${v==sel?'selected':''}>${esc(l)}</option>`;
 function inf(f){const r=calc(f),sl=slots(f),c=cerr(f),falt=c?[]:faltan(r,sl);
  return {r,sl,c,falt,dup:c?[]:dupes(r,sl),n:sl.filter(s=>s.req<3).length,cub:sl.filter(s=>s.req<3).length-falt.length,aus:c?[]:act().filter(t=>AUS[r[t.id]]&&!['DC','DD','DF','DP'].includes(r[t.id])),lib:c?[]:act().filter(t=>['DC','DD','DF','DP'].includes(r[t.id]))}}
-function tira(fs,sl){return `<div class="tira">${fs.map(f=>{const i=inf(f),k=i.c?'cer':i.falt.length||i.dup.length?'mal':'ok';
+function tira(fs,sl){return `<div class="tira${fs.length>7?' una':''}">${fs.map(f=>{const i=inf(f),k=i.c?'cer':i.falt.length||i.dup.length?'mal':'ok';
  return `<button class="chip ${k} ${f==HOY?'hoyc':''}" title="${i.c?'Domingo o festivo':(i.falt.length?i.falt.length+' sin cubrir':'')+(i.falt.length&&i.dup.length?' · ':'')+(i.dup.length?i.dup.length+' ruta(s) duplicada(s)':'')||'Todo cubierto'}" onclick="dia='${f}';ir('dia')">${DN[D(f).getUTCDay()]}<b>${+f.slice(8)}</b>${i.falt.length?'<em>'+i.falt.length+'</em>':i.dup.length?'<em>⚠</em>':''}</button>`}).join('')}</div>${sl?'':'<p class="ley2">Verde: todo cubierto · Rojo: faltan puestos (el número dice cuántos) o hay una ruta duplicada (⚠) · Morado: domingo o festivo</p>'}`}
 const GRUPOS=[['Día a día',['hoy','dia','srv','sem','mes']],['Personas',['trab','aus','anual','res']],['Ajustes',['rutas','fest','log','notas','copia']]];
 let af={w:'',t:[],p:'prox',o:false},cacheC={};
@@ -387,15 +393,15 @@ mes(){const sl=slots(mes+'-01'),ds=dias(),rs=ds.map(calc),adm=!LECTOR,
  return `<div class="bar">${selMes()}<button class="${todoMes?'on':''}" onclick="verTodo()">Ver todo el mes</button><button onclick="excel()">Excel</button><button onclick="print()">Imprimir / PDF</button></div>
  <p class="ayuda">${adm?'Pulsa una casilla para cambiar ese día. ':''}Pulsa el número de un día para verlo completo.</p>
  <h2 class="no">${mesT(mes)}</h2>${tira(ds)}${leyenda()}<div class="wrap"><table><tr><th>Trabajador</th>${ds.map(f=>`<th class="${cerr(f)?'fiesta':''} ${f==HOY?'hoy':''}" onclick="dia='${f}';ir('dia')">${DN[D(f).getUTCDay()]}<br>${+f.slice(8)}</th>`).join('')}</tr>
- ${[2,1,0,3].map(k=>{const g=orden().filter(t=>t.cat==k);return g.length?`<tr><td class="gr" colspan="${ds.length+1}"><span>${CATP[k]}</span></td></tr>`+g.map(t=>`<tr data-row="${t.id}"><td class="n" title="Ver su calendario anual" onclick="verAnual('${t.id}')">${conMatH(t)}</td>${ds.map((f,i)=>{const c=celda(t,f,rs[i],sl);return `<td class="c ${c.cls} ${f==HOY?'hoyc':''}" title="${esc(TT[c.cls.trim()]||'')}" ${LECTOR?'':`data-mw="${t.id}" data-f="${f}" draggable="${!!rs[i][t.id]}"`} onclick="editar('${t.id}','${f}')">${esc(c.txt)}</td>`}).join('')}</tr>`).join('')+resW(k,g):''}).join('')}
+ ${[2,1,0,3].map(k=>{const g=orden().filter(t=>t.cat==k);return g.length?`<tr><td class="gr" colspan="${ds.length+1}"><span>${CATP[k]}</span></td></tr>`+g.map(t=>`<tr data-row="${t.id}"><td class="n" title="Ver su calendario anual" onclick="verAnual('${t.id}')">${conMatH(t)}</td>${ds.map((f,i)=>{const c=celda(t,f,rs[i],sl);return `<td class="c ${c.cls} ${f==HOY?'hoyc':''}" title="${esc(TT[c.cls.trim()]||'')}" ${LECTOR?'':`data-mw="${t.id}" data-f="${f}" `} onclick="editar('${t.id}','${f}')">${esc(c.txt)}</td>`}).join('')}</tr>`).join('')+resW(k,g):''}).join('')}
  <tr><td class="n">Puestos sin cubrir</td>${ds.map((f,i)=>`<td class="falta ${f==HOY?'hoyc':''}">${cerr(f)?'':faltan(rs[i],sl).length||''}</td>`).join('')}</tr><tr><td class="n">Rutas duplicadas</td>${ds.map((f,i)=>`<td class="falta ${f==HOY?'hoyc':''}">${cerr(f)?'':dupes(rs[i],sl).length||''}</td>`).join('')}</tr></table></div>${adm?`<div class="card zona"><h3>Cambios de golpe en ${mesT(mes)}</h3><p class="ayuda" style="margin-top:0">Afectan a todos los días que quedan del mes (los ya pasados no se tocan). Antes de hacerlo te pido confirmación.</p><button class="peligro" onclick="rellenarMes()">Rellenar mes</button> <button class="peligro" onclick="rellenarTitulares()">Rellenar mes solo titulares</button> <button class="peligro" onclick="vaciarMes()">Vaciar mes</button></div>`:''}`},
 dia(){const sl=slotsOrd(dia),r=calc(dia),adm=!LECTOR;
  return `<div class="bar"><button onclick="dia=add(dia,-1);draw()">‹ Anterior</button><input type="date" value="${dia}" onchange="dia=this.value||dia;draw()"><button onclick="dia=add(dia,1);draw()">Siguiente ›</button><button onclick="dia=HOY;draw()">Hoy</button>${adm?`<button onclick="faltaAlguien(dia)">Alguien no viene este día</button><button onclick="festivo()">${S.fest.includes(dia)?'Quitar festivo':'Marcar festivo'}</button>`:''}<button class="on" onclick="imprimirHoja()">Imprimir hoja del día</button></div>
  <p class="ayuda">${adm?'Elige quién cubre cada puesto. Si pones a alguien en una ruta que ya tiene otra persona, los dos se quedan en ella y se marca en rojo como RUTA DUPLICADA: decide tú quién la hace. Cada puesto lleva una etiqueta: «Ruta fija» (es su ruta), «Automático» (lo ha puesto la web con alguien que trabaja ese día) o «A mano» (lo has puesto tú). Si cambias a alguien automático, la web recoloca al anterior sola. Si un puesto queda sin cubrir, te propongo a quién poner. El amarillo indica que cubre un puesto de categoría superior.':'Quién cubre cada puesto este día.'}</p>
  <h2 class="no">${fl(dia)}</h2>`+
- (cerr(dia)?cardVol(dia):`<div class="wrap"><table>${sl.map(s=>{const ts=S.w.filter(t=>r[t.id]==s.id),t=ts[0];
+ (cerr(dia)?cardVol(dia):`<div class="wrap dtab"><table>${sl.map(s=>{const ts=S.w.filter(t=>r[t.id]==s.id),t=ts[0];
  if(ts.length>1)return `<tr><td class="n">${esc(s.nom)}</td><td class="dup"><b>RUTA DUPLICADA</b>${ts.map(w=>`<div>${conMatH(w)}${sup(w,s)?' ▲':''} ${etq(dia,w,s.id)}${adm?` <button onclick="quitarDeRuta('${w.id}')">Quitar de aquí</button>`:''}</div>`).join('')}</td><td style="text-align:left">${celdaPlano(S.rutas.find(r=>r.id==s.id.split(':')[0]),s.id.endsWith(':0'))}</td></tr>`;
- return `<tr><td class="n">${esc(s.nom)}</td><td class="${t?(sup(t,s)?'sub':''):'falta'}">${adm?`<select onchange="asignar('${s.id}',this.value)">${opt('','Sin cubrir',t?.id)}${[2,1,0].map(k=>{const g=orden().filter(w=>w.cat==k);return g.length?`<optgroup label="${CATP[k]}">`+g.map(w=>{const v=r[w.id];return opt(w.id,conMat(w)+(AUS[v]?' ('+AUS[v]+')':''),t?.id)}).join('')+'</optgroup>':''}).join('')}</select>${t?etq(dia,t,s.id):sugerir(dia,s)}`:(t?conMatH(t):'Sin cubrir')+(t?etq(dia,t,s.id):'')}</td><td style="text-align:left">${celdaPlano(S.rutas.find(r=>r.id==s.id.split(':')[0]),s.id.endsWith(':0'))}</td></tr>`}).join('')}</table></div>`)},
+ return `<tr><td class="n">${esc(s.nom)}</td><td class="${t?(sup(t,s)?'sub':''):'falta'}">${adm?`<select onchange="asignar('${s.id}',this.value)">${opt('','Sin cubrir',t?.id)}${[2,1,0].map(k=>{const g=orden().filter(w=>w.cat==k);return g.length?`<optgroup label="${CATP[k]}">`+g.map(w=>{const v=r[w.id];return opt(w.id,conMat(w)+(AUS[v]?' ('+AUS[v]+')':''),t?.id)}).join('')+'</optgroup>':''}).join('')}</select>${t?etq(dia,t,s.id):(h=>h?`<details class="mini"><summary>A quién poner</summary>${h}</details>`:'')(sugerir(dia,s))}`:(t?conMatH(t):'Sin cubrir')+(t?etq(dia,t,s.id):'')}</td><td style="text-align:left">${celdaPlano(S.rutas.find(r=>r.id==s.id.split(':')[0]),s.id.endsWith(':0'))}</td></tr>`}).join('')}</table></div>`)},
 trab(){const sl=slots(),w=week(HOY);
  const L=['lunes','martes','miércoles','jueves','viernes'];
  const fases=t=>t.tipo=='rot'?Array.from({length:10},(_,p)=>p%2?L[(p-1)/2]:'sábado (próx. '+L[p/2%5]+')'):t.tipo=='sem'||t.tipo=='fijo'?['lunes','martes','miércoles','jueves','viernes','sábado']:['lunes y martes','nada (próx. mié-jue)','miércoles y jueves','nada (próx. vie-sáb)','viernes y sábado','nada (próx. lun-mar)'];
@@ -508,7 +514,7 @@ function moverMes(n){const d=D(mes+'-01');d.setUTCMonth(d.getUTCMonth()+n);mes=i
 function selMes(){const [y,m]=mes.split('-').map(Number),hy=+HOY.slice(0,4),p=n=>String(n).padStart(2,'0'),
  ys=[...new Set([hy-1,hy,hy+1,hy+2,y])].sort();
  return `<button onclick="moverMes(-1)" aria-label="Mes anterior">‹</button><select aria-label="Mes" onchange="mes='${y}-'+this.value;draw()">${Array.from({length:12},(_,i)=>opt(p(i+1),D('2026-'+p(i+1)+'-01').toLocaleDateString('es-ES',{month:'long',timeZone:'UTC'}).replace(/^./,c=>c.toUpperCase()),p(m))).join('')}</select><select aria-label="Año" onchange="mes=this.value+'-${p(m)}';draw()">${ys.map(a=>opt(a,a,y)).join('')}</select><button onclick="moverMes(1)" aria-label="Mes siguiente">›</button><button onclick="mes=HOY.slice(0,7);draw()">Este mes</button>`}
-function ir(k){vista=k;const m=marca&&(k=='mes'||k=='trab');if(m&&k=='mes'&&marca.f)mes=marca.f.slice(0,7);draw();scrollTo(0,0);if(m)enfocar(marca.w)}
+function ir(k){vista=k;const m=marca&&(k=='mes'||k=='trab');if(m&&k=='mes'&&marca.f)mes=marca.f.slice(0,7);draw();scrollTo(0,0);if(m){enfocar(marca.w);marca=null}}
 let marca=null,todoMes=false;try{todoMes=localStorage.getItem('todoMes')=='1'}catch(e){}
 function enfocar(id){const e=main.querySelector(`tr[data-row="${id}"]`);if(!e)return;main.querySelectorAll('tr.marca').forEach(x=>x.classList.remove('marca'));e.classList.add('marca');e.scrollIntoView({block:'center',inline:'nearest'})}
 // 1 buscador
@@ -517,12 +523,14 @@ function buscar(v){const q=sinAc(v).trim();if(!q||!S)return;const t=orden().find
  if(!t)return alert('No encuentro a ningún trabajador con «'+v+'».');bq.value='';bq.blur();marca={w:t.id};
  if(vista!='mes'&&vista!='trab'){vista='mes';draw()}enfocar(t.id)}
 // 4 ver el mes entero: encoge la tabla hasta que cabe en la pantalla
-function ajustar(){const w=main.querySelector('.wrap'),t=w&&w.querySelector('table');if(!t)return;w.classList.add('todo');t.style.zoom=1;
- t.style.zoom=Math.min(1,(w.clientWidth-2)/t.offsetWidth,(innerHeight-hd.offsetHeight-12)/t.offsetHeight)}
+function ajustar(){const w=main.querySelector('.wrap'),t=w&&w.querySelector('table');if(!t||(innerWidth<=760&&!todoMes))return;
+ w.classList.add(todoMes?'todo':'estrecho');t.style.zoom=1;
+ const z=(w.clientWidth-2)/t.offsetWidth;
+ t.style.zoom=Math.min(1,z,todoMes?(innerHeight-hd.offsetHeight-12)/t.offsetHeight:1)}
 function verTodo(){todoMes=!todoMes;try{localStorage.setItem('todoMes',todoMes?'1':'0')}catch(e){}draw();if(todoMes){const w=main.querySelector('.wrap');scrollTo(0,w.getBoundingClientRect().top+scrollY-hd.offsetHeight-6)}}
-addEventListener('resize',()=>{if(vista=='mes'&&todoMes&&S)draw()})
+addEventListener('resize',()=>{if(vista=='mes'&&S)draw()})
 let vistaAnt='';
-function draw(){const igual=vista===vistaAnt,px=scrollX,py=scrollY,cajas=igual?[...main.querySelectorAll('.wrap')].map(e=>[e.scrollTop,e.scrollLeft]):[];
+function draw(){sQuitar();const igual=vista===vistaAnt,px=scrollX,py=scrollY,cajas=igual?[...main.querySelectorAll('.wrap')].map(e=>[e.scrollTop,e.scrollLeft]):[];
  const ks=claves(),b=bj(),resto=ks.filter(k=>!b.includes(k));
  nav.innerHTML=GRUPOS.map(([t,l])=>{const q=l.filter(k=>ks.includes(k));return q.length?`<div class="ng"><span class="ngt">${t}</span><div class="ngb">`+q.map(k=>`<button class="${k==vista?'on':''}" onclick="ir('${k}')" title="${NAV[k][1]}">${NAV[k][0]} ${SH[k]||NAV[k][1]}</button>`).join('')+'</div></div>':''}).join('');
  tab.innerHTML=b.map(k=>`<button class="${k==vista?'on':''}" onclick="ir('${k}')"><span>${NAV[k][0]}</span>${k=='anual'?'Anual':NAV[k][1]}</button>`).join('')+(resto.length?`<button class="${b.includes(vista)?'':'on'}" onclick="mas()"><span>⋯</span>Más</button>`:'');
@@ -531,7 +539,7 @@ function draw(){const igual=vista===vistaAnt,px=scrollX,py=scrollY,cajas=igual?[
  document.body.classList.toggle('vanual',vista=='anual');document.body.classList.toggle('vsrv',vista=='srv');document.body.classList.remove('hoja');
  main.innerHTML=V[vista]();und.style.display=rdo.style.display=LECTOR?'none':'';und.disabled=!pila.length;rdo.disabled=!rpila.length;if(vista=='rutas')marcarPlanos();
  if(igual){main.querySelectorAll('.wrap').forEach((e,i)=>{if(cajas[i]){e.scrollTop=cajas[i][0];e.scrollLeft=cajas[i][1]}});scrollTo(px,py)}
- if(vista=='mes'&&todoMes)ajustar();
+ if(vista=='mes')ajustar();
  vistaAnt=vista}
 function mas(){const rest=claves().filter(k=>!bj().includes(k));
  dlg.innerHTML='<h2 style="margin-top:0">Más opciones</h2>'+GRUPOS.map(([t,l])=>{const q=l.filter(k=>rest.includes(k));return q.length?`<h3>${t}</h3><div class="mas">`+q.map(k=>`<button onclick="dlg.close();ir('${k}')">${NAV[k][0]} ${NAV[k][1]}</button>`).join('')+'</div>':''}).join('')+'<p><button onclick="dlg.close()">Cerrar</button></p>';dlg.showModal()}
@@ -897,7 +905,7 @@ function imprimirHoja(){const f=dia,i=inf(f),r=i.r,impar=D(f).getUTCDay()%2;let 
 function cargarS12(){const f=faltanRutas();if(f.length&&confirm('Se añadirán: '+f.join(', ')+'. Cada una es un puesto más a cubrir cada día. ¿Continuar?'))cambio(()=>f.forEach(c=>S.rutas.push({id:uid(),c,t:c[1]=='P'?'bg':c[1]=='L'?'bp':'bm'})))}
 function delDia(r,f){const c=calles(r),d=D(f).getUTCDay(),g=d%2?'L-X-V':'M-J-S',h=d%2?c.i:c.p;
  if(!c.d&&!h)return '';
- return `<div style="white-space:normal;font-weight:400;font-size:.85em;max-width:420px;margin-top:6px">${c.d?`<div><b>A diario:</b> ${esc(c.d)}</div>`:''}${h?`<div><b>Hoy (${g}):</b> ${esc(h)}</div>`:''}</div>`}
+ return `<details class="mini"><summary>Calles</summary><div style="white-space:normal;font-weight:400;max-width:420px">${c.d?`<div><b>A diario:</b> ${esc(c.d)}</div>`:''}${h?`<div><b>Hoy (${g}):</b> ${esc(h)}</div>`:''}</div></details>`}
 function celdaPlano(r,primera){if(!r||!primera)return '';
  return `${MAPS[clave(r.c)]?`<button class="on" onclick="verPlano('${r.id}')">Ver plano</button> `:''}${plano(r)}${delDia(r,dia)}`}
 const MAPS={R1:'Carrer del Cid, Son Ferriol',R2:'Plaça Prevere Bartomeu Font, Son Ferriol',R3:'Carrer Faust Bonafé, Son Ferriol',R4:'Carrer Milana, Son Ferriol',R5:'Carrer Castillejos, Coll d en Rabassa',R6:'Carrer Gavella',BP1:'Portixol',BP2:'Es Molinar',BP3:'Coll d en Rabassa',BL1:'Cala Gamba','12B1':'Carrer Bartomeu Riutort, Can Pastilla','12B2':'Can Pastilla, Palma','12B3':'Can Pastilla, Palma','12B4':'Les Meravelles, Palma','12B5':'Calafell, Palma',SVP1:'Es Molinar, Palma',SVP2:'Cala Gamba, Palma',SVP3:'Coll d en Rabassa, Palma','12B6':'Platja de Palma','12B7':'Sant Jordi, Palma','12B8':'Platja de Palma','12B9':'Platja de Palma','12BBP1':'Can Pastilla, Palma','12BBP2':'Platja de Palma','12BBP3':'Platja de Palma','12BBP4':'Platja de Palma','12BBP5':'Platja de Palma','12BBP6':'Platja de Palma','12BBP7':'Platja de Palma','12BSVP1':'Platja de Palma','12BSVP2':'Platja de Palma','12BSVP3':'Platja de Palma'};
@@ -1122,6 +1130,40 @@ const lista=()=>Array.isArray(S.notas)?S.notas:S.notas?[{f:'',t:S.notas}]:[];
 function notas(){if(!S)return alert('Primero entra con tu contraseña');tn.value='';dn.showModal()}
 function guardarNotas(){const t=tn.value.trim();if(t){S.notas=[...lista(),{f:new Date().toLocaleDateString('es-ES'),t}];save()}dn.close();draw()}
 function quitarNota(i){if(confirm('¿Borrar esta sugerencia?')){const l=lista();l.splice(i,1);S.notas=l;save();draw()}}
+// Selección de varias casillas en la vista Mes, como en Excel
+let sA=null,sB=null,sBaja=false,sNo=false,sCopia=null;
+const sFilas=()=>[...main.querySelectorAll('tr[data-row]')].map(r=>[...r.querySelectorAll('td[data-mw]')]).filter(r=>r.length);
+const sPos=td=>{const F=sFilas(),r=F.findIndex(x=>x.includes(td));return r<0?null:[r,F[r].indexOf(td)]};
+function sRect(){if(!sA||!sB)return [];const [r1,r2]=[sA[0],sB[0]].sort((a,b)=>a-b),[c1,c2]=[sA[1],sB[1]].sort((a,b)=>a-b);return sFilas().slice(r1,r2+1).map(f=>f.slice(c1,c2+1))}
+function sQuitar(){sA=sB=null;main.querySelectorAll('td.sel').forEach(x=>x.classList.remove('sel'));document.getElementById('sbar')?.remove()}
+function sPinta(){main.querySelectorAll('td.sel').forEach(x=>x.classList.remove('sel'));const R=sRect();R.flat().forEach(x=>x.classList.add('sel'));
+ let b=document.getElementById('sbar');if(!b){b=document.createElement('div');b.id='sbar';document.body.appendChild(b)}
+ b.innerHTML=`<b>${R.flat().length} casillas</b><button onclick="sHacer('borrar')">Borrar (Supr)</button><button onclick="sHacer('rellenar')" title="Repite la primera casilla de cada fila">Duplicar hacia la derecha</button><button onclick="sCopiar()">Copiar (Ctrl+C)</button>${sCopia?'<button onclick="sHacer(\'pegar\')">Pegar (Ctrl+V)</button>':''}<button onclick="sQuitar()">Cancelar</button>`}
+const sVal=td=>calc(td.dataset.f)[td.dataset.mw]||'';
+function sCopiar(){const R=sRect();if(!R.length)return;sCopia=R.map(f=>f.map(sVal));sPinta()}
+function sHacer(q){const R=sRect();if(LECTOR||!R.length||(q=='pegar'&&!sCopia))return;
+ const vals=q=='pegar'?null:R.map(f=>sVal(f[0]));let no=0;congelar();
+ // Al pegar en una sola casilla se pega todo el bloque copiado
+ let D2=R;if(q=='pegar'&&R.flat().length==1)D2=sFilas().slice(sA[0],sA[0]+sCopia.length).map(f=>f.slice(sA[1],sA[1]+sCopia[0].length));
+ D2.forEach((fila,i)=>fila.forEach((td,j)=>{const f=td.dataset.f,w=td.dataset.mw;
+  if(q=='borrar')return fijar(f,w,'-');
+  if(cerr(f)||(q=='rellenar'&&!j))return;
+  const v=q=='rellenar'?vals[i]:sCopia[i%sCopia.length][j%sCopia[0].length];
+  if(v=='D'||v=='FE')return;cacheC={};
+  if(v.includes(':')){if(noPuede(f,w)){no++;return}ponerEn(f,v,w)}else fijar(f,w,v||'-')}));
+ save();sQuitar();draw();if(no)alert('No he puesto ruta en '+no+' casilla(s) porque esa persona está ausente o descansa ese día.')}
+main.addEventListener('mousedown',e=>{const td=e.target.closest('td[data-mw]');if(!td||e.button||LECTOR)return;const p=sPos(td);if(!p)return;e.preventDefault();sNo=false;
+ if(e.shiftKey&&sA){sB=p;sNo=true;sPinta();return}
+ sQuitar();sA=sB=p;sBaja=true;if(e.ctrlKey||e.metaKey){sNo=true;sPinta()}});
+main.addEventListener('mouseover',e=>{const td=e.target.closest('td[data-mw]');if(!sBaja||!td)return;const p=sPos(td);if(!p||(p[0]==sB[0]&&p[1]==sB[1]))return;sB=p;sNo=true;sPinta()});
+addEventListener('mouseup',()=>sBaja=false);
+addEventListener('click',e=>{if(sNo&&e.target.closest('td[data-mw]')){e.stopPropagation();sNo=false}},true);
+addEventListener('keydown',e=>{if(e.key=='Escape'){sQuitar();desmarcar();return}if(!sA||vista!='mes'||document.querySelector('dialog[open]')||/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName))return;
+ const k=e.key.toLowerCase(),c=e.ctrlKey||e.metaKey;
+ if(k=='delete'||k=='backspace'){e.preventDefault();sHacer('borrar')}else if(c&&k=='c'){e.preventDefault();sCopiar()}else if(c&&k=='v'){e.preventDefault();sHacer('pegar')}});
+// El resaltado del trabajador buscado se quita al pulsar en cualquier sitio
+function desmarcar(){document.querySelectorAll('tr.marca').forEach(x=>x.classList.remove('marca'))}
+addEventListener('pointerdown',desmarcar,true);
 inicio();
 let pendDraw=false;
 function cambioDeDia(){const nuevo=hoyReal();
