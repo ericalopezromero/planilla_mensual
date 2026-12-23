@@ -261,8 +261,10 @@ function save(sinPila){cacheC={};if(LECTOR)return;try{if(!sinPila&&ultimo)regist
  }).then(r=>{pend--;if(pend)return;if(r=='ok')estado('Guardado ✓','ok');else if(r=='conf')estado('Datos actualizados','w');else estado('⚠ No guardado','mal')})}
 // Días de cada cuba (las demás rutas se cubren todos los días de servicio)
 const CUBA_DIAS={'S-12/A C-1':'M/J/S','S-12/B C-1':'L/X/V','S-12/B C-2':'L/M/X/J/V/S'};
-const diasRuta=r=>r.t=='cu'?Object.entries(CUBA_DIAS).find(([c])=>clave(c)==clave(r.c))?.[1]:undefined;
-const tocaDia=(r,f)=>{const d=diasRuta(r);return !d||d.split('/').includes(DN[D(f).getUTCDay()])};
+// Trastos: 12A L/X/V y 12B M/J/S
+const diasRuta=r=>r.t=='ct'?(partes(r.c)[0]==12.2?'M/J/S':'L/X/V'):r.t=='cu'?Object.entries(CUBA_DIAS).find(([c])=>clave(c)==clave(r.c))?.[1]:undefined;
+// Los días de trastos se aplican desde hoy: los días pasados no cambian
+const tocaDia=(r,f)=>{const d=diasRuta(r);return !d||(r.t=='ct'&&f<HOY)||d.split('/').includes(DN[D(f).getUTCDay()])};
 // Puestos que aparecen en alguno de los días dados
 const slotsDe=l=>{const ids=new Set(l.flatMap(f=>slots(f).map(q=>q.id)));return slots().filter(q=>ids.has(q.id))};
 const slots=f=>S.rutas.filter(r=>!f||((!r.ver||esVer(f))&&tocaDia(r,f))).flatMap(r=>(r.sinSoplado?TIPO[r.t][1].slice(0,1):TIPO[r.t][1]).map((req,i)=>({id:r.id+':'+i,req,code:r.c+(i?'·s':''),nom:r.c+' — '+TIPO[r.t][0]+(i?' (soplado)':'')})));
@@ -895,7 +897,7 @@ const HS=[[
 ['Equipo a presión','12 A/B|EP-1|994','12 B|EP-1 (T.A.)'],
 ['Servicio vaciado papeleras (SVP)','12/A|SVP1','12/A|SVP2/R-6','12/A|SVP3/R-5','12/B|SVP1','12/B|SVP2'],
 ['Polivalente','12 A/B|POLIVAL.'],
-['Servicios generales','12/A|C-1||M/J/S','12/B|C-1||L/X/V','12/B|C-2','12/A|TRASTOS-1|903|L / X','12/B|TRASTOS-1||L']],[
+['Servicios generales','12/A|C-1||M/J/S','12/B|C-1||L/X/V','12/B|C-2','12/A|TRASTOS-1|903|L/X/V','12/B|TRASTOS-1||M/J/S']],[
 ['Barrido manual',...[1,2,3,4].map(n=>`12/A|R-${n}|${n==2?606:''}`),...[1,2,3,4,5,6,7,8,9].map(n=>`12/B|R-${n}${n==9?' Muro (T.A.)':''}|${{6:665,7:'R039',8:667}[n]||''}`)],
 ['Varios','|Formació','|Rev. médica','|Varios 1','|Varios 2','|Varios 3','|Listero'],
 ['Personal sector','|Sector 1-2','|Sector 7-8','|Sector 11','|Sector 12-A','|Sector 12-B','|Almacén']]];
@@ -937,7 +939,7 @@ const totPlantilla=()=>act().length+jefes().filter(j=>j.m&&!act().some(t=>String
 const motSrv=(t,f,r)=>{const v=vacAdj(t,f,r[t.id]||'');return v=='DCV'||v=='PFV'?'V':v=='DCE'||v=='DCA'?'DC':v};
 function vServicio(){const f=dia,c=cerr(f),res=c?{}:calc(f),usados=new Set;
  let nDesp=0;
- const quien=t=>esc(conMat(t));
+ const quien=t=>esc(t.mat||t.nom);
  const fila=x=>{const [sec,nom,veh,fr]=x.split('|'),k=sec+'|'+nom,ru=sec?srvRuta(sec,nom):null,cel=[[],[],[],[],[],[]],ed=!c&&!LECTOR,ft=fueraT(nom,f);
   enFila(f,res,k,nom,ru).forEach(t=>{const v=res[t.id];usados.add(t.id);cel[colFila(t,v,f)].push(`<span class="${conduce(t,v,f)?'cond':''}" title="${esc(t.nom)}">${quien(t)}</span>`)});
   despDia(f).filter(d=>d.k==k).forEach(d=>{if(!c){nDesp++;cel[d.col].push(esc(d.n))}});
@@ -1008,7 +1010,7 @@ const texto=x=>{try{return x.text||''}catch(e){return ''}};
 async function excelSrv(){if(!window.ExcelJS)return alert('Hace falta internet. Recarga la página.');
  const wb=new ExcelJS.Workbook(),sinCol=new Set;let bytes;
  try{if(!window.PLANTILLA)await carga('plantilla.js');bytes=Uint8Array.from(atob(PLANTILLA),x=>x.charCodeAt(0));await wb.xlsx.load(bytes)}catch(e){return alert('No se ha podido abrir la plantilla. Sube plantilla.js junto a la web.')}
- const f=dia,c=cerr(f),r=c?{}:calc(f),ws=wb.worksheets[0],num=x=>/^\d+$/.test(String(x).trim())?+x:x,val=t=>conMat(t);
+ const f=dia,c=cerr(f),r=c?{}:calc(f),ws=wb.worksheets[0],num=x=>/^\d+$/.test(String(x).trim())?+x:x,val=t=>t.mat?num(t.mat):t.nom;
  const pon=(a,l)=>{const x=ws.getCell(a);x.value=l.length>1?l.join(' / '):l.length?l[0]:null;if(l.length)x.style={...x.style,alignment:{...x.style.alignment,shrinkToFit:true}}};
  // Se copia el estilo para no cambiar otras celdas que lo comparten
  const pinta=(a,verde,rojo,base,lleno)=>{const x=ws.getCell(a),st={...x.style};
@@ -1031,6 +1033,8 @@ async function excelSrv(){if(!window.ExcelJS)return alert('Hace falta internet. 
     pon(L+fila,[...q.map(val),...dp.filter(d=>d.col==p).map(d=>num(d.n))]);
     pinta(L+fila,q.some(t=>conduce(t,r[t.id],f)),rj.includes(p),bases[p],ws.getCell(L+fila).value!=null)});
    if(sb)ws.getCell((h?'O':'C')+fila).value=num(sb.v);
+    // La plantilla trae los días antiguos de trastos
+    if(nom.startsWith('TRASTOS'))ws.getCell((h?'P':'D')+fila).value=fr;
    if(fueraT(nom,f))ws.getCell((h?'P':'D')+fila).value='Fuera de temporada'})});
  // Ausencias: un bloque por categoría y una columna por motivo
  [[2,'ABCDFGHJ',65,88],[1,'MNOPRSTV',65,88],[0,'ABCDFGHJ',94,121]].forEach(([cat,cols,a,b])=>{
