@@ -208,7 +208,9 @@ td.sel{box-shadow:inset 0 0 0 2px #111,inset 0 0 0 99px #3F96CB66!important}
 const CAT=['Peón','Conductor 2ª','Conductor 1ª'];
 // La listera (categoría 3) tiene su propio puesto: no es una ruta, no la cubre nadie automáticamente ni cuenta como puesto sin cubrir
 const LIST={id:'LIST:0',req:3,code:'LIST',nom:'Listera'},sup=(t,s)=>s.req<3&&t.cat<s.req;
-const TIPO={bg:['Barredora pesada',[2,0]],bp:['Barredora ligera',[1,0]],pa:['Servicio vaciado papeleras',[1]],bm:['Barrido de ruta',[0]],ep:['Equipo de presión',[1]],ct:['Camión de trastos',[1]],ba:['Baldeadora',[1]],po:['Polivalente',[1]]};
+const TIPO={bg:['Barredora pesada',[2,0]],bp:['Barredora ligera',[1,0]],pa:['Servicio vaciado papeleras',[1]],bm:['Barrido de ruta',[0]],ep:['Equipo de presión',[1]],ct:['Camión de trastos',[1]],ba:['Baldeadora',[1]],po:['Polivalente',[1]],cu:['Cuba',[1]]};
+// Tipos de ruta que no llevan plano
+const SIN_PLANO=['ba','po','cu'];
 const AUS={DC:'Descanso convenio',V:'Vacaciones',E:'Enfermo',A:'Accidente',F:'Falta',P:'Permiso',HS:'Horas sindicales',PR:'Permiso remunerado',PFV:'Permiso fraccionado de vacaciones',DF:'Descanso por festivo trabajado',DD:'Descanso por domingo trabajado',DP:'Deuda pendiente (de otro año)'},DN=['D','L','M','X','J','V','S'];
 const TT={...AUS,VOL:'Trabaja (voluntario)',D:'Domingo',FE:'Festivo',sub:'Cubre un puesto de categoría superior',dup:'Ruta duplicada: hay otra persona en esta misma ruta',DCV:'Descanso que cae en vacaciones (cuenta como vacaciones)',DCE:'Enfermedad que cae en descanso (cuenta como descanso)',DCA:'Accidente que cae en descanso (cuenta como descanso)'};
 const NOMC={DC:'Descansos',V:'Vacaciones',PFV:'Permisos de vacaciones'},nomK=k=>`${NOMC[k]} (${k})`;
@@ -257,7 +259,13 @@ function save(sinPila){cacheC={};if(LECTOR)return;try{if(!sinPila&&ultimo)regist
    try{await cargar();matriculas();renombraFilas();pila=[];rpila=[];ultimo=JSON.stringify(S);draw()}catch(e){}
    alert('Alguien (u otro ordenador) ha cambiado datos mientras tú trabajabas. Ya se ha cargado lo último. Vuelve a hacer tu cambio.');return 'conf'}
  }).then(r=>{pend--;if(pend)return;if(r=='ok')estado('Guardado ✓','ok');else if(r=='conf')estado('Datos actualizados','w');else estado('⚠ No guardado','mal')})}
-const slots=f=>S.rutas.filter(r=>!f||!r.ver||esVer(f)).flatMap(r=>(r.sinSoplado?TIPO[r.t][1].slice(0,1):TIPO[r.t][1]).map((req,i)=>({id:r.id+':'+i,req,code:r.c+(i?'·s':''),nom:r.c+' — '+TIPO[r.t][0]+(i?' (soplado)':'')})));
+// Días de cada cuba (las demás rutas se cubren todos los días de servicio)
+const CUBA_DIAS={'S-12/A C-1':'M/J/S','S-12/B C-1':'L/X/V','S-12/B C-2':'L/M/X/J/V/S'};
+const diasRuta=r=>r.t=='cu'?Object.entries(CUBA_DIAS).find(([c])=>clave(c)==clave(r.c))?.[1]:undefined;
+const tocaDia=(r,f)=>{const d=diasRuta(r);return !d||d.split('/').includes(DN[D(f).getUTCDay()])};
+// Puestos que aparecen en alguno de los días dados
+const slotsDe=l=>{const ids=new Set(l.flatMap(f=>slots(f).map(q=>q.id)));return slots().filter(q=>ids.has(q.id))};
+const slots=f=>S.rutas.filter(r=>!f||((!r.ver||esVer(f))&&tocaDia(r,f))).flatMap(r=>(r.sinSoplado?TIPO[r.t][1].slice(0,1):TIPO[r.t][1]).map((req,i)=>({id:r.id+':'+i,req,code:r.c+(i?'·s':''),nom:r.c+' — '+TIPO[r.t][0]+(i?' (soplado)':'')})));
 function libra(t,f){const d=D(f).getUTCDay();
  if(t.tipo=='sem')return d==mod(t.fase+week(f),6)+1;
  if(t.tipo=='fijo')return d==mod(t.fase,6)+1;
@@ -326,6 +334,9 @@ function baldeadoras(){if(LECTOR||S.baldAuto)return;S.baldAuto=1;
 // Igual para las rutas de polivalente
 function polivalentes(){if(LECTOR||S.poliAuto)return;S.poliAuto=1;
  ['POLI-12A','POLI-12B'].forEach(c=>{if(!S.rutas.some(r=>r.c.toUpperCase()==c))S.rutas.push({id:'poli'+c.slice(-3),c,t:'po'})});save()}
+// Rutas de cuba: solo de abril a septiembre (ver:1)
+function cubas(){if(LECTOR||S.cubaAuto)return;S.cubaAuto=1;
+ ['S-12/A C-1','S-12/B C-1','S-12/B C-2'].forEach((c,i)=>{if(!S.rutas.some(r=>clave(r.c)==clave(c)))S.rutas.push({id:'cuba'+i,c,t:'cu',ver:1})});save()}
 // Rutas que solo se hacen en verano
 function veraniegas(){if(LECTOR||S.verAuto)return;S.verAuto=1;
  [4,6,7].forEach(n=>{const c=`BP${n}-12B`,r=S.rutas.find(r=>clave(r.c)=='12BBP'+n);if(r)r.ver=1;else S.rutas.push({id:'ver'+n,c,t:'bg',ver:1})});save()}
@@ -356,7 +367,7 @@ const act=()=>S.w.filter(t=>t.activo!==false);
 const porAnt=(a,b)=>b.cat-a.cat||b.dias-a.dias;
 const orden=()=>act().sort(porAnt);
 const despDia=f=>(S.desp&&S.desp[f])||[],despEn=(f,sid)=>despDia(f).filter(d=>d.s==sid),despTxt=l=>l.map(d=>esc(d.n)+' (desplazado)').join(' + ');
-const faltan=(r,sl,f)=>sl.filter(s=>s.req<3&&!Object.values(r).includes(s.id)&&!despEn(f,s.id).length);
+const faltan=(r,sl,f)=>sl.filter(s=>s.req<3&&!Object.values(r).includes(s.id)&&!despEn(f,s.id).length&&(s.req==3||slots(f).some(q=>q.id==s.id)));
 const dupes=(r,sl)=>{const m={};act().forEach(t=>{const v=r[t.id];if(v&&v.includes(':'))(m[v]=m[v]||[]).push(t)});return Object.entries(m).filter(([k,l])=>l.length>1).map(([k,l])=>({s:sl.find(s=>s.id==k)||{id:k,nom:k,req:0},ws:l}))};
 const cerr=f=>!D(f).getUTCDay()||S.fest.includes(f);
 const opt=(v,l,sel)=>`<option value="${v}" ${v==sel?'selected':''}>${esc(l)}</option>`;
@@ -405,7 +416,7 @@ hoy(){const i=inf(HOY),prox=[0,1,2,3,4,5,6].map(k=>add(HOY,k)),dq=d=>Math.round(
  if(nm||nd)h+=`<details class="card"><summary>Avisos: ${[nm?'falta personal en '+nm+(nm>1?' días':' día')+' de los próximos 14':'',nd?nd+(nd>1?' descansos pendientes':' descanso pendiente'):''].filter(Boolean).join(' · ')}</summary>${cardMin()}${cardDeudas(pend)}</details>`;
  h+=`<div class="card"><h3>Próximos 7 días</h3>${tira(prox,1)}</div>`;
  return h},
-mes(){const sl=slots(mes+'-01'),ds=dias(),rs=ds.map(calc),adm=!LECTOR,
+mes(){const ds=dias(),sl=slotsDe(ds),rs=ds.map(calc),adm=!LECTOR,
   resW=(k,g)=>resCat(k,g,rs,ds,sl).map(([l,v],q)=>`<tr class="rc"><td class="n" style="background:#e8ece3;text-align:right;font-size:.8em;color:var(--mute)">${l}</td>${v.map((x,j)=>`<td class="${x===null?'D':''} ${ds[j]==HOY?'hoyc':''}" style="${x===null?'':'background:'+(q==2?(x<0?'#f6d3d0':'#cfe3f7'):'#e8ece3')+';font-size:.85em;'+(q==2?'font-weight:700;':'')+(q==2&&x<0?'color:#b3261e':'')}">${x===null?'':x}</td>`).join('')}</tr>`).join('');
  return `<div class="bar">${selMes()}<button class="${todoMes?'on':''}" onclick="verTodo()">Ver todo el mes</button><button onclick="excel()">Excel</button><button onclick="print()">Imprimir / PDF</button></div>
  <p class="ayuda">${adm?'Pulsa una casilla para cambiar ese día. ':''}Pulsa el número de un día para verlo completo.</p>
@@ -431,9 +442,9 @@ trab(){const sl=slots(),w=week(HOY);
 rutas(){const res=calc(HOY),sl=slots(),cer=cerr(HOY),impar=D(HOY).getUTCDay()%2;
  const ficha=r=>{const ps=sl.filter(s=>s.id.startsWith(r.id+':')),c=calles(r),k=clave(r.c),tp=!!MAPS[k],
    grp=[['d','A diario',1],['i','L-X-V',impar],['p','M-J-S',!impar]].filter(([q])=>c[q]);
-  return `<div class="card ruta${r.ver&&!esVer(HOY)?' fuera':''}${tp||['ba','po'].includes(r.t)?'':' sinplano'}" ${['ba','po'].includes(r.t)?'':`data-pl="${esc(k)}"`}><div class="rh"><h3>${esc(r.c)}</h3><span class="mute">${esc(TIPO[r.t][0])}${r.ver?' · Solo verano':''}</span></div>
+  return `<div class="card ruta${r.ver&&!esVer(HOY)?' fuera':''}${tp||SIN_PLANO.includes(r.t)?'':' sinplano'}" ${SIN_PLANO.includes(r.t)?'':`data-pl="${esc(k)}"`}><div class="rh"><h3>${esc(r.c)}</h3><span class="mute">${esc(TIPO[r.t][0])}${r.ver?' · Solo verano':''}${diasRuta(r)?' · '+diasRuta(r):''}</span></div>
   ${r.ver&&!esVer(HOY)?'<div class="ftemp">FUERA DE TEMPORADA<small>Vuelve en abril</small></div>':''}
-  ${ps.map((s,n)=>{const ts=S.w.filter(w=>res[w.id]==s.id),t=ts[0];return `<div class="row"><span>${CAT[s.req]}${n?' (soplado)':''}</span>${r.ver&&!esVer(HOY)?'<span class="mute">—</span>':cer?'<span class="mute">Hoy sin servicio</span>':ts.length>1?`<span class="pill dup">RUTA DUPLICADA</span> <b>${ts.map(w=>conMatH(w)).join(' + ')}</b>`:t?`<b>${conMatH(t)}${sup(t,s)?' ▲':''}</b>${etq(HOY,t,s.id)}`:despEn(HOY,s.id).length?`<b>${despTxt(despEn(HOY,s.id))}</b>`:'<span class="pill F">Sin cubrir</span>'}</div>`}).join('')}
+  ${ps.map((s,n)=>{const ts=S.w.filter(w=>res[w.id]==s.id),t=ts[0];return `<div class="row"><span>${CAT[s.req]}${n?' (soplado)':''}</span>${r.ver&&!esVer(HOY)?'<span class="mute">—</span>':cer?'<span class="mute">Hoy sin servicio</span>':!tocaDia(r,HOY)?'<span class="mute">Hoy no toca</span>':ts.length>1?`<span class="pill dup">RUTA DUPLICADA</span> <b>${ts.map(w=>conMatH(w)).join(' + ')}</b>`:t?`<b>${conMatH(t)}${sup(t,s)?' ▲':''}</b>${etq(HOY,t,s.id)}`:despEn(HOY,s.id).length?`<b>${despTxt(despEn(HOY,s.id))}</b>`:'<span class="pill F">Sin cubrir</span>'}</div>`}).join('')}
   ${grp.length?`<details class="cl"><summary>Calles</summary>${grp.map(([q,l,h])=>`<div class="${h?'hoyg':''}"><b>${l}</b>${h&&!cer?'<span class="hoy2">hoy</span>':''}<br>${esc(c[q])}</div>`).join('')}</details>`:''}
   <div class="bar" style="margin:12px 0 0"><button class="verp on" onclick="verPlano('${r.id}',HOY)" ${tp?'':'hidden'}>Ver plano</button><span class="sinp falta" hidden>Falta el plano</span><button onclick="editarRuta('${r.id}')">Editar</button></div></div>`};
  const gs=Object.keys(TIPO).map(k=>({k,l:S.rutas.filter(r=>r.t==k).sort(porSector)})).filter(g=>g.l.length);
@@ -760,7 +771,7 @@ function excel(){if(!window.ExcelJS)return alert('Para descargar el Excel hace f
  let ult='SECTOR 12-A';try{ult=localStorage.getItem('tituloExcel')||ult}catch(e){}
  const tit=prompt('Título de la hoja (por ejemplo: SECTOR 12-A):',ult);if(tit===null)return;
  try{localStorage.setItem('tituloExcel',tit)}catch(e){}
- const sl=slots(mes+'-01'),ds=dias(),rs=ds.map(calc),n=ds.length,last=3+n,wb=new ExcelJS.Workbook(),
+ const ds=dias(),sl=slotsDe(ds),rs=ds.map(calc),n=ds.length,last=3+n,wb=new ExcelJS.Workbook(),
   ws=wb.addWorksheet(mes,{views:[{state:'frozen',xSplit:3,ySplit:3}],pageSetup:XPAG});
  ws.getColumn(1).width=4.5;ws.getColumn(2).width=9;ws.getColumn(3).width=28;for(let c=4;c<=last;c++)ws.getColumn(c).width=9.5;
  // Fila 1: título, mes y año
@@ -880,7 +891,7 @@ const HS=[[
 ['Personal sector','|Sector 1-2','|Sector 7-8','|Sector 11','|Sector 12-A','|Sector 12-B','|Almacén']]];
 const liso=x=>String(x).toUpperCase().replace(/\(.*?\)|MURO|[\s_.\/-]/g,'');
 const esCuba=nom=>/^C-\d/.test(nom);
-function srvRuta(sec,nom){if(esCuba(nom))return;const k=sec+'|'+nom,m=S.srvMap||{};if(k in m&&m[k])return S.rutas.find(x=>x.id==m[k]);
+function srvRuta(sec,nom){if(esCuba(nom))return S.rutas.find(r=>r.t=='cu'&&clave(r.c)==clave('S-'+sec+' '+nom));const k=sec+'|'+nom,m=S.srvMap||{};if(k in m&&m[k])return S.rutas.find(x=>x.id==m[k]);
  if(!sec)return;const n=nom.replace(/\(.*?\)|Muro/g,'').trim();let sc=/B/.test(sec)&&!/A/.test(sec)?12.2:/12/.test(sec)?12.1:parseInt(sec),bases,x;
  const ambos=/A\/B/.test(sec);
  if(x=n.match(/^(BL\d)-(\d+A?)$/)){const r=S.rutas.find(r=>liso(r.c)==liso(n));if(r)return r;sc=x[2]=='12A'?12.1:+x[2];bases=[x[1]]}
@@ -1228,7 +1239,7 @@ V.fest=()=>{const l=[...S.fest].sort();
 function festAdd(f){if(!f)return alert('Elige una fecha.');if(S.fest.includes(f))return alert('Ese día ya es festivo.');cambio(()=>{S.fest.push(f);if(f>=HOY)delete S.hist[f]})}
 function festQuitar(f){if(!confirm('¿Quitar el festivo del '+fc(f)+'?'))return;cambio(()=>{S.fest=S.fest.filter(x=>x!=f);if(f>=HOY)delete S.hist[f]})}
 // Vista semanal
-V.sem=()=>{const ds=[0,1,2,3,4,5,6].map(i=>add(sm,i)),sl=slotsOrd(ds.find(esVer)||ds[0]),rs=ds.map(calc);
+V.sem=()=>{const ds=[0,1,2,3,4,5,6].map(i=>add(sm,i)),ids=new Set(slotsDe(ds).map(q=>q.id)),sl=slotsOrd().filter(q=>ids.has(q.id)),rs=ds.map(calc);
  return `<div class="bar"><button onclick="sm=add(sm,-7);draw()">‹ Semana anterior</button><button onclick="sm=lunesDe(HOY);draw()">Esta semana</button><button onclick="sm=add(sm,7);draw()">Semana siguiente ›</button><button onclick="print()">Imprimir / PDF</button></div>
  <h2 class="no">Semana del ${fc(ds[0])} al ${fc(ds[6])}</h2><p class="ayuda">Quién hace cada ruta cada día.${LECTOR?'':' Arrastra un nombre hacia otro día de la misma ruta para copiarlo (rellena también los días de en medio), o pulsa una casilla para elegir los días.'} Pulsa el número de un día para verlo completo.</p>
  <div class="wrap libre"><table><tr><th>Ruta</th>${ds.map(f=>`<th class="${cerr(f)?'fiesta':''} ${f==HOY?'hoy':''}" onclick="dia='${f}';ir('dia')">${DN[D(f).getUTCDay()]}<br>${+f.slice(8)}</th>`).join('')}</tr>
@@ -1239,7 +1250,7 @@ const diaC=f=>DN[D(f).getUTCDay()]+' '+(+f.slice(8));
 function noPuede(f,w){const v=calc(f)[w];return AUS[v]?AUS[v].toLowerCase():''}
 function copiarA(s,w,fechas){if(LECTOR||!w||!fechas.length)return;
  const t=S.w.find(t=>t.id==w),sl=slots(),no=[],av=[];let n=0;congelar();
- fechas.forEach(f=>{if(cerr(f))return;cacheC={};
+ fechas.forEach(f=>{if(cerr(f)||(s.includes(':')&&!slots(f).some(q=>q.id==s)))return;cacheC={};
   const m=noPuede(f,w);if(m){no.push(diaC(f)+': '+m);return}
   const antes=calc(f)[w];if(antes==s&&S.man[f]&&S.man[f][w]==s)return;
   ponerEn(f,s,w);n++;
@@ -1249,7 +1260,7 @@ function copiarA(s,w,fechas){if(LECTOR||!w||!fechas.length)return;
  if(n)save();draw();
  if(no.length||av.length)alert(conMat(t)+(no.length?'\n\nNo lo he puesto estos días:\n'+no.join('\n'):'')+(av.length?'\n\nRevisa:\n'+av.join('\n'):''))}
 function repetir(s,f){if(LECTOR||cerr(f))return;const r=calc(f),q=slots().find(q=>q.id==s),w=S.w.find(t=>r[t.id]==s)?.id||'';
- const sig=[];for(let x=add(f,1),i=0;sig.length<6&&i<20;x=add(x,1),i++)if(!cerr(x))sig.push(x);
+ const sig=[];for(let x=add(f,1),i=0;sig.length<6&&i<20;x=add(x,1),i++)if(!cerr(x)&&slots(x).some(q=>q.id==s))sig.push(x);
  fq(`<h2>${esc(q.nom)}</h2><p style="margin:0">${esc(fl(f))}</p>
  <label>Operario<select id="rp_w" class="campo" onchange="repDias()"><option value="">Elige operario…</option>${[2,1,0,3].map(k=>{const g=orden().filter(t=>t.cat==k);return g.length?`<optgroup label="${CATP[k]}">`+g.map(t=>opt(t.id,conMat(t),w)).join('')+'</optgroup>':''}).join('')}</select></label>
  <h3>Poner también estos días</h3><div id="rp_d" data-f="${f}" data-dias="${sig.join(',')}"></div>
@@ -1290,7 +1301,7 @@ function entrarOk(){hdl.innerHTML=LOGO+'<span class="sep"></span><div><b>Planill
 function inicio(){
  
  try{fs=+localStorage.getItem('fs')||18}catch(e){}document.documentElement.style.setProperty('--fs',fs+'px');
- if(!SB_URL){S=local()||ejemplo();matriculas();renombraFilas();listeras();festivos();congelar();baldeadoras();polivalentes();veraniegas();rutaBP5();return entrarOk()}
+ if(!SB_URL){S=local()||ejemplo();matriculas();renombraFilas();listeras();festivos();congelar();baldeadoras();polivalentes();veraniegas();cubas();rutaBP5();return entrarOk()}
  pw.onkeydown=e=>{if(e.key=='Enter')go.click()};pw.focus();
  go.onclick=async()=>{const p=pw.value;if(!p){err.textContent='Escribe la contraseña';return}
   err.textContent='';go.disabled=true;go.textContent='Entrando…';
@@ -1299,7 +1310,7 @@ function inicio(){
     cred={email:mail,password:p};
     try{await entrar()}catch(e){continue}
     LECTOR=lec;
-    try{await cargar();if(LECTOR)modoLector();matriculas();renombraFilas();listeras();festivos();congelar();baldeadoras();polivalentes();veraniegas();rutaBP5();entrarOk()}
+    try{await cargar();if(LECTOR)modoLector();matriculas();renombraFilas();listeras();festivos();congelar();baldeadoras();polivalentes();veraniegas();cubas();rutaBP5();entrarOk()}
     catch(e){err.textContent='Has entrado, pero no se pueden leer los datos. '+(typeof e=='string'?e:'')}
     return}
    err.textContent='Contraseña incorrecta (o no hay conexión).'
