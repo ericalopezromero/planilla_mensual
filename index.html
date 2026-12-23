@@ -292,7 +292,7 @@ function matriculas(){let n=0;const pon=(o,k)=>{if(!o[k])return;const v=corta(o[
  S.w.forEach(t=>pon(t,'mat'));(S.jefes||[]).forEach(j=>pon(j,'m'));Object.values(S.desp||{}).forEach(l=>l.forEach(d=>pon(d,'n')));
  if(n&&!LECTOR)save(true)}
 // Filas de la hoja de Servicio que han cambiado de nombre: conserva lo que ya estaba apuntado en ellas
-function renombraFilas(){const a=JSON.stringify(S),b=a.split('11|BL 11/1').join('11|BL1-11').split('12/A|BL 12A/1').join('12/A|BL1-12A');
+function renombraFilas(){const a=JSON.stringify(S),b=[['11|BL 11/1','11|BL1-11'],['12/A|BL 12A/1','12/A|BL1-12A'],['11|BP1 11','11|BP1-11'],['12/A|BP1 12A','12/A|BP1-12A'],['12/A|BP2 12A','12/A|BP2-12A'],['12/A|BP3 12A','12/A|BP3-12A'],['12/B|BP1 12B','12/B|BP1-12B'],['12/B|BP2 12B','12/B|BP2-12B'],['12/B|BP3 12B','12/B|BP3-12B'],['12/B|BP4 12B','12/B|BP4-12B'],['12/B|BP5 12B','12/B|BP5-12B'],['12/B|BP6 12B','12/B|BP6-12B'],['12/B|BP7 12B','12/B|BP7-12B'],['12/A|BALD 1 / 12A','12/A|BALD1-12A'],['12/B|BALD 1 / 12B','12/B|BALD1-12B'],['12/A|TRASTOS 1','12/A|TRASTOS-1'],['12/B|TRASTOS 1','12/B|TRASTOS-1']].reduce((t,[v,n])=>t.split(v).join(n),a);
  if(a!==b){S=JSON.parse(b);if(!LECTOR)save(true)}}
 // Sandra (t.lis==1) es listera siempre que viene; Cristina (t.lis==2) solo cuando falta Sandra. Las dos siguen siendo peones.
 function listeras(){const tiene=(t,a,b)=>{const n=String(t.nom).toLowerCase();return n.includes(a)&&n.includes(b)};
@@ -851,12 +851,12 @@ function marcarPlanos(){planos().then(()=>document.querySelectorAll('[data-pl]')
 // Fila: sector|ruta|vehículo|frecuencia (vacía = L a S)
 const HS=[[
 ['Barrido mecánico / mixto (ligeras)','1|BL1-1','1|BL2-1','2|BL1-2','2|BL2-2','11|BL1-11','12/A|BL1-12A|920'],
-['Barrido mecánico / mixto (pesadas)','11|BP1 11','12/A|BP1 12A|912','12/A|BP2 12A|975','12/A|BP3 12A|981','12/B|BP1 12B|977+526','12/B|BP2 12B|979+R45','12/B|BP3 12B|896+R46','12/B|BP4 12B (T.A.)','12/B|BP5 12B','12/B|BP6 12B (T.A.)','12/B|BP7 12B (T.A.)'],
-['Baldeo','12/A|BALD 1 / 12A||L/X/V','12/B|BALD 1 / 12B||M/J/S'],
+['Barrido mecánico / mixto (pesadas)','11|BP1-11','12/A|BP1-12A|912','12/A|BP2-12A|975','12/A|BP3-12A|981','12/B|BP1-12B|977+526','12/B|BP2-12B|979+R45','12/B|BP3-12B|896+R46','12/B|BP4-12B (T.A.)','12/B|BP5-12B','12/B|BP6-12B (T.A.)','12/B|BP7-12B (T.A.)'],
+['Baldeo','12/A|BALD1-12A||L/X/V','12/B|BALD1-12B||M/J/S'],
 ['Equipo a presión','12 A/B|EP-1|994','12 B|EP-1 (T.A.)'],
 ['Servicio vaciado papeleras (SVP)','12/A|SVP1','12/A|SVP2/R-6','12/A|SVP3/R-5','12/B|SVP1','12/B|SVP2'],
 ['Polivalente','12 A/B|POLIVAL.'],
-['Servicios generales','12/A|C-1||M/J/S','12/B|C-1||L/X/V','12/B|C-2','12/A|TRASTOS 1|903|L / X','12/B|TRASTOS 1||L']],[
+['Servicios generales','12/A|C-1||M/J/S','12/B|C-1||L/X/V','12/B|C-2','12/A|TRASTOS-1|903|L / X','12/B|TRASTOS-1||L']],[
 ['Barrido manual',...[1,2,3,4].map(n=>`12/A|R-${n}|${n==2?606:''}`),...[1,2,3,4,5,6,7,8,9].map(n=>`12/B|R-${n}${n==9?' Muro (T.A.)':''}|${{6:665,7:'R039',8:667}[n]||''}`)],
 ['Varios','|Formació','|Rev. médica','|Varios 1','|Varios 2','|Varios 3','|Listero'],
 ['Personal sector','|Sector 1-2','|Sector 7-8','|Sector 11','|Sector 12-A','|Sector 12-B','|Almacén']]];
@@ -866,7 +866,7 @@ function srvRuta(sec,nom){if(esCuba(nom))return;const k=sec+'|'+nom,m=S.srvMap||
  if(!sec)return;const n=nom.replace(/\(.*?\)|Muro/g,'').trim();let sc=/B/.test(sec)&&!/A/.test(sec)?12.2:/12/.test(sec)?12.1:parseInt(sec),bases,x;
  const ambos=/A\/B/.test(sec);
  if(x=n.match(/^(BL\d)-(\d+A?)$/)){const r=S.rutas.find(r=>liso(r.c)==liso(n));if(r)return r;sc=x[2]=='12A'?12.1:+x[2];bases=[x[1]]}
- else if(x=n.match(/^(BP\d)\s+(11|12[AB])$/)){sc=x[2]=='11'?11:x[2]=='12B'?12.2:12.1;bases=[x[1]]}
+ else if(x=n.match(/^(BP\d)-(11|12[AB])$/)){sc=x[2]=='11'?11:x[2]=='12B'?12.2:12.1;bases=[x[1]]}
  else if(n.startsWith('BALD'))bases=['BALD','BALD1'];
  else if(n.startsWith('TRASTOS'))bases=['TR','TRASTOS','TRASTOS1'];
  else if(n=='EP-1')bases=['EP1','EP'];
@@ -984,7 +984,7 @@ async function excelSrv(){if(!window.ExcelJS)return alert('Hace falta internet. 
  HS.forEach((col,h)=>{const letras=[...(h?'QRSTUV':'EFGHIJ')],bases=letras.map(L=>fondo(L,h));
   col.flatMap(g=>g.slice(1)).forEach((x,i)=>{const [sec,nom,veh,fr]=x.split('|'),k=sec+'|'+nom,ru=sec?srvRuta(sec,nom):null,fila=FIL[h][i];
    if(!fila){if(!c&&(enFila(f,r,k,nom,ru).length||despDia(f).some(d=>d.k==k)))alert('La plantilla de Excel no tiene fila para '+nom+'. Apúntalo a mano.');return}
-   if(!h&&fila<=12)[['A','S-'+sec],['B',nom]].forEach(([L,v])=>{const y=ws.getCell(L+fila);if(y.master===y)y.value=v});
+   if(!h)[...(fila<=12?[['A','S-'+sec]]:[]),['B',nom]].forEach(([L,v])=>{const y=ws.getCell(L+fila);if(y.master===y)y.value=v});
    const en=enFila(f,r,k,nom,ru),dp=c?[]:despDia(f).filter(d=>d.k==k),rj=rojas(f,r,ru,fr),sb=vehSub(k,f);
    letras.forEach((L,p)=>{const q=en.filter(t=>colFila(t,r[t.id],f)==p);
     pon(L+fila,[...q.map(val),...dp.filter(d=>d.col==p).map(d=>num(d.n))]);
