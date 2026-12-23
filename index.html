@@ -902,6 +902,9 @@ const HS=[[
 ['Varios','|Formació','|Rev. médica','|Varios 1','|Varios 2','|Varios 3','|Listero'],
 ['Personal sector','|Sector 1-2','|Sector 7-8','|Sector 11','|Sector 12-A','|Sector 12-B','|Almacén']]];
 const liso=x=>String(x).toUpperCase().replace(/\(.*?\)|MURO|[\s_.\/-]/g,'');
+// Filas cuyo peón no asigna este sector: la columna PEL P (5) no se marca en rojo
+const SIN_PEON=['1|BL1-1','1|BL2-1','2|BL1-2','2|BL2-2','11|BL1-11','11|BP1-11'];
+const sinPeon=(k,l)=>SIN_PEON.includes(k)?l.filter(c=>c!=5):l;
 const esCuba=nom=>/^C-\d/.test(nom);
 // Cubas y filas (T.A.): fuera de temporada es solo un aviso, se puede escribir igual
 const fueraT=(nom,f)=>(esCuba(nom)||nom.includes('(T.A'))&&!esVer(f);
@@ -940,14 +943,17 @@ const motSrv=(t,f,r)=>{const v=vacAdj(t,f,r[t.id]||'');return v=='DCV'||v=='PFV'
 function vServicio(){const f=dia,c=cerr(f),res=c?{}:calc(f),usados=new Set;
  let nDesp=0;
  const quien=t=>esc(t.mat||t.nom);
- const fila=x=>{const [sec,nom,veh,fr]=x.split('|'),k=sec+'|'+nom,ru=sec?srvRuta(sec,nom):null,cel=[[],[],[],[],[],[]],ed=!c&&!LECTOR,ft=fueraT(nom,f);
+ const fila=(x,dos)=>{const [sec,nom,veh,fr]=x.split('|'),k=sec+'|'+nom,ru=sec?srvRuta(sec,nom):null,cel=[[],[],[],[],[],[]],ed=!c&&!LECTOR,ft=fueraT(nom,f);
   enFila(f,res,k,nom,ru).forEach(t=>{const v=res[t.id];usados.add(t.id);cel[colFila(t,v,f)].push(`<span class="${conduce(t,v,f)?'cond':''}" title="${esc(t.nom)}">${quien(t)}</span>`)});
   despDia(f).filter(d=>d.k==k).forEach(d=>{if(!c){nDesp++;cel[d.col].push(esc(d.n))}});
-  const rj=ft?[]:rojas(f,res,ru,fr),sb=vehSub(k,f);
+  const rj=ft?[]:sinPeon(k,rojas(f,res,ru,fr)),sb=vehSub(k,f);
   const vinc=sec&&!esCuba(nom)&&!LECTOR&&(!ru||S.srvMap?.[k]!=null)?`<select class="no" aria-label="Ruta de la web para ${nom}" onchange="srvVincular('${k}',this.value)">${opt('','Vincular ruta…',ru?.id)}${S.rutas.map(q=>opt(q.id,q.c,ru?.id)).join('')}</select>`:'';
-  return `<tr${ft?' class="ft"':''}><td>${sec?'S-'+sec:''}</td><td class="ru">${nom}${vinc}</td><td class="${sb?'vsub':''}"${LECTOR||!sec?'':` style="cursor:pointer" onclick="srvVeh('${k}','${veh||''}')"`}${sb?` title="Sustituye a ${veh||'—'}"`:''}>${esc(sb?sb.v:veh||'')}</td><td>${ft?'Fuera de temporada':sec||nom=='Listero'?fr||'L/M/X/J/V/S':''}</td>${cel.map((v,n)=>`<td class="${rj.includes(n)?'roja':n%2?'':'d'}"${ed?` style="cursor:pointer" onclick="srvCelda('${k}',${n})"`:''}>${v.join('<br>')}</td>`).join('')}<td></td></tr>`};
- const cab='<tr><th>Sector</th><th>Ruta</th><th>Veh.</th><th>Frecuencia</th>'+['C.1/CR1ª D','C.1ª/C.R.1ª P','CR2ª D','CR2ª P','PEL D','PEL P',''].map(h=>`<th>${h}</th>`).join('')+'</tr>';
- const cols=HS.map(col=>`<table>${cab}${col.map(([t,...fs])=>`<tr><th class="sec" colspan="11">${t}</th></tr>`+fs.map(fila).join('')).join('')}</table>`);
+  const td=(v,n)=>`<td class="${rj.includes(n)?'roja':n%2?'':'d'}"${ed?` style="cursor:pointer" onclick="srvCelda('${k}',${n})"`:''}>${v.join('<br>')}</td>`;
+   // En la tabla derecha PEL P se reparte en dos casillas; el rojo queda solo en la primera si falta alguien
+   const pel2=`<td${ed?` style="cursor:pointer" onclick="srvCelda('${k}',5)"`:''}>${cel[5].filter((v,i)=>i%2).join('<br>')}</td>`;
+   return `<tr${ft?' class="ft"':''}><td>${sec?'S-'+sec:''}</td><td class="ru">${nom}${vinc}</td><td class="${sb?'vsub':''}"${LECTOR||!sec?'':` style="cursor:pointer" onclick="srvVeh('${k}','${veh||''}')"`}${sb?` title="Sustituye a ${veh||'—'}"`:''}>${esc(sb?sb.v:veh||'')}</td><td>${ft?'Fuera de temporada':sec||nom=='Listero'?fr||'L/M/X/J/V/S':''}</td>${cel.map((v,n)=>td(dos&&n==5?v.filter((x,i)=>!(i%2)):v,n)).join('')}${dos?pel2:''}</tr>`};
+ const cab=dos=>'<tr><th>Sector</th><th>Ruta</th><th>Veh.</th><th>Frecuencia</th>'+['C.1/CR1ª D','C.1ª/C.R.1ª P','CR2ª D','CR2ª P','PEL D','PEL P',...(dos?['PEL P']:[])].map(h=>`<th${dos&&h=='PEL P'?' style="width:11%"':''}>${h}</th>`).join('')+'</tr>';
+  const cols=HS.map((col,h)=>`<table>${cab(h)}${col.map(([t,...fs])=>`<tr><th class="sec" colspan="${h?11:10}">${t}</th></tr>`+fs.map(x=>fila(x,h)).join('')).join('')}</table>`);
   const MOT=[['E','ENFER'],['A','ACCID.'],['F','FALTA'],['V','VAC'],['DC','D.C.'],['DD','D.D.'],['DF','D.F'],['P','P.E'],['HS','H.S.'],['PR','P.R.'],['DP','D.P.']],
   mot=t=>motSrv(t,f,res),
   aus=c?0:act().filter(t=>AUS[mot(t)]).length;
@@ -1028,7 +1034,7 @@ async function excelSrv(){if(!window.ExcelJS)return alert('Hace falta internet. 
   col.flatMap(g=>g.slice(1)).forEach((x,i)=>{const [sec,nom,veh,fr]=x.split('|'),k=sec+'|'+nom,ru=sec?srvRuta(sec,nom):null,fila=FIL[h][i];
    if(!fila){if(!c&&(enFila(f,r,k,nom,ru).length||despDia(f).some(d=>d.k==k)))alert('La plantilla de Excel no tiene fila para '+nom+'. Apúntalo a mano.');return}
    if(!h)[...(fila<=12?[['A','S-'+sec]]:[]),['B',nom]].forEach(([L,v])=>{const y=ws.getCell(L+fila);if(y.master===y)y.value=v});
-   const en=enFila(f,r,k,nom,ru),dp=c?[]:despDia(f).filter(d=>d.k==k),rj=fueraT(nom,f)?[]:rojas(f,r,ru,fr),sb=vehSub(k,f);
+   const en=enFila(f,r,k,nom,ru),dp=c?[]:despDia(f).filter(d=>d.k==k),rj=fueraT(nom,f)?[]:sinPeon(k,rojas(f,r,ru,fr)),sb=vehSub(k,f);
    letras.forEach((L,p)=>{const q=en.filter(t=>colFila(t,r[t.id],f)==p);
     pon(L+fila,[...q.map(val),...dp.filter(d=>d.col==p).map(d=>num(d.n))]);
     pinta(L+fila,q.some(t=>conduce(t,r[t.id],f)),rj.includes(p),bases[p],ws.getCell(L+fila).value!=null)});
