@@ -193,7 +193,7 @@ tr.marca td{background-image:linear-gradient(#f2c30155,#f2c30155);border-block:2
 td.sel{box-shadow:inset 0 0 0 2px #111,inset 0 0 0 99px #3F96CB66!important}
 #sbar{position:fixed;left:50%;transform:translateX(-50%);bottom:14px;z-index:25;display:flex;gap:8px;align-items:center;white-space:nowrap;background:#fff;border:2px solid #111;border-radius:8px;padding:8px 12px;box-shadow:0 6px 20px #0004;font-size:15px}#sbar button{padding:5px 10px}
 .dtab table{width:100%}.dtab td:nth-child(2){white-space:normal}
-@media(min-width:761px){.ttrab table{width:100%;font-size:calc(var(--fs) - 5px)}.ttrab td,.ttrab th{padding:2px 3px}.ttrab input:not([type=checkbox]),.ttrab select{width:100%;min-width:0;padding:3px 4px;font-size:1em}.ttrab td:nth-child(1){width:15%}.ttrab td:nth-child(2){width:10.5%}.ttrab td:nth-child(3){width:7%}.ttrab td:nth-child(4){width:7%}.ttrab button{padding:3px 6px;font-size:1em}.ttrab td:last-child{white-space:nowrap}}
+@media(min-width:761px){.ttrab table{width:auto;font-size:calc(var(--fs) - 2px)}.ttrab td,.ttrab th{padding:3px 4px}.ttrab input:not([type=checkbox]),.ttrab select{padding:3px 6px;font-size:1em;width:auto;field-sizing:content}.ttrab input:not([type=checkbox]){min-width:4em}.ttrab button{padding:3px 8px;font-size:1em}.ttrab td:last-child{white-space:nowrap}}
 </style></head><body class="login">
 <section id="lg"><div class="lgc"><div id="lgl"></div><h1>Planilla mensual</h1><p>Escribe la contraseña para entrar</p><input id="pw" type="password" placeholder="Contraseña" autocomplete="off" aria-label="Contraseña"><button id="go">Entrar</button><div id="err" role="alert"></div><small>Acceso privado</small></div></section>
 <header id="hd"><div class="brand" id="hdl"></div><div class="hd-r"><input id="bq" list="bql" placeholder="Buscar trabajador…" aria-label="Buscar trabajador" onfocus="listaBusca()" onchange="buscar(this.value)" style="padding:6px 10px;width:220px"><datalist id="bql"></datalist><span id="est" class="est" role="status" aria-live="polite"></span><button id="und" onclick="deshacer()" disabled title="Deshacer (Ctrl+Z)" aria-label="Deshacer">↶</button><button id="rdo" onclick="rehacer()" disabled title="Rehacer (Ctrl+Y)" aria-label="Rehacer">↷</button><button onclick="window.open('https://www.google.com/maps')" title="Abrir Google Maps">Google Maps</button><button onclick="letra(-1)" title="Letra más pequeña">A−</button><button onclick="letra(1)" title="Letra más grande">A+</button><button onclick="salir()">Salir</button></div></header>
@@ -350,7 +350,7 @@ function inf(f){const r=calc(f),sl=slots(f),c=cerr(f),falt=c?[]:faltan(r,sl);
 function tira(fs,sl){return `<div class="tira${fs.length>7?' una':''}">${fs.map(f=>{const i=inf(f),k=i.c?'cer':i.falt.length||i.dup.length?'mal':'ok';
  return `<button class="chip ${k} ${f==HOY?'hoyc':''}" title="${i.c?'Domingo o festivo':(i.falt.length?i.falt.length+' sin cubrir':'')+(i.falt.length&&i.dup.length?' · ':'')+(i.dup.length?i.dup.length+' ruta(s) duplicada(s)':'')||'Todo cubierto'}" onclick="dia='${f}';ir('dia')">${DN[D(f).getUTCDay()]}<b>${+f.slice(8)}</b>${i.falt.length?'<em>'+i.falt.length+'</em>':i.dup.length?'<em>⚠</em>':''}</button>`}).join('')}</div>${sl?'':'<p class="ley2">Verde: todo cubierto · Rojo: faltan puestos (el número dice cuántos) o hay una ruta duplicada (⚠) · Morado: domingo o festivo</p>'}`}
 const GRUPOS=[['Día a día',['hoy','dia','srv','sem','mes']],['Personas',['trab','aus','anual','res']],['Ajustes',['rutas','fest','log','notas','copia']]];
-let af={w:'',t:[],p:'prox',o:false},cacheC={};
+let af={w:'',t:[],p:'prox',o:false,dc:true},cacheC={};
 const fc=f=>D(f).toLocaleDateString('es-ES',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
 const claves=()=>Object.keys(NAV).filter(k=>!LECTOR||['hoy','mes','dia','srv','sem','anual','res'].includes(k));
 const bj=()=>['hoy','dia','srv','mes','anual'].filter(k=>claves().includes(k));
@@ -425,7 +425,7 @@ rutas(){const res=calc(HOY),sl=slots(),cer=cerr(HOY),impar=D(HOY).getUTCDay()%2;
  (gs.length?gs.map(g=>`<h3>${esc(TIPO[g.k][0])}</h3><div class="rutas">${g.l.map(ficha).join('')}</div>`).join(''):'<div class="card">Todavía no hay rutas. Pulsa «Añadir ruta».</div>')},
 aus(){
  const cmp=(x,y)=>x.a.de<y.a.de?-1:x.a.de>y.a.de?1:0,nom=w=>{const t=S.w.find(t=>t.id==w);return t?conMatH(t):'(trabajador eliminado)'},
-  porMes=af.t.length>0,
+  porMes=af.t.length>0||af.dc,
   base=S.aus.map((a,i)=>({a,i})).filter(({a})=>(!af.w||a.w==af.w)&&(!af.t.length||af.t.includes(a.t))),
   pas=x=>x.a.a<HOY,nProx=base.filter(x=>!pas(x)).length,nPas=base.length-nProx,
   l=base.filter(x=>af.p=='prox'?!pas(x):af.p=='pas'?pas(x):true).sort((x,y)=>af.p=='pas'?-cmp(x,y):cmp(x,y)),
@@ -442,8 +442,9 @@ aus(){
  <p class="ayuda">Pulsa el botón y te voy preguntando quién, por qué y cuántos días.</p>
  <div class="bar"><select aria-label="Trabajador" onchange="af.w=this.value;draw()">${opt('','Todos los trabajadores',af.w)}${[2,1,0,3].map(k=>{const q=S.w.filter(t=>t.cat==k).sort(porAnt);return q.length?`<optgroup label="${CATP[k]}">`+q.map(t=>opt(t.id,conMat(t),af.w)).join('')+'</optgroup>':''}).join('')}</select>
  ${filtroMot(tipos)}
+ <button class="${af.dc?'on':''}" onclick="af.dc=!af.dc;draw()">${af.dc?'✓ ':''}Con descansos del calendario</button>
  ${porMes?selMes()+`<button class="${af.anio?'':'on'}" onclick="af.anio=0;draw()">Mes</button><button class="${af.anio?'on':''}" onclick="af.anio=1;draw()">Todo el año</button>`:`<button class="${af.p=='prox'?'on':''}" onclick="af.p='prox';draw()">Ahora y próximas (${nProx})</button><button class="${af.p=='pas'?'on':''}" onclick="af.p='pas';draw()">Pasadas (${nPas})</button><button class="${af.p=='todas'?'on':''}" onclick="af.p='todas';draw()">Todas (${base.length})</button>`}</div>`+
- (porMes?dcLista(af.t):l.length?`<div class="wrap libre"><table><tr><th>Trabajador</th><th>Motivo</th><th>Fechas</th><th>Días</th><th></th></tr>${filas}</table></div>`:`<div class="card">${S.aus.length?'No hay ausencias con estos filtros.':'No hay ausencias apuntadas.'}</div>`)},
+ (porMes?dcLista(af.t.length?af.t:Object.keys(AUS)):l.length?`<div class="wrap libre"><table><tr><th>Trabajador</th><th>Motivo</th><th>Fechas</th><th>Días</th><th></th></tr>${filas}</table></div>`:`<div class="card">${S.aus.length?'No hay ausencias con estos filtros.':'No hay ausencias apuntadas.'}</div>`)},
 res(){const R=resumen(),y=R.y,k=R.keys,c=R.c,span=k.length+1,
  cel=(v,q)=>`<td class="${v?(['E','A','F','P'].includes(q)?q:'nz'):'z'}">${v||'·'}</td>`,
  nom=t=>`<td class="n" title="Ver su calendario anual" onclick="ay=${+y};verAnual('${t.id}')">${conMatH(t)}</td>`;
@@ -542,7 +543,7 @@ function draw(){sQuitar();const igual=vista===vistaAnt,px=scrollX,py=scrollY,caj
  main.innerHTML=V[vista]();und.style.display=rdo.style.display=LECTOR?'none':'';und.disabled=!pila.length;rdo.disabled=!rpila.length;if(vista=='rutas')marcarPlanos();
  if(igual){main.querySelectorAll('.wrap').forEach((e,i)=>{if(cajas[i]){e.scrollTop=cajas[i][0];e.scrollLeft=cajas[i][1]}});scrollTo(px,py)}
  if(vista=='mes')ajustar();
- if(vista=='trab'&&innerWidth>760){const w=main.querySelector('.ttrab'),t=w.querySelector('table');t.style.zoom=Math.min(1,(w.clientWidth-2)/t.offsetWidth)}
+ if(vista=='trab'&&innerWidth>760){const w=main.querySelector('.ttrab'),t=w.querySelector('table');t.style.zoom=1;t.style.zoom=Math.min(1.4,(w.clientWidth-2)/t.offsetWidth);if(t.getBoundingClientRect().width<w.clientWidth-20)t.style.width='100%'}
  vistaAnt=vista}
 function mas(){const rest=claves().filter(k=>!bj().includes(k));
  dlg.innerHTML='<h2 style="margin-top:0">Más opciones</h2>'+GRUPOS.map(([t,l])=>{const q=l.filter(k=>rest.includes(k));return q.length?`<h3>${t}</h3><div class="mas">`+q.map(k=>`<button onclick="dlg.close();ir('${k}')">${NAV[k][0]} ${NAV[k][1]}</button>`).join('')+'</div>':''}).join('')+'<p><button onclick="dlg.close()">Cerrar</button></p>';dlg.showModal()}
