@@ -380,7 +380,7 @@ function dcLista(tipos){let ds=dias();if(af.anio){ds=[];for(let f=mes.slice(0,4)
   if(t&&tipos.includes(a.t)&&(!af.w||a.w==af.w)&&a.de<=ds[ds.length-1]&&a.a>=ds[0])filas.push({t,tipo:a.t,o:'aus',i,de:a.de,a:a.a,n:Math.round((D(a.a)-D(a.de))/864e5)+1})});
  if(!filas.length)return `<div class="card">No hay ${esc(tipos.map(k=>(AUS[k]||k).toLowerCase()).join(' ni '))} en ${per}.</div>`;
  filas.sort((x,y)=>x.de<y.de?-1:x.de>y.de?1:0);
- return `<div class="wrap libre"><table><tr><th>Trabajador</th><th>Motivo</th><th>Fechas</th><th>Días</th><th></th></tr>${filas.map(x=>`<tr><td class="n" title="Ver su calendario anual" onclick="ay=${+x.de.slice(0,4)};verAnual('${x.t.id}')">${conMatH(x.t)}</td><td><span class="pill ${x.tipo}">${esc(AUS[x.tipo]||x.tipo)}</span></td><td>${x.a>x.de?fc(x.de)+' al '+fc(x.a):fc(x.de)}<br><small class="mute">${x.o=='auto'?'Automático':'A mano'}</small></td><td>${x.n}</td><td>${x.o=='aus'&&!LECTOR?`<button onclick="editarAus(${x.i})">Editar</button> <button onclick="quitarAus(${x.i})">Quitar</button>`:''}</td></tr>`).join('')}</table></div>`}
+ return `<div class="wrap libre"><table><tr><th>Trabajador</th><th>Motivo</th><th>Fechas</th><th>Días</th><th></th></tr>${filas.map(x=>`<tr><td class="n" title="Ver su calendario anual" onclick="ay=${+x.de.slice(0,4)};verAnual('${x.t.id}')">${conMatH(x.t)}</td><td><span class="pill ${x.tipo}">${esc(AUS[x.tipo]||x.tipo)}</span></td><td>${x.a>x.de?fc(x.de)+' al '+fc(x.a):fc(x.de)}<br><small class="mute">${x.o=='auto'?'Automático':'A mano'}</small></td><td>${x.n}</td><td>${LECTOR?'':x.o=='aus'?`<button onclick="editarAus(${x.i})">Editar</button> <button onclick="quitarAus(${x.i})">Quitar</button>`:`<button onclick="editarOrigen('${x.t.id}','${x.tipo}','${x.de}','${x.a}')">Editar</button> <button onclick="quitarOrigen('${x.t.id}','${x.tipo}','${x.de}','${x.a}','${x.o}')">Quitar</button>`}</td></tr>`).join('')}</table></div>`}
 // Desplegable para marcar varios motivos
 function filtroMot(tipos){const n=af.t.length,txt=!n?'Todos los motivos':n<3?af.t.map(k=>AUS[k]||k).join(' + '):n+' motivos marcados';
  return `<details class="multi" ${af.o?'open':''} ontoggle="af.o=this.open"><summary>${esc(txt)} ▾</summary><div>${tipos.map(k=>`<label><input type="checkbox" ${af.t.includes(k)?'checked':''} onchange="marcaMot('${k}',this.checked)">${esc(AUS[k]||k)}</label>`).join('')}<button onclick="af.t=[];draw()">Quitar filtro (ver todos)</button></div></details>`}
@@ -723,6 +723,24 @@ function editarAus(i){const a=S.aus[i];if(!a)return;
 function guardarAus(i){const a=S.aus[i],t=gid('ea_t').value,de=gid('ea_d').value,h=gid('ea_h').value;
  if(!de||!h||h<de)return alert('Revisa las fechas: «hasta» tiene que ser el mismo día o uno posterior.');
  congelar();limpiar(a.de,a.a);limpiar(de,h);S.aus[i]={...a,t,de,a:h};marca={w:a.w,f:de};save();dlg.close();draw()}
+// Editar/quitar ausencias que no son un registro único en S.aus (automáticas o puestas día a día a mano)
+function editarOrigen(w,tipo,de,a){const t=S.w.find(x=>x.id==w);
+ fq(`<h2>${esc(t?t.nom:'')}</h2>
+ <label>Motivo<select id="eo_t">${Object.keys(AUS).map(k=>opt(k,AUS[k],tipo)).join('')}</select></label>
+ <label>Desde<input type="date" id="eo_d" class="campo" value="${de}"></label>
+ <label>Hasta<input type="date" id="eo_h" class="campo" value="${a}"></label>
+ <p style="margin-top:16px"><button class="on" onclick="guardarOrigen('${w}','${tipo}','${de}','${a}')">Guardar</button> <button onclick="dlg.close()">Cancelar</button></p>`)}
+function guardarOrigen(w,tipoViejo,deViejo,aViejo){const t=gid('eo_t').value,de=gid('eo_d').value,h=gid('eo_h').value;
+ if(!de||!h||h<de)return alert('Revisa las fechas: «hasta» tiene que ser el mismo día o uno posterior.');
+ congelar();
+ for(let f=deViejo;f<=aViejo;f=add(f,1))if(!cerr(f)&&calc(f)[w]==tipoViejo)fijar(f,w,'');
+ for(let f=de;f<=h;f=add(f,1))if(!cerr(f))fijar(f,w,t);
+ marca={w,f:de};save();dlg.close();draw()}
+function quitarOrigen(w,tipo,de,a,o){const t=S.w.find(x=>x.id==w);
+ if(!confirm('¿Quitar '+(AUS[tipo]||tipo).toLowerCase()+' de '+(t?t.nom:'esta persona')+' ('+(a>de?fc(de)+' al '+fc(a):fc(de))+')?'))return;
+ congelar();
+ for(let f=de;f<=a;f=add(f,1))if(!cerr(f)&&calc(f)[w]==tipo)fijar(f,w,o=='auto'?'T':'');
+ save();draw()}
 function festivo(){const i=S.fest.indexOf(dia);i<0?S.fest.push(dia):S.fest.splice(i,1);delete S.hist[dia];save();draw()}
 function quitaRutas(f){if(S.sinCub)delete S.sinCub[f];if(S.keep)delete S.keep[f];const m=S.man[f];if(m)for(const w in m)if(String(m[w]).includes(':'))delete m[w];delete S.hist[f]}
 function rellenarMes(){if(!confirm('Se repartirán otra vez todos los turnos del mes de forma automática, desde hoy en adelante. Se perderán los cambios de ruta hechos a mano en esos días. Los días ya pasados no se tocan. ¿Continuar?'))return;
@@ -1266,7 +1284,7 @@ function diasMin(){const l=[];for(let i=0;i<14;i++){const f=add(HOY,i),m=faltaPe
 function cardMin(){const l=diasMin();return l.length?`<div class="card dupc"><h3>Falta personal en los próximos 14 días</h3>${l.map(([f,m])=>`<div class="row"><span><b>${esc(fc(f))}</b>: no hay suficientes ${m}</span>${LECTOR?'':`<button onclick="dia='${f}';ir('dia')">Ver</button>`}</div>`).join('')}<p class="ayuda" style="margin:8px 0 0">Se cuenta a quien no está de descanso, vacaciones o ausente frente a los puestos de las rutas.</p></div>`:''}
 function modoLector(){
  window.editar=()=>{};
- ['asignar','asignarF','ed','borrar','editarRuta','guardarRuta','quitarRuta','cargarS12','quitarAus','editarAus','guardarAus','abrirLote','guardarLote','cargarVac27','abrirFijas','aplicarFijas','festivo','restaurar','vaciar','guardarNotas','quitarNota','cambio','copia','rellenarMes','rellenarTitulares','vaciarMes','faltaAlguien','finAus','deshacer','rehacer','quitarDeRuta','toggleAuto','volAdd','volQuitar','srvCelda','srvGuardar','srvQuitar','srvQuitarD','srvVeh','guardarVeh','quitarVeh','srvJefes','guardarJefes','darDescanso','festAdd','festQuitar'].forEach(n=>window[n]=()=>{alert('Solo lectura: no puedes hacer cambios.');draw()});
+ ['asignar','asignarF','ed','borrar','editarRuta','guardarRuta','quitarRuta','cargarS12','quitarAus','editarAus','guardarAus','editarOrigen','guardarOrigen','quitarOrigen','abrirLote','guardarLote','cargarVac27','abrirFijas','aplicarFijas','festivo','restaurar','vaciar','guardarNotas','quitarNota','cambio','copia','rellenarMes','rellenarTitulares','vaciarMes','faltaAlguien','finAus','deshacer','rehacer','quitarDeRuta','toggleAuto','volAdd','volQuitar','srvCelda','srvGuardar','srvQuitar','srvQuitarD','srvVeh','guardarVeh','quitarVeh','srvJefes','guardarJefes','darDescanso','festAdd','festQuitar'].forEach(n=>window[n]=()=>{alert('Solo lectura: no puedes hacer cambios.');draw()});
  document.body.classList.add('lector')}
 function entrarOk(){hdl.innerHTML=LOGO+'<span class="sep"></span><div><b>Planilla mensual</b></div>';document.querySelector('link[rel=icon]').href=ICONO;document.body.classList.remove('login');vista='hoy';draw()}
 function inicio(){
