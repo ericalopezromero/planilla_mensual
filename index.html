@@ -184,9 +184,11 @@ tr.tot td{background:#e8ece3;font-weight:700}
 .mtr{display:inline-block;min-width:4em;box-sizing:border-box;padding:0 .3em;margin-right:.5em;text-align:center;font:400 .85em/1.45 ui-monospace,Consolas,monospace;color:#1d211c;background:#eceee8;border:1px solid #b9bfb3;border-radius:4px;-webkit-print-color-adjust:exact;print-color-adjust:exact}.mtr.vacia{visibility:hidden}.nmb{font-weight:600}
 @media print{.zona{display:none!important}}
 @media screen{.wrap table{font-size:calc(var(--fs) + 1px)}.wrap .mtr{font-size:.95em}.wrap td.gr{font-size:.9em}}
+.wrap.todo{max-height:none;overflow:hidden}.wrap.todo td,.wrap.todo th{padding:1px 3px;min-width:0;line-height:1.25;white-space:nowrap}.wrap.todo td.c{min-width:26px}.wrap.todo tr.rc,.wrap.todo .mtr{display:none}
+tr.marca td{background-image:linear-gradient(#f2c30155,#f2c30155);border-block:2px solid #111}
 </style></head><body class="login">
 <section id="lg"><div class="lgc"><div id="lgl"></div><h1>Planilla mensual</h1><p>Escribe la contraseña para entrar</p><input id="pw" type="password" placeholder="Contraseña" autocomplete="off" aria-label="Contraseña"><button id="go">Entrar</button><div id="err" role="alert"></div><small>Acceso privado</small></div></section>
-<header id="hd"><div class="brand" id="hdl"></div><div class="hd-r"><span id="est" class="est" role="status" aria-live="polite"></span><button id="und" onclick="deshacer()" disabled title="Deshacer (Ctrl+Z)" aria-label="Deshacer">↶</button><button id="rdo" onclick="rehacer()" disabled title="Rehacer (Ctrl+Y)" aria-label="Rehacer">↷</button><button onclick="window.open('https://www.google.com/maps')" title="Abrir Google Maps">Google Maps</button><button onclick="letra(-1)" title="Letra más pequeña">A−</button><button onclick="letra(1)" title="Letra más grande">A+</button><button onclick="salir()">Salir</button></div></header>
+<header id="hd"><div class="brand" id="hdl"></div><div class="hd-r"><input id="bq" list="bql" placeholder="Buscar trabajador…" aria-label="Buscar trabajador" onfocus="listaBusca()" onchange="buscar(this.value)" style="padding:6px 10px;width:220px"><datalist id="bql"></datalist><span id="est" class="est" role="status" aria-live="polite"></span><button id="und" onclick="deshacer()" disabled title="Deshacer (Ctrl+Z)" aria-label="Deshacer">↶</button><button id="rdo" onclick="rehacer()" disabled title="Rehacer (Ctrl+Y)" aria-label="Rehacer">↷</button><button onclick="window.open('https://www.google.com/maps')" title="Abrir Google Maps">Google Maps</button><button onclick="letra(-1)" title="Letra más pequeña">A−</button><button onclick="letra(1)" title="Letra más grande">A+</button><button onclick="salir()">Salir</button></div></header>
 <div id="ph"></div><div id="hojadia"></div><div id="planoprint"></div><nav id="nav"></nav><main id="main"></main><div id="tab"></div><dialog id="dlg"></dialog><button id="bn" onclick="notas()">Sugerencias</button>
 <dialog id="dn"><h2>Nueva sugerencia</h2><p>Apunta aquí lo que quieras cambiar o mejorar.</p><textarea id="tn" rows="12"></textarea><div class="bar"><button class="on" onclick="guardarNotas()">Guardar</button><button onclick="dn.close()">Cerrar sin guardar</button></div></dialog>
 <script>
@@ -275,7 +277,8 @@ function compSemana(f){const l=lunesDe(f);if(cacheC[l])return cacheC[l];
 function listeras(){const tiene=(t,a,b)=>{const n=String(t.nom).toLowerCase();return n.includes(a)&&n.includes(b)};
  S.w.forEach(t=>{if(t.cat==3){t.cat=0;if(t.lis==null)t.lis=1}});
  if(!S.lisV2){S.w.forEach(t=>{if(t.lis==1||tiene(t,'sandra','nieto')){t.fija=LIST.id;delete t.lis}else if(tiene(t,'cristina','mart'))t.lis=2});S.lisV2=1;if(!LECTOR)save(true)}}
-function calc(f){
+function calc(f){const r=calcBase(f),m=S.man[f];if(m)for(const w in m)if(m[w]=='-')delete r[w];return r}
+function calcBase(f){
  if(S.hist[f])return S.hist[f];
  const res={},sl=slots(f),used=new Set,man=S.man[f]||{},kf=(S.keep&&S.keep[f])||{},kp=t=>{const k=kf[t.id];return k&&sl.some(q=>q.id==k)?k:''};
  const cerrado=D(f).getUTCDay()==0?'D':S.fest.includes(f)?'FE':'';
@@ -285,7 +288,7 @@ function calc(f){
   if(v){res[t.id]=v;if(v.includes(':'))used.add(v)}});
  if(cerrado)return res;
  if(S.vacio&&S.vacio[f])return res;
- for(const g of [act().filter(t=>t.fija==LIST.id),act().filter(t=>t.lis==2)])g.forEach(t=>{if(!used.has(LIST.id)&&!man[t.id]&&(!res[t.id]||res[t.id]==kf[t.id])){res[t.id]=LIST.id;used.add(LIST.id)}});
+ for(const g of [act().filter(t=>t.fija==LIST.id),act().filter(t=>t.lis>=2).sort((a,b)=>a.lis-b.lis)])g.forEach(t=>{if(!used.has(LIST.id)&&!man[t.id]&&(!res[t.id]||res[t.id]==kf[t.id])){res[t.id]=LIST.id;used.add(LIST.id)}});
  const pon=(t,s)=>{res[t.id]=s.id;used.add(s.id)};
  act().forEach(t=>{const s=sl.find(s=>s.id==t.fija);if(s&&!res[t.id])pon(t,s)});
  if(auto()&&!(S.soloTit&&S.soloTit[f]))slotsOrd(f).filter(s=>s.req<3).sort((a,b)=>b.req-a.req).forEach(s=>{if(used.has(s.id)||(S.sinCub&&S.sinCub[f]&&S.sinCub[f].includes(s.id)))return;
@@ -313,7 +316,7 @@ function rutaBP5(){if(LECTOR)return;let chg=0;
 function festivos(){if(LECTOR)return;S.fest=S.fest||[];S.festAuto=S.festAuto||[];FEST.forEach(f=>{if(f>=HOY&&!S.festAuto.includes(f)){S.festAuto.push(f);if(!S.fest.includes(f))S.fest.push(f)}})}
 let vista='hoy',mes=HOY.slice(0,7),dia=HOY,sm=lunesDe(HOY);
 const celda=(t,f,r,sl)=>{const v=vacAdj(t,f,r[t.id]||''),s=v==LIST.id?LIST:sl.find(s=>s.id==v);
- if((v=='D'||v=='FE')&&esVol(t.id,f))return {txt:'T',cls:'VOL'};return s?{txt:s.code,cls:S.w.some(o=>o.id!=t.id&&r[o.id]==v)?'dup':sup(t,s)?'sub':''}:{txt:v.includes(':')?'?':v=='D'||v=='FE'?'':v,cls:v||(D(f).getUTCDay()?'':'D')}};
+ if((v=='D'||v=='FE')&&esVol(t.id,f))return {txt:'T',cls:'VOL'};return s?{txt:s.code,cls:S.w.some(o=>o.id!=t.id&&r[o.id]==v)?'dup':sup(t,s)?'sub':''}:{txt:v.startsWith('H:')?v.split('|')[1]:v.includes(':')?'?':v=='D'||v=='FE'?'':v,cls:v||(D(f).getUTCDay()?'':'D')}};
 const dias=()=>{const o=[];for(let f=mes+'-01';f.startsWith(mes);f=add(f,1))o.push(f);return o};
 const auto=()=>S.repAuto!==false;
 const origen=(f,t,sid)=>{const m=S.man[f]&&S.man[f][t.id];return m==sid?'man':t.fija==sid?'fija':'auto'};
@@ -344,14 +347,15 @@ const fc=f=>D(f).toLocaleDateString('es-ES',{day:'numeric',month:'short',year:'n
 const claves=()=>Object.keys(NAV).filter(k=>!LECTOR||['hoy','mes','dia','srv','sem','anual','res'].includes(k));
 const bj=()=>['hoy','dia','srv','mes','anual'].filter(k=>claves().includes(k));
 // Vista por mes: se usa cuando entre los motivos marcados hay descansos (DC, DD o DF)
-function dcLista(tipos){const ds=dias(),rs=ds.map(f=>f<S.start?{}:calc(f)),filas=[];
+function dcLista(tipos){let ds=dias();if(af.anio){ds=[];for(let f=mes.slice(0,4)+'-01-01';f.startsWith(mes.slice(0,4));f=add(f,1))ds.push(f)}
+ const rs=ds.map(calc),per=af.anio?mes.slice(0,4):mesT(mes),filas=[];
  orden().filter(t=>!af.w||t.id==af.w).forEach(t=>tipos.forEach(tipo=>{let g=null;
   ds.forEach((f,i)=>{if(rs[i][t.id]!=tipo||S.aus.some(a=>a.w==t.id&&a.t==tipo&&a.de<=f&&f<=a.a)){g=null;return}
    const o=S.man[f]&&S.man[f][t.id]==tipo?'man':'auto';
    if(g&&g.o==o){g.a=f;g.n++}else filas.push(g={t,tipo,o,de:f,a:f,n:1})})}));
  S.aus.forEach((a,i)=>{const t=S.w.find(t=>t.id==a.w);
   if(t&&tipos.includes(a.t)&&(!af.w||a.w==af.w)&&a.de<=ds[ds.length-1]&&a.a>=ds[0])filas.push({t,tipo:a.t,o:'aus',i,de:a.de,a:a.a,n:Math.round((D(a.a)-D(a.de))/864e5)+1})});
- if(!filas.length)return `<div class="card">No hay ${esc(tipos.map(k=>(AUS[k]||k).toLowerCase()).join(' ni '))} en ${mesT(mes)}.</div>`;
+ if(!filas.length)return `<div class="card">No hay ${esc(tipos.map(k=>(AUS[k]||k).toLowerCase()).join(' ni '))} en ${per}.</div>`;
  filas.sort((x,y)=>x.de<y.de?-1:x.de>y.de?1:0);
  return `<div class="wrap libre"><table><tr><th>Trabajador</th><th>Motivo</th><th>Fechas</th><th>Días</th><th></th></tr>${filas.map(x=>`<tr><td class="n" title="Ver su calendario anual" onclick="ay=${+x.de.slice(0,4)};verAnual('${x.t.id}')">${conMatH(x.t)}</td><td><span class="pill ${x.tipo}">${esc(AUS[x.tipo]||x.tipo)}</span></td><td>${x.a>x.de?fc(x.de)+' al '+fc(x.a):fc(x.de)}<br><small class="mute">${x.o=='auto'?'Automático':'A mano'}</small></td><td>${x.n}</td><td>${x.o=='aus'&&!LECTOR?`<button onclick="editarAus(${x.i})">Editar</button> <button onclick="quitarAus(${x.i})">Quitar</button>`:''}</td></tr>`).join('')}</table></div>`}
 // Desplegable para marcar varios motivos
@@ -380,10 +384,10 @@ hoy(){const i=inf(HOY),prox=[0,1,2,3,4,5,6].map(k=>add(HOY,k)),dq=d=>Math.round(
  return h},
 mes(){const sl=slots(mes+'-01'),ds=dias(),rs=ds.map(calc),adm=!LECTOR,
   resW=(k,g)=>resCat(k,g,rs,ds,sl).map(([l,v],q)=>`<tr class="rc"><td class="n" style="background:#e8ece3;text-align:right;font-size:.8em;color:var(--mute)">${l}</td>${v.map((x,j)=>`<td class="${x===null?'D':''} ${ds[j]==HOY?'hoyc':''}" style="${x===null?'':'background:'+(q==2?(x<0?'#f6d3d0':'#cfe3f7'):'#e8ece3')+';font-size:.85em;'+(q==2?'font-weight:700;':'')+(q==2&&x<0?'color:#b3261e':'')}">${x===null?'':x}</td>`).join('')}</tr>`).join('');
- return `<div class="bar">${selMes()}<button onclick="excel()">Excel</button><button onclick="print()">Imprimir / PDF</button></div>
+ return `<div class="bar">${selMes()}<button class="${todoMes?'on':''}" onclick="verTodo()">Ver todo el mes</button><button onclick="excel()">Excel</button><button onclick="print()">Imprimir / PDF</button></div>
  <p class="ayuda">${adm?'Pulsa una casilla para cambiar ese día. ':''}Pulsa el número de un día para verlo completo.</p>
  <h2 class="no">${mesT(mes)}</h2>${tira(ds)}${leyenda()}<div class="wrap"><table><tr><th>Trabajador</th>${ds.map(f=>`<th class="${cerr(f)?'fiesta':''} ${f==HOY?'hoy':''}" onclick="dia='${f}';ir('dia')">${DN[D(f).getUTCDay()]}<br>${+f.slice(8)}</th>`).join('')}</tr>
- ${[2,1,0,3].map(k=>{const g=orden().filter(t=>t.cat==k);return g.length?`<tr><td class="gr" colspan="${ds.length+1}"><span>${CATP[k]}</span></td></tr>`+g.map(t=>`<tr><td class="n" title="Ver su calendario anual" onclick="verAnual('${t.id}')">${conMatH(t)}</td>${ds.map((f,i)=>{const c=celda(t,f,rs[i],sl);return `<td class="c ${c.cls} ${f==HOY?'hoyc':''}" title="${esc(TT[c.cls.trim()]||'')}" ${LECTOR?'':`data-mw="${t.id}" data-f="${f}" draggable="${!!rs[i][t.id]}"`} onclick="editar('${t.id}','${f}')">${esc(c.txt)}</td>`}).join('')}</tr>`).join('')+resW(k,g):''}).join('')}
+ ${[2,1,0,3].map(k=>{const g=orden().filter(t=>t.cat==k);return g.length?`<tr><td class="gr" colspan="${ds.length+1}"><span>${CATP[k]}</span></td></tr>`+g.map(t=>`<tr data-row="${t.id}"><td class="n" title="Ver su calendario anual" onclick="verAnual('${t.id}')">${conMatH(t)}</td>${ds.map((f,i)=>{const c=celda(t,f,rs[i],sl);return `<td class="c ${c.cls} ${f==HOY?'hoyc':''}" title="${esc(TT[c.cls.trim()]||'')}" ${LECTOR?'':`data-mw="${t.id}" data-f="${f}" draggable="${!!rs[i][t.id]}"`} onclick="editar('${t.id}','${f}')">${esc(c.txt)}</td>`}).join('')}</tr>`).join('')+resW(k,g):''}).join('')}
  <tr><td class="n">Puestos sin cubrir</td>${ds.map((f,i)=>`<td class="falta ${f==HOY?'hoyc':''}">${cerr(f)?'':faltan(rs[i],sl).length||''}</td>`).join('')}</tr><tr><td class="n">Rutas duplicadas</td>${ds.map((f,i)=>`<td class="falta ${f==HOY?'hoyc':''}">${cerr(f)?'':dupes(rs[i],sl).length||''}</td>`).join('')}</tr></table></div>${adm?`<div class="card zona"><h3>Cambios de golpe en ${mesT(mes)}</h3><p class="ayuda" style="margin-top:0">Afectan a todos los días que quedan del mes (los ya pasados no se tocan). Antes de hacerlo te pido confirmación.</p><button class="peligro" onclick="rellenarMes()">Rellenar mes</button> <button class="peligro" onclick="rellenarTitulares()">Rellenar mes solo titulares</button> <button class="peligro" onclick="vaciarMes()">Vaciar mes</button></div>`:''}`},
 dia(){const sl=slotsOrd(dia),r=calc(dia),adm=!LECTOR;
  return `<div class="bar"><button onclick="dia=add(dia,-1);draw()">‹ Anterior</button><input type="date" value="${dia}" onchange="dia=this.value||dia;draw()"><button onclick="dia=add(dia,1);draw()">Siguiente ›</button><button onclick="dia=HOY;draw()">Hoy</button>${adm?`<button onclick="faltaAlguien(dia)">Alguien no viene este día</button><button onclick="festivo()">${S.fest.includes(dia)?'Quitar festivo':'Marcar festivo'}</button>`:''}<button class="on" onclick="imprimirHoja()">Imprimir hoja del día</button></div>
@@ -395,10 +399,10 @@ dia(){const sl=slotsOrd(dia),r=calc(dia),adm=!LECTOR;
 trab(){const sl=slots(),w=week(HOY);
  const L=['lunes','martes','miércoles','jueves','viernes'];
  const fases=t=>t.tipo=='rot'?Array.from({length:10},(_,p)=>p%2?L[(p-1)/2]:'sábado (próx. '+L[p/2%5]+')'):t.tipo=='sem'||t.tipo=='fijo'?['lunes','martes','miércoles','jueves','viernes','sábado']:['lunes y martes','nada (próx. mié-jue)','miércoles y jueves','nada (próx. vie-sáb)','viernes y sábado','nada (próx. lun-mar)'];
- return `<div class="bar"><button class="on" onclick="cambio(()=>S.w.push({id:uid(),nom:'Nuevo',cat:0,dias:0,mat:'',tipo:'sem',fase:0,fija:''}))">Añadir trabajador</button><button onclick="abrirFijas()">Cargar rutas fijas del Excel</button></div><div class="wrap"><table><tr><th>Nombre</th><th>Categoría</th><th>Matrícula</th><th>Antigüedad (días SAP)</th><th>En plantilla</th><th>Descanso</th><th>Día que libra</th><th>Ruta fija</th><th></th></tr>
- ${[2,1,0,3].map(c=>{const g=S.w.filter(t=>t.cat==c).sort(porAnt);return g.length?`<tr><td class="gr" colspan="9"><span>${CATP[c]} (${g.length})</span></td></tr>`+g.map(t=>{const e=(k,x='this.value')=>`onchange="ed('${t.id}','${k}',${x})"`;return `<tr><td><input value="${esc(t.nom)}" ${e('nom')}></td><td><select ${e('cat','+this.value')}>${CAT.map((c,i)=>opt(i,c,t.cat)).join('')}</select></td><td>${t.cat==3?'—':`<input size="7" value="${esc(t.mat||'')}" ${e('mat')}>`}</td><td><input type="number" style="width:90px" value="${t.dias}" ${e('dias','+this.value')}></td><td><input type="checkbox" ${t.activo!==false?'checked':''} ${e('activo','this.checked')}></td>
+ return `<div class="bar"><button class="on" onclick="cambio(()=>S.w.push({id:uid(),nom:'Nuevo',cat:0,dias:0,mat:'',tipo:'sem',fase:0,fija:''}))">Añadir trabajador</button><button onclick="abrirFijas()">Cargar rutas fijas del Excel</button></div><div class="wrap"><table><tr><th>Nombre</th><th>Categoría</th><th>Matrícula</th><th>Antigüedad (días SAP)</th><th>En plantilla</th><th>Descanso</th><th>Día que libra</th><th>Ruta fija</th><th>Suplente listera</th><th></th></tr>
+ ${[2,1,0,3].map(c=>{const g=S.w.filter(t=>t.cat==c).sort(porAnt);return g.length?`<tr><td class="gr" colspan="10"><span>${CATP[c]} (${g.length})</span></td></tr>`+g.map(t=>{const e=(k,x='this.value')=>`onchange="ed('${t.id}','${k}',${x})"`;return `<tr data-row="${t.id}"><td><input value="${esc(t.nom)}" ${e('nom')}></td><td><select ${e('cat','+this.value')}>${CAT.map((c,i)=>opt(i,c,t.cat)).join('')}</select></td><td>${t.cat==3?'—':`<input size="7" value="${esc(t.mat||'')}" ${e('mat')}>`}</td><td><input type="number" style="width:90px" value="${t.dias}" ${e('dias','+this.value')}></td><td><input type="checkbox" ${t.activo!==false?'checked':''} ${e('activo','this.checked')}></td>
  <td><select ${e('tipo')}>${opt('fijo','Siempre el mismo día',t.tipo)}${opt('sem','1 día cada semana (rotativo)',t.tipo)}${opt('alt','2 días, semanas alternas',t.tipo)}${opt('rot','Sábado alterno + 1 día rotativo',t.tipo)}</select></td><td><select ${e('fase',`mod(+this.value-${t.tipo=='fijo'?0:w},${t.tipo=='rot'?10:6})`)}>${fases(t).map((l,i)=>opt(i,l,mod(t.fase+(t.tipo=='fijo'?0:w),t.tipo=='rot'?10:6))).join('')}</select></td>
- <td>${t.cat==3?'—':`<select ${e('fija')}>${opt('','Sin ruta fija (correturnos)',t.fija)}${opt(LIST.id,'Listera',t.fija)}${sl.map(s=>opt(s.id,s.nom,t.fija)).join('')}</select><label style="display:block;white-space:nowrap;font-weight:400"><input type="checkbox" ${t.lis==2?'checked':''} onchange="ed('${t.id}','lis',this.checked?2:0)"> Suplente de listera</label>`}</td><td><button onclick="verAnual('${t.id}')">Calendario</button> <button onclick="borrar('w','${t.id}')">Quitar</button></td></tr>`}).join(''):''}).join('')}</table></div>`},
+ <td>${t.cat==3?'—':`<select ${e('fija')}>${opt('','Sin ruta fija (correturnos)',t.fija)}${opt(LIST.id,'Listera',t.fija)}${sl.map(s=>opt(s.id,s.nom,t.fija)).join('')}</select>`}</td><td><select aria-label="Orden de suplente de listera" ${e('lis','+this.value')}>${[0,2,3,4,5].map(v=>opt(v,v?v-1+'º':'—',t.lis>=2?t.lis:0)).join('')}</select></td><td><button onclick="verAnual('${t.id}')">Calendario</button> <button onclick="borrar('w','${t.id}')">Quitar</button></td></tr>`}).join(''):''}).join('')}</table></div>`},
 rutas(){const res=calc(HOY),sl=slots(),cer=cerr(HOY),impar=D(HOY).getUTCDay()%2;
  const ficha=r=>{const ps=sl.filter(s=>s.id.startsWith(r.id+':')),c=calles(r),k=clave(r.c),tp=!!MAPS[k],
    grp=[['d','A diario',1],['i','L-X-V',impar],['p','M-J-S',!impar]].filter(([q])=>c[q]);
@@ -413,7 +417,7 @@ rutas(){const res=calc(HOY),sl=slots(),cer=cerr(HOY),impar=D(HOY).getUTCDay()%2;
  (gs.length?gs.map(g=>`<h3>${esc(TIPO[g.k][0])}</h3><div class="rutas">${g.l.map(ficha).join('')}</div>`).join(''):'<div class="card">Todavía no hay rutas. Pulsa «Añadir ruta».</div>')},
 aus(){
  const cmp=(x,y)=>x.a.de<y.a.de?-1:x.a.de>y.a.de?1:0,nom=w=>{const t=S.w.find(t=>t.id==w);return t?conMatH(t):'(trabajador eliminado)'},
-  porMes=af.t.some(k=>['DC','DD','DF','DP'].includes(k)),
+  porMes=af.t.length>0,
   base=S.aus.map((a,i)=>({a,i})).filter(({a})=>(!af.w||a.w==af.w)&&(!af.t.length||af.t.includes(a.t))),
   pas=x=>x.a.a<HOY,nProx=base.filter(x=>!pas(x)).length,nPas=base.length-nProx,
   l=base.filter(x=>af.p=='prox'?!pas(x):af.p=='pas'?pas(x):true).sort((x,y)=>af.p=='pas'?-cmp(x,y):cmp(x,y)),
@@ -430,7 +434,7 @@ aus(){
  <p class="ayuda">Pulsa el botón y te voy preguntando quién, por qué y cuántos días.</p>
  <div class="bar"><select aria-label="Trabajador" onchange="af.w=this.value;draw()">${opt('','Todos los trabajadores',af.w)}${[2,1,0,3].map(k=>{const q=S.w.filter(t=>t.cat==k).sort(porAnt);return q.length?`<optgroup label="${CATP[k]}">`+q.map(t=>opt(t.id,conMat(t),af.w)).join('')+'</optgroup>':''}).join('')}</select>
  ${filtroMot(tipos)}
- ${porMes?selMes():`<button class="${af.p=='prox'?'on':''}" onclick="af.p='prox';draw()">Ahora y próximas (${nProx})</button><button class="${af.p=='pas'?'on':''}" onclick="af.p='pas';draw()">Pasadas (${nPas})</button><button class="${af.p=='todas'?'on':''}" onclick="af.p='todas';draw()">Todas (${base.length})</button>`}</div>`+
+ ${porMes?selMes()+`<button class="${af.anio?'':'on'}" onclick="af.anio=0;draw()">Mes</button><button class="${af.anio?'on':''}" onclick="af.anio=1;draw()">Todo el año</button>`:`<button class="${af.p=='prox'?'on':''}" onclick="af.p='prox';draw()">Ahora y próximas (${nProx})</button><button class="${af.p=='pas'?'on':''}" onclick="af.p='pas';draw()">Pasadas (${nPas})</button><button class="${af.p=='todas'?'on':''}" onclick="af.p='todas';draw()">Todas (${base.length})</button>`}</div>`+
  (porMes?dcLista(af.t):l.length?`<div class="wrap libre"><table><tr><th>Trabajador</th><th>Motivo</th><th>Fechas</th><th>Días</th><th></th></tr>${filas}</table></div>`:`<div class="card">${S.aus.length?'No hay ausencias con estos filtros.':'No hay ausencias apuntadas.'}</div>`)},
 res(){const R=resumen(),y=R.y,k=R.keys,c=R.c,span=k.length+1,
  cel=(v,q)=>`<td class="${v?(['E','A','F','P'].includes(q)?q:'nz'):'z'}">${v||'·'}</td>`,
@@ -465,6 +469,7 @@ const eraDC=(t,f)=>!!(S.eraDC&&S.eraDC[f]&&S.eraDC[f][t.id]);
 // Tenía descanso ese día: por rotación, puesto a mano, apuntado como ausencia o compensación de festivo.
 function teniaDC(t,f){return libra(t,f)||eraDC(t,f)||(S.man[f]&&S.man[f][t.id]=='DC')||S.aus.some(a=>a.w==t.id&&a.t=='DC'&&a.de<=f&&f<=a.a)||!!compSemana(f)[f]?.has(t.id)}
 function vacAdj(t,f,v){
+ if(S.man[f]&&S.man[f][t.id]=='-')return '';
  if(S.aus.some(a=>a.w==t.id&&a.t=='V'&&a.de<=f&&f<=a.a)&&['','V','D','FE'].includes(v))
   return !cerr(f)&&libra(t,f)?'DCV':'V';
  if(DCK[v]&&!cerr(f)&&teniaDC(t,f))return DCK[v];
@@ -503,7 +508,19 @@ function moverMes(n){const d=D(mes+'-01');d.setUTCMonth(d.getUTCMonth()+n);mes=i
 function selMes(){const [y,m]=mes.split('-').map(Number),hy=+HOY.slice(0,4),p=n=>String(n).padStart(2,'0'),
  ys=[...new Set([hy-1,hy,hy+1,hy+2,y])].sort();
  return `<button onclick="moverMes(-1)" aria-label="Mes anterior">‹</button><select aria-label="Mes" onchange="mes='${y}-'+this.value;draw()">${Array.from({length:12},(_,i)=>opt(p(i+1),D('2026-'+p(i+1)+'-01').toLocaleDateString('es-ES',{month:'long',timeZone:'UTC'}).replace(/^./,c=>c.toUpperCase()),p(m))).join('')}</select><select aria-label="Año" onchange="mes=this.value+'-${p(m)}';draw()">${ys.map(a=>opt(a,a,y)).join('')}</select><button onclick="moverMes(1)" aria-label="Mes siguiente">›</button><button onclick="mes=HOY.slice(0,7);draw()">Este mes</button>`}
-function ir(k){vista=k;draw();scrollTo(0,0)}
+function ir(k){vista=k;const m=marca&&(k=='mes'||k=='trab');if(m&&k=='mes'&&marca.f)mes=marca.f.slice(0,7);draw();scrollTo(0,0);if(m)enfocar(marca.w)}
+let marca=null,todoMes=false;try{todoMes=localStorage.getItem('todoMes')=='1'}catch(e){}
+function enfocar(id){const e=main.querySelector(`tr[data-row="${id}"]`);if(!e)return;main.querySelectorAll('tr.marca').forEach(x=>x.classList.remove('marca'));e.classList.add('marca');e.scrollIntoView({block:'center',inline:'nearest'})}
+// 1 buscador
+function listaBusca(){bql.innerHTML=orden().map(t=>`<option value="${esc(conMat(t))}">`).join('')}
+function buscar(v){const q=sinAc(v).trim();if(!q||!S)return;const t=orden().find(t=>sinAc(conMat(t))==q)||orden().find(t=>sinAc(conMat(t)).includes(q));
+ if(!t)return alert('No encuentro a ningún trabajador con «'+v+'».');bq.value='';bq.blur();marca={w:t.id};
+ if(vista!='mes'&&vista!='trab'){vista='mes';draw()}enfocar(t.id)}
+// 4 ver el mes entero: encoge la tabla hasta que cabe en la pantalla
+function ajustar(){const w=main.querySelector('.wrap'),t=w&&w.querySelector('table');if(!t)return;w.classList.add('todo');t.style.zoom=1;
+ t.style.zoom=Math.min(1,(w.clientWidth-2)/t.offsetWidth,(innerHeight-hd.offsetHeight-12)/t.offsetHeight)}
+function verTodo(){todoMes=!todoMes;try{localStorage.setItem('todoMes',todoMes?'1':'0')}catch(e){}draw();if(todoMes){const w=main.querySelector('.wrap');scrollTo(0,w.getBoundingClientRect().top+scrollY-hd.offsetHeight-6)}}
+addEventListener('resize',()=>{if(vista=='mes'&&todoMes&&S)draw()})
 let vistaAnt='';
 function draw(){const igual=vista===vistaAnt,px=scrollX,py=scrollY,cajas=igual?[...main.querySelectorAll('.wrap')].map(e=>[e.scrollTop,e.scrollLeft]):[];
  const ks=claves(),b=bj(),resto=ks.filter(k=>!b.includes(k));
@@ -514,6 +531,7 @@ function draw(){const igual=vista===vistaAnt,px=scrollX,py=scrollY,cajas=igual?[
  document.body.classList.toggle('vanual',vista=='anual');document.body.classList.toggle('vsrv',vista=='srv');document.body.classList.remove('hoja');
  main.innerHTML=V[vista]();und.style.display=rdo.style.display=LECTOR?'none':'';und.disabled=!pila.length;rdo.disabled=!rpila.length;if(vista=='rutas')marcarPlanos();
  if(igual){main.querySelectorAll('.wrap').forEach((e,i)=>{if(cajas[i]){e.scrollTop=cajas[i][0];e.scrollLeft=cajas[i][1]}});scrollTo(px,py)}
+ if(vista=='mes'&&todoMes)ajustar();
  vistaAnt=vista}
 function mas(){const rest=claves().filter(k=>!bj().includes(k));
  dlg.innerHTML='<h2 style="margin-top:0">Más opciones</h2>'+GRUPOS.map(([t,l])=>{const q=l.filter(k=>rest.includes(k));return q.length?`<h3>${t}</h3><div class="mas">`+q.map(k=>`<button onclick="dlg.close();ir('${k}')">${NAV[k][0]} ${NAV[k][1]}</button>`).join('')+'</div>':''}).join('')+'<p><button onclick="dlg.close()">Cerrar</button></p>';dlg.showModal()}
@@ -524,10 +542,10 @@ function fijar(f,w,v){const m=S.man[f]=S.man[f]||{};
 // Mismo orden que la pestaña Rutas: por tipo y, dentro de cada tipo, por sector.
 const rutasOpc=()=>{const sl=slots();return Object.keys(TIPO).map(k=>{const l=S.rutas.filter(r=>r.t==k).sort(porSector);return l.length?`<optgroup label="${esc(TIPO[k][0])}">`+l.flatMap(r=>sl.filter(q=>q.id.startsWith(r.id+':'))).map(q=>opt(q.id,q.nom)).join('')+'</optgroup>':''}).join('')};
 function editar(w,f){const t=S.w.find(t=>t.id==w);
- dlg.innerHTML=`<p><b>${esc(t.nom)}</b><br>${esc(fl(f))}</p><select id="sel">${opt('','Automático (lo decide la web)')}${opt('T','Trabaja (quitar el descanso de este día)')}${Object.entries(AUS).map(([k,l])=>opt(k,l)).join('')}${opt(LIST.id,'Listera')}${rutasOpc()}</select><h3>Poner también estos días</h3>${siguientes(f).map(x=>`<label style="font-weight:400;display:block;margin:6px 0"><input type="checkbox" class="rpm" value="${x}"> ${esc(fl(x))}</label>`).join('')}<p><button type="button" onclick="dlg.querySelectorAll('.rpm').forEach(c=>c.checked=true)">Marcar todos</button></p><button id="ok" class="on">Guardar</button> <button onclick="dlg.close()">Cancelar</button>`;
+ dlg.innerHTML=`<p><b>${esc(t.nom)}</b><br>${esc(fl(f))}</p><select id="sel">${opt('','Automático (lo decide la web)')}${opt('-','Vacía (borrar la casilla)')}${opt('T','Trabaja (quitar el descanso de este día)')}${Object.entries(AUS).map(([k,l])=>opt(k,l)).join('')}${opt(LIST.id,'Listera')}${rutasOpc()}</select><h3>Poner también estos días</h3>${siguientes(f).map(x=>`<label style="font-weight:400;display:block;margin:6px 0"><input type="checkbox" class="rpm" value="${x}"> ${esc(fl(x))}</label>`).join('')}<p><button type="button" onclick="dlg.querySelectorAll('.rpm').forEach(c=>c.checked=true)">Marcar todos</button></p><button id="ok" class="on">Guardar</button> <button class="peligro" onclick="sel.value='-';ok.click()">Borrar casilla</button> <button onclick="dlg.close()">Cancelar</button>`;
  ok.onclick=()=>{const v=sel.value;const r=calc(f);
   if(v.includes(':'))S.w.forEach(o=>{if(o.id!=w&&r[o.id]==v)fijar(f,o.id,v)});
-  const l=[...dlg.querySelectorAll('.rpm:checked')].map(c=>c.value);fijar(f,w,v);save();dlg.close();draw();copiarM(w,v,l)};
+  const l=[...dlg.querySelectorAll('.rpm:checked')].map(c=>c.value);marca={w,f};fijar(f,w,v);save();dlg.close();draw();copiarM(w,v,l)};
   const a=calc(f)[w];if([...sel.options].some(o=>o.value==a))sel.value=a;dlg.showModal()}
 const siguientes=f=>{const l=[];for(let x=add(f,1),i=0;l.length<6&&i<20;x=add(x,1),i++)if(!cerr(x))l.push(x);return l};
 function copiarM(w,v,fechas){if(LECTOR||!fechas.length)return;
@@ -569,13 +587,13 @@ function falta3(){const t=S.w.find(t=>t.id==fa.w);
  fq(`<h2>${esc(t.nom)}: ${AUS[fa.t].toLowerCase()}</h2><label>Desde<input type="date" id="fd" class="campo" value="${fa.f}" onchange="if(this.value){fa.f=this.value;fh.min=this.value;if(fh.value<this.value)fh.value=this.value}"></label><label>Hasta<input type="date" id="fh" class="campo" value="${fa.f}" min="${fa.f}"></label><p><button class="on" onclick="finAus(0)">Guardar</button></p><h3>O rápido, contando desde el «Desde»</h3><div class="pick">${[[1,'Solo ese día'],[2,'2 días'],[3,'3 días'],[7,'Una semana']].map(([n,l])=>`<button onclick="finAus(${n})">${l}</button>`).join('')}</div><p><button onclick="falta2()">‹ Atrás</button> <button onclick="dlg.close()">Cancelar</button></p>`)}
 function finAus(n){const de=fa.f,a=n?add(de,n-1):(document.getElementById('fh')?.value||'');
  if(!a||a<de)return alert('Revisa la fecha: tiene que ser el mismo día o uno posterior.');
- congelar();limpiar(de,a);S.aus.push({w:fa.w,t:fa.t,de,a});save();draw();fa.de=de;fa.a=a;huecos(de)}
+ congelar();limpiar(de,a);S.aus.push({w:fa.w,t:fa.t,de,a});marca={w:fa.w,f:de};save();draw();fa.de=de;fa.a=a;huecos(de)}
 function huecos(f){const t=S.w.find(t=>t.id==fa.w),sl=slots(f),c=cerr(f),falt=c?[]:faltan(calc(f),sl);
  fq(`<h2>Anotado</h2><p style="margin:0 0 8px"><b>${esc(t?t.nom:'')}</b>: ${AUS[fa.t].toLowerCase()}, ${fa.a>fa.de?'del '+esc(fl(fa.de))+' al '+esc(fl(fa.a)):esc(fl(fa.de))}.</p>`+
   (c?'<p>Ese día es domingo o festivo: no hay servicio.</p>':falt.length?`<h3>Quedan puestos sin cubrir ese día (${falt.length})</h3>${falt.map(s=>`<div class="row" style="flex-wrap:wrap"><b>${esc(s.nom)}</b><div style="flex-basis:100%">${sugerir(f,s,"huecos('"+f+"')")}</div></div>`).join('')}`:'<p>✔ Todos los puestos de ese día siguen cubiertos.</p>')+
   (fa.a>fa.de?'<p class="ayuda">Los demás días de la ausencia los verás en la vista Día.</p>':'')+
   '<p><button class="on" onclick="dlg.close()">Cerrar</button> <button onclick="deshacer();dlg.close()">↶ Deshacer lo último</button></p>')}
-function ed(id,k,v){cambio(()=>{const t=S.w.find(t=>t.id==id);if(k=='tipo'&&v=='fijo'&&t.tipo!='fijo')t.fase=mod(t.fase+week(HOY),6);t[k]=v;if(k=='cat'&&v==3){t.fija='';t.mat=''}})}
+function ed(id,k,v){marca={w:id};cambio(()=>{const t=S.w.find(t=>t.id==id);if(k=='tipo'&&v=='fijo'&&t.tipo!='fijo')t.fase=mod(t.fase+week(HOY),6);t[k]=v;if(k=='cat'&&v==3){t.fija='';t.mat=''}})}
 function borrar(l,id){if(confirm('¿Seguro que quieres quitarlo?'))cambio(()=>S[l]=S[l].filter(x=>x.id!=id))}
 function limpiar(de,a){for(let f in S.hist)if(f>=de&&f<=a)delete S.hist[f]}
 function quitarAus(i){const a=S.aus[i];if(!a)return;const t=S.w.find(w=>w.id==a.w);
@@ -619,7 +637,7 @@ function guardarLote(){const v=[];
   const igual=y=>y.w==x.w&&y.t==x.t&&y.de==x.de&&y.a==x.a;
   if(!S.aus.some(igual)&&!v.some(igual))v.push({w:x.w,t:x.t,de:x.de,a:x.a})}
  if(!v.length){dlg.close();return alert('No hay nada nuevo que guardar.')}
- congelar();v.forEach(x=>{limpiar(x.de,x.a);S.aus.push(x)});save();dlg.close();draw();alert('Se han añadido '+v.length+' ausencias.')}
+ congelar();v.forEach(x=>{limpiar(x.de,x.a);S.aus.push(x);marca={w:x.w,f:x.de}});save();dlg.close();draw();alert('Se han añadido '+v.length+' ausencias.')}
 const FIJAS=[
  ['3253','Faustino Fernandez','BP3-12B'],['3749','Luis López','BP2-12B'],['4045','Pedro Blanco','BP1-12B'],['4250','Francisco Zanoguera','BP1-12A'],
  ['4677','Juan Luis Amigo','BP5-12B'],['4747','Jaime Manera','BP3-12A'],['4795','Jesus Rodriguez','BP2-12A'],
@@ -670,7 +688,7 @@ function editarAus(i){const a=S.aus[i];if(!a)return;
  <p style="margin-top:16px"><button class="on" onclick="guardarAus(${i})">Guardar</button> <button onclick="dlg.close()">Cancelar</button></p>`)}
 function guardarAus(i){const a=S.aus[i],t=gid('ea_t').value,de=gid('ea_d').value,h=gid('ea_h').value;
  if(!de||!h||h<de)return alert('Revisa las fechas: «hasta» tiene que ser el mismo día o uno posterior.');
- congelar();limpiar(a.de,a.a);limpiar(de,h);S.aus[i]={...a,t,de,a:h};save();dlg.close();draw()}
+ congelar();limpiar(a.de,a.a);limpiar(de,h);S.aus[i]={...a,t,de,a:h};marca={w:a.w,f:de};save();dlg.close();draw()}
 function festivo(){const i=S.fest.indexOf(dia);i<0?S.fest.push(dia):S.fest.splice(i,1);delete S.hist[dia];save();draw()}
 function quitaRutas(f){if(S.sinCub)delete S.sinCub[f];if(S.keep)delete S.keep[f];const m=S.man[f];if(m)for(const w in m)if(String(m[w]).includes(':'))delete m[w];delete S.hist[f]}
 function rellenarMes(){if(!confirm('Se repartirán otra vez todos los turnos del mes de forma automática, desde hoy en adelante. Se perderán los cambios de ruta hechos a mano en esos días. Los días ya pasados no se tocan. ¿Continuar?'))return;
@@ -804,7 +822,7 @@ const HS=[[
 ['Polivalente','12 A/B|POLIVAL.'],
 ['Servicios generales','12/A|C-1||M/J/S','12/B|C-1||L/X/V','12/B|C-2','12/A|TRASTOS 1|903|L / X','12/B|TRASTOS 1||L']],[
 ['Barrido manual',...[1,2,3,4].map(n=>`12/A|R-${n}|${n==2?606:''}`),...[1,2,3,4,5,6,7,8,9].map(n=>`12/B|R-${n}${n==9?' Muro (T.A.)':''}|${{6:665,7:'R039',8:667}[n]||''}`)],
-['Varios','|Formació','|Rev. médica','|Varios','|Varios','|Varios','|Listero'],
+['Varios','|Formació','|Rev. médica','|Varios 1','|Varios 2','|Varios 3','|Listero'],
 ['Personal sector','|Sector 1-2','|Sector 7-8','|Sector 11','|Sector 12-A','|Sector 12-B','|Almacén']]];
 const srvRuta=(sec,nom)=>{const k=sec+'|'+nom,m=S.srvMap||{};if(k in m)return S.rutas.find(x=>x.id==m[k]);
  if(!/12/.test(sec))return;
@@ -813,19 +831,53 @@ const srvRuta=(sec,nom)=>{const k=sec+'|'+nom,m=S.srvMap||{};if(k in m)return S.
 function srvVincular(k,id){cambio(()=>{(S.srvMap=S.srvMap||{})[k]=id})}
 function vServicio(){const f=dia,c=cerr(f),res=c?{}:calc(f),sl=c?[]:slots(f),usados=new Set;
  const quien=t=>esc(t.mat||t.nom);
- const fila=x=>{const [sec,nom,veh,fr]=x.split('|'),ru=sec?srvRuta(sec,nom):null,cel=['','',''];
-  const ws=nom=='Listero'?S.w.filter(t=>res[t.id]==LIST.id).map(t=>[0,t]):ru?sl.filter(q=>q.id.startsWith(ru.id+':')).flatMap(q=>S.w.filter(t=>res[t.id]==q.id).map(t=>[q.req,t])):[];
-  ws.forEach(([q,t])=>{usados.add(t.id);cel[2-q]+=(cel[2-q]?'<br>':'')+`<span title="${esc(t.nom)}">${quien(t)}</span>`});
-  const vinc=sec&&!LECTOR&&(!ru||S.srvMap?.[sec+'|'+nom]!=null)?`<select class="no" aria-label="Ruta de la web para ${nom}" onchange="srvVincular('${sec}|${nom}',this.value)">${opt('','Vincular ruta…',ru?.id)}${S.rutas.map(q=>opt(q.id,q.c,ru?.id)).join('')}</select>`:'';
-  return `<tr><td>${sec?'S-'+sec:''}</td><td class="ru">${nom}${vinc}</td><td>${veh||''}</td><td>${sec||nom=='Listero'?fr||'L/M/X/J/V/S':''}</td>${cel.map(v=>`<td class="d"></td><td>${v}</td>`).join('')}<td></td></tr>`};
+ const fila=x=>{const [sec,nom,veh,fr]=x.split('|'),k=sec+'|'+nom,ru=sec?srvRuta(sec,nom):null,cel=[[],[],[],[],[],[]];
+  const ws=act().filter(t=>{const v=res[t.id]||'';return v=='H:'+k||(nom=='Listero'&&v==LIST.id)||(ru&&v.startsWith(ru.id+':'))});
+  ws.forEach(t=>{usados.add(t.id);cel[colDe(t)].push(`<span title="${esc(t.nom)}">${quien(t)}</span>`)});
+  const vinc=sec&&!LECTOR&&(!ru||S.srvMap?.[k]!=null)?`<select class="no" aria-label="Ruta de la web para ${nom}" onchange="srvVincular('${k}',this.value)">${opt('','Vincular ruta…',ru?.id)}${S.rutas.map(q=>opt(q.id,q.c,ru?.id)).join('')}</select>`:'';
+  return `<tr><td>${sec?'S-'+sec:''}</td><td class="ru">${nom}${vinc}</td><td>${veh||''}</td><td>${sec||nom=='Listero'?fr||'L/M/X/J/V/S':''}</td>${cel.map((v,n)=>`<td class="${n%2?'':'d'}"${c||LECTOR?'':` style="cursor:pointer" onclick="srvCelda('${k}',${n})"`}>${v.join('<br>')}</td>`).join('')}<td></td></tr>`};
  const cab='<tr><th>Sector</th><th>Ruta</th><th>Veh.</th><th>Frecuencia</th>'+['C.1/CR1ª D','C.1ª/C.R.1ª P','CR2ª D','CR2ª P','PEL D','PEL P',''].map(h=>`<th>${h}</th>`).join('')+'</tr>';
  const cols=HS.map(col=>`<table>${cab}${col.map(([t,...fs])=>`<tr><th class="sec" colspan="11">${t}</th></tr>`+fs.map(fila).join('')).join('')}</table>`);
- const aus=act().filter(t=>AUS[res[t.id]]&&!['DC','DD','DF','DP'].includes(res[t.id])).length;
+  const MOT=[['E','ENFER'],['A','ACCID.'],['F','FALTA'],['V','VAC'],['DC','D.C.'],['DD','D.D.'],['DF','D.F'],['P','P.E'],['DP','D.P.']],
+  mot=t=>{const v=vacAdj(t,f,res[t.id]||'');return v=='DCV'||v=='PFV'?'V':v=='DCE'||v=='DCA'?'DC':v},
+  aus=c?0:act().filter(t=>AUS[mot(t)]).length;
+ const tabAus=c?'':`<table><tr><th>Absentismo y permisos</th>${MOT.map(m=>`<th>${m[1]}</th>`).join('')}</tr>${[[2,'C.1ª'],[1,'C.R. 2ª'],[0,'Peones'],[3,'Listeras']].map(([g,l])=>`<tr><th>${l}</th>${MOT.map(([m])=>`<td>${act().filter(t=>t.cat==g&&mot(t)==m).map(quien).join('<br>')}</td>`).join('')}</tr>`).join('')}</table>`;
+ const libres=c?[]:act().filter(t=>!res[t.id]);
  const fuera=act().filter(t=>String(res[t.id]||'').includes(':')&&!usados.has(t.id));
- return `<div class="bar"><button onclick="dia=add(dia,-1);draw()">‹ Anterior</button><input type="date" value="${f}" onchange="dia=this.value||dia;draw()"><button onclick="dia=add(dia,1);draw()">Siguiente ›</button><button onclick="dia=HOY;draw()">Hoy</button><button class="on" onclick="print()">Imprimir</button></div>
- ${c?'<p class="ayuda">Domingo o festivo: la hoja sale en blanco.</p>':''}${fuera.length?`<p class="ayuda falta">Asignados pero sin fila en la hoja: ${fuera.map(t=>esc(t.nom)).join(', ')}. Vincula sus rutas.</p>`:''}
+ return `<div class="bar"><button onclick="dia=add(dia,-1);draw()">‹ Anterior</button><input type="date" value="${f}" onchange="dia=this.value||dia;draw()"><button onclick="dia=add(dia,1);draw()">Siguiente ›</button><button onclick="dia=HOY;draw()">Hoy</button><button class="on" onclick="print()">Imprimir</button><button class="on" onclick="excelSrv()">Descargar Excel</button></div>
+ ${c?'<p class="ayuda">Domingo o festivo: la hoja sale en blanco.</p>':''}${fuera.length?`<p class="ayuda falta">Asignados pero sin fila en la hoja: ${fuera.map(t=>esc(t.nom)).join(', ')}. Vincula sus rutas.</p>`:''}${libres.length?`<p class="ayuda falta">Sin colocar: ${libres.map(t=>esc(t.nom)).join(', ')}.</p>`:''}${c||LECTOR?'':'<p class="ayuda">Pulsa una casilla para poner o quitar a alguien. Se actualiza también en Día, Semana y Mes.</p>'}
  <div class="fs"><div class="fsh"><b>EMAYA</b><b class="tit">Full de servei sector 12 A/B</b><span>Data: ${D(f).toLocaleDateString('es-ES',{timeZone:'UTC'})}</span></div>
- <div class="fsc">${cols[0]}<div>${cols[1]}<table><tr><th>Jefe de sector: matrícula</th><th>Nombre / nom</th></tr><tr><td>&nbsp;</td><td></td></tr></table><table><tr><td>Total personal en servicio</td><td>${usados.size+fuera.length}</td></tr><tr><td>Total personal ausente</td><td>${aus}</td></tr><tr><td>Total plantilla</td><td>${act().length}</td></tr></table></div></div></div>`}
+ <div class="fsc">${cols[0]}<div>${cols[1]}<table><tr><th>Jefe de sector: matrícula</th><th>Nombre / nom</th></tr><tr><td>&nbsp;</td><td></td></tr></table><table><tr><td>Total personal en servicio</td><td>${usados.size+fuera.length}</td></tr><tr><td>Total personal ausente</td><td>${aus}</td></tr><tr><td>Total plantilla</td><td>${act().length}</td></tr></table></div></div>${tabAus}</div>`}
+async function excelSrv(){if(!window.ExcelJS)return alert('Hace falta internet. Recarga la página.');
+ const wb=new ExcelJS.Workbook();
+ try{if(!window.PLANTILLA)await carga('plantilla.js');await wb.xlsx.load(Uint8Array.from(atob(PLANTILLA),x=>x.charCodeAt(0)))}catch(e){return alert('No se ha podido abrir la plantilla. Sube plantilla.js junto a la web.')}
+ const f=dia,c=cerr(f),r=c?{}:calc(f),ws=wb.worksheets[0],val=t=>/^\d+$/.test(String(t.mat||'').trim())?+t.mat:t.mat||t.nom;
+ const pon=(a,l)=>{ws.getCell(a).value=l.length>1?l.map(val).join(' / '):l.length?val(l[0]):null};
+ const n=(a,b)=>Array.from({length:b-a+1},(_,i)=>a+i);
+ const FIL=[[...n(7,11),...n(15,25),28,29,32,33,...n(36,40),43,...n(46,50)],[...n(7,10),...n(12,20),...n(25,30),...n(34,38),40]];
+ HS.forEach((col,h)=>col.flatMap(g=>g.slice(1)).forEach((x,i)=>{const [sec,nom]=x.split('|'),k=sec+'|'+nom,ru=sec?srvRuta(sec,nom):null;
+  const en=act().filter(t=>{const v=r[t.id]||'';return v=='H:'+k||(nom=='Listero'&&v==LIST.id)||(ru&&v.startsWith(ru.id+':'))});
+  [...(h?'QRSTUV':'EFGHIJ')].forEach((L,p)=>pon(L+FIL[h][i],en.filter(t=>colDe(t)==p)))}));
+ // Ausencias: un bloque por categoría y una columna por motivo
+ const mot=t=>{const v=vacAdj(t,f,r[t.id]||'');return v=='DCV'||v=='PFV'?'V':v=='DCE'||v=='DCA'?'DC':v};
+ [[2,'ABCDFGHJ',65,88],[1,'MNOPRSTV',65,88],[0,'ABCDFGHJ',94,121]].forEach(([cat,cols,a,b])=>['E','A','F','V','DC','DD','DF','P'].forEach((m,j)=>{
+  const l=c?[]:act().filter(t=>(t.cat==3?0:t.cat)==cat&&mot(t)==m);n(a,b).forEach((fila,i)=>pon(cols[j]+fila,l[i]?[l[i]]:[]))}));
+ ws.getCell('V3').value=D(f);ws.pageSetup.printArea='A1:W54';wb.calcProperties.fullCalcOnLoad=true;
+ return xdescarga(wb,`servicio_${f.split('-').reverse().join('-')}.xlsx`)}
+const colDe=t=>t.col??[5,3,0,5][t.cat];
+function srvCelda(k,n){const [sec,nom]=k.split('|'),f=dia,r=calc(f),ru=sec?srvRuta(sec,nom):null;
+ const aqui=act().filter(t=>{const v=r[t.id]||'';return colDe(t)==n&&(v=='H:'+k||(nom=='Listero'&&v==LIST.id)||(ru&&v.startsWith(ru.id+':')))});
+ fq(`<h2>${esc(nom)}</h2><p>${esc(fl(f))}</p>${aqui.map(t=>`<div class="row"><b>${conMatH(t)}</b><button onclick="srvQuitar('${t.id}')">Quitar</button></div>`).join('')}
+ <label>Poner a<select id="sv_w" class="campo"><option value="">Elige…</option>${orden().map(t=>opt(t.id,conMat(t)+(AUS[r[t.id]]?' ('+AUS[r[t.id]]+')':''))).join('')}</select></label>
+ <p><button class="on" onclick="srvGuardar('${k}',${n})">Guardar</button> <button onclick="dlg.close()">Cancelar</button></p>`)}
+function srvGuardar(k,n){const w=gid('sv_w').value,t=S.w.find(t=>t.id==w);if(!t||LECTOR)return;
+ const [sec,nom]=k.split('|'),ru=sec?srvRuta(sec,nom):null;congelar();t.col=n;
+ if(nom=='Listero')ponerEn(dia,LIST.id,w);
+ else if(ru){const q=slots(dia).filter(q=>q.id.startsWith(ru.id+':')),r=calc(dia),s=q.find(q=>r[w]==q.id)||q.find(q=>q.req==t.cat)||q.find(q=>!Object.values(r).includes(q.id))||q[0];if(s)ponerEn(dia,s.id,w)}
+ else fijar(dia,w,'H:'+k);
+ save();dlg.close();draw()}
+function srvQuitar(w){if(LECTOR)return;const v=calc(dia)[w]||'';congelar();
+ if(v.startsWith('H:'))fijar(dia,w,'');else ponerEn(dia,v,'');save();dlg.close();draw()}
 function imprimirHoja(){const f=dia,i=inf(f),r=i.r,impar=D(f).getUTCDay()%2;let h='';
  if(i.c)h='<p><b>Domingo o festivo: sin rutas de diario.</b></p><p><b>Voluntarios:</b> '+(volNombres(f)||'nadie')+'</p>';
  else{
