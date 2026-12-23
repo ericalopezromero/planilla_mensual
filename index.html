@@ -333,7 +333,16 @@ function baldeadoras(){if(LECTOR||S.baldAuto)return;S.baldAuto=1;
  ['BALD-12A','BALD-12B'].forEach(c=>{if(!S.rutas.some(r=>r.c.toUpperCase()==c))S.rutas.push({id:'bald'+c.slice(-3),c,t:'ba'})});save()}
 // Igual para las rutas de polivalente
 function polivalentes(){if(LECTOR||S.poliAuto)return;S.poliAuto=1;
- ['POLI-12A','POLI-12B'].forEach(c=>{if(!S.rutas.some(r=>r.c.toUpperCase()==c))S.rutas.push({id:'poli'+c.slice(-3),c,t:'po'})});save()}
+ if(!S.rutas.some(r=>/^POLI-12(A|B|A\/B)$/i.test(r.c)))S.rutas.push({id:'poli12ab',c:'POLI-12A/B',t:'po'});save()}
+// Une POLI-12A y POLI-12B en una sola ruta, conservando lo que ya estuviera asignado a cualquiera de las dos
+function unePolivalentes(){if(LECTOR||S.poliUne)return;S.poliUne=1;
+ const busca=c=>S.rutas.find(r=>r.c.toUpperCase()==c),a=busca('POLI-12A'),b=busca('POLI-12B'),r=a||b;
+ if(r)r.c='POLI-12A/B';
+ if(a&&b){S.rutas=S.rutas.filter(x=>x!==b);
+  const nuevo=v=>typeof v!='string'?v:v==b.id?a.id:v.startsWith(b.id+':')?a.id+v.slice(b.id.length):v;
+  const cambia=o=>{for(const k in o){if(o[k]&&typeof o[k]=='object')cambia(o[k]);else o[k]=nuevo(o[k])}};
+  cambia(S)}
+ save()}
 // Rutas de cuba: solo de abril a septiembre (ver:1)
 function cubas(){if(LECTOR||S.cubaAuto)return;S.cubaAuto=1;
  ['S-12/A C-1','S-12/B C-1','S-12/B C-2'].forEach((c,i)=>{if(!S.rutas.some(r=>clave(r.c)==clave(c)))S.rutas.push({id:'cuba'+i,c,t:'cu',ver:1})});save()}
@@ -354,7 +363,7 @@ const dias=()=>{const o=[];for(let f=mes+'-01';f.startsWith(mes);f=add(f,1))o.pu
 const auto=()=>S.repAuto!==false;
 const origen=(f,t,sid)=>{const m=S.man[f]&&S.man[f][t.id];return m==sid?'man':t.fija==sid?'fija':'auto'};
 const etq=(f,t,sid)=>{const o=origen(f,t,sid);return `<span class="org ${o}" title="${{fija:'Es su ruta fija',auto:'La web lo ha puesto sola',man:'Lo has puesto tú'}[o]}">${{fija:'Ruta fija',auto:'Automático',man:'A mano'}[o]}</span>`};
-const conMat=t=>(t.mat?t.mat+' — ':'')+t.nom;
+const conMat=t=>t.nom+(t.mat?' ('+t.mat+')':'');
 const conMatH=t=>`<span class="mtr${t.mat?'':' vacia'}">${esc(t.mat||'')}</span><span class="nmb">${esc(t.nom)}</span>`;
 // Orden para rellenar el servicio: R (12A, 12B), BP (12A, 12B), sopladores BP (12A, 12B), SVP (12A, 12B) y después el resto
 function posRuta(c,sop){const k=clave(c),z=k.startsWith('12B')?1:0,b=z?k.slice(3):k,m=b.match(/^(BP|SVP|BL|R)?(\d+)/);
@@ -834,7 +843,7 @@ function excelRes(){if(!window.ExcelJS)return alert('Hace falta internet');
   xtabla(wb,'Saldo','SALDO DEL AÑO '+R.y,['Trabajador','Descansos usados','Descansos total','Vacaciones usadas','Vacaciones total','Permisos frac. usados','Permisos frac. total','DD trabajados','DD dados','DD pendientes','DF trabajados','DF dados','DF pendientes'],f2,30,()=>null)}
  return xdescarga(wb,`resumen-${anual?R.y:mes}.xlsx`)}
 function copia(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));a.download=`copia-planilla-${HOY}.json`;a.click()}
-async function restaurar(f){if(!f)return;try{const x=JSON.parse(await f.text());if(!x.w||!x.rutas)throw 0;if(!confirm('Se sustituirán TODOS los datos actuales por los de esta copia. ¿Continuar?'))return;S=x;matriculas();renombraFilas();festivos();save();draw();alert('Copia recuperada')}catch(e){alert('Ese archivo no es una copia de la planilla')}}
+async function restaurar(f){if(!f)return;try{const x=JSON.parse(await f.text());if(!x.w||!x.rutas)throw 0;if(!confirm('Se sustituirán TODOS los datos actuales por los de esta copia. ¿Continuar?'))return;S=x;matriculas();renombraFilas();festivos();unePolivalentes();save();draw();alert('Copia recuperada')}catch(e){alert('Ese archivo no es una copia de la planilla')}}
 function vaciar(){fq(`<h2>Borrar todo</h2><p>Se borrarán trabajadores, rutas, ausencias y todo el historial. <b>No se puede deshacer.</b></p><p>Para confirmar, escribe <b>BORRAR</b>:</p><p><input id="bw" autocomplete="off" aria-label="Escribe BORRAR"></p><p><button id="bok" class="peligro" disabled>Borrar todo</button> <button onclick="dlg.close()">Cancelar</button></p>`);
  bw.oninput=()=>{bok.disabled=bw.value.trim().toUpperCase()!='BORRAR'};
  bok.onclick=()=>{S={start:HOY,rutas:[],w:[],aus:[],man:{},hist:{},fest:[]};save();dlg.close();draw()}}
@@ -850,7 +859,8 @@ const gid=i=>document.getElementById(i);
 // Orden en la pestaña Rutas: primero por el sector del final (-1, -2, -11, -12A, -12B) y dentro de cada sector por número
 function partes(c){const u=String(c).toUpperCase().trim();
  let base=u,sec=12.1,m;
- if(/12[AB]/.test(u)){sec=/12B/.test(u)?12.2:12.1;base=u.replace(/12[AB]/,'')}
+ if(/12A\/B/.test(u)){base=u.replace('12A/B','')}
+ else if(/12[AB]/.test(u)){sec=/12B/.test(u)?12.2:12.1;base=u.replace(/12[AB]/,'')}
  else if(m=u.match(/^(.*\d.*?)[\s_\/-]+S?(\d+)$/)){base=m[1];sec=+m[2]}
  return [sec,base.replace(/([A-Z])[\s_\/-]+(?=\d)/g,'$1').replace(/^[\s_\/-]+|[\s_\/-]+$/g,'')]}
 const porSector=(a,b)=>{const x=partes(a.c),y=partes(b.c);return x[0]-y[0]||x[1].localeCompare(y[1],'es',{numeric:true})};
@@ -1302,7 +1312,7 @@ function entrarOk(){hdl.innerHTML=LOGO+'<span class="sep"></span><div><b>Planill
 function inicio(){
  
  try{fs=+localStorage.getItem('fs')||18}catch(e){}document.documentElement.style.setProperty('--fs',fs+'px');
- if(!SB_URL){S=local()||ejemplo();matriculas();renombraFilas();listeras();festivos();congelar();baldeadoras();polivalentes();veraniegas();cubas();rutaBP5();return entrarOk()}
+ if(!SB_URL){S=local()||ejemplo();matriculas();renombraFilas();listeras();festivos();congelar();baldeadoras();polivalentes();unePolivalentes();veraniegas();cubas();rutaBP5();return entrarOk()}
  pw.onkeydown=e=>{if(e.key=='Enter')go.click()};pw.focus();
  go.onclick=async()=>{const p=pw.value;if(!p){err.textContent='Escribe la contraseña';return}
   err.textContent='';go.disabled=true;go.textContent='Entrando…';
@@ -1311,7 +1321,7 @@ function inicio(){
     cred={email:mail,password:p};
     try{await entrar()}catch(e){continue}
     LECTOR=lec;
-    try{await cargar();if(LECTOR)modoLector();matriculas();renombraFilas();listeras();festivos();congelar();baldeadoras();polivalentes();veraniegas();cubas();rutaBP5();entrarOk()}
+    try{await cargar();if(LECTOR)modoLector();matriculas();renombraFilas();listeras();festivos();congelar();baldeadoras();polivalentes();unePolivalentes();veraniegas();cubas();rutaBP5();entrarOk()}
     catch(e){err.textContent='Has entrado, pero no se pueden leer los datos. '+(typeof e=='string'?e:'')}
     return}
    err.textContent='Contraseña incorrecta (o no hay conexión).'
