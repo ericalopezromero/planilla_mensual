@@ -832,15 +832,27 @@ const HS=[[
 ['Barrido manual',...[1,2,3,4].map(n=>`12/A|R-${n}|${n==2?606:''}`),...[1,2,3,4,5,6,7,8,9].map(n=>`12/B|R-${n}${n==9?' Muro (T.A.)':''}|${{6:665,7:'R039',8:667}[n]||''}`)],
 ['Varios','|Formació','|Rev. médica','|Varios 1','|Varios 2','|Varios 3','|Listero'],
 ['Personal sector','|Sector 1-2','|Sector 7-8','|Sector 11','|Sector 12-A','|Sector 12-B','|Almacén']]];
-const srvRuta=(sec,nom)=>{const k=sec+'|'+nom,m=S.srvMap||{};if(k in m)return S.rutas.find(x=>x.id==m[k]);
- if(!/12/.test(sec))return;
- const base=nom=='BL 12A/1'?'BL1':nom.startsWith('BALD')?'BALD':nom.replace(/\(.*?\)|Muro| 12[AB]$/g,'').split('/')[0].trim();
- const c=clave(base+(sec.includes('B')&&!sec.includes('A')?'-12B':'-12A'));return S.rutas.find(x=>clave(x.c)==c)};
+const liso=x=>String(x).toUpperCase().replace(/\(.*?\)|MURO|[\s_.\/-]/g,'');
+function srvRuta(sec,nom){const k=sec+'|'+nom,m=S.srvMap||{};if(k in m&&m[k])return S.rutas.find(x=>x.id==m[k]);
+ if(!sec)return;const n=nom.replace(/\(.*?\)|Muro/g,'').trim();let sc=/B/.test(sec)&&!/A/.test(sec)?12.2:/12/.test(sec)?12.1:parseInt(sec),bases,x;
+ const ambos=/A\/B/.test(sec);
+ if(x=n.match(/^BL (\w+)\/(\d+)$/)){const r=S.rutas.find(r=>liso(r.c)==liso(n));if(r)return r;sc=x[1]=='12A'?12.1:+x[1];bases=['BL'+x[2]]}
+ else if(x=n.match(/^(BP\d)\s+(11|12[AB])$/)){sc=x[2]=='11'?11:x[2]=='12B'?12.2:12.1;bases=[x[1]]}
+ else if(n.startsWith('BALD'))bases=['BALD','BALD1'];
+ else if(n.startsWith('TRASTOS'))bases=['TR','TRASTOS','TRASTOS1'];
+ else if(n=='EP-1')bases=['EP1','EP'];
+ else if(n.startsWith('POLIVAL'))bases=['POLI','POLIVAL','POLIVALENTE'];
+ else bases=[liso(n),...n.split('/').map(liso)];
+ const base=c=>{const u=liso(partes(c)[1]).replace(/^RUTA/,'R');return /^\d$/.test(u)?'R'+u:u};
+ const l=S.rutas.filter(r=>(ambos||partes(r.c)[0]==sc)&&bases.includes(base(r.c))).sort((p,q)=>bases.indexOf(base(p.c))-bases.indexOf(base(q.c)));
+ // La fila «12 A/B Polivalente» recoge las rutas de los dos sectores
+ return l.length?(n.startsWith('POLIVAL')?{id:l[0].id,ids:l.map(r=>r.id)}:l[0]):undefined}
+const enR=(ru,v)=>(ru.ids||[ru.id]).some(i=>String(v).startsWith(i+':'));
 function srvVincular(k,id){cambio(()=>{(S.srvMap=S.srvMap||{})[k]=id})}
 function vServicio(){const f=dia,c=cerr(f),res=c?{}:calc(f),sl=c?[]:slots(f),usados=new Set;
  const quien=t=>esc(t.mat||t.nom);
  const fila=x=>{const [sec,nom,veh,fr]=x.split('|'),k=sec+'|'+nom,ru=sec?srvRuta(sec,nom):null,cel=[[],[],[],[],[],[]];
-  const ws=act().filter(t=>{const v=res[t.id]||'';return v=='H:'+k||(nom=='Listero'&&v==LIST.id)||(ru&&v.startsWith(ru.id+':'))});
+  const ws=act().filter(t=>{const v=res[t.id]||'';return v=='H:'+k||(nom=='Listero'&&v==LIST.id)||(ru&&enR(ru,v))});
   ws.forEach(t=>{usados.add(t.id);cel[colDe(t)].push(`<span title="${esc(t.nom)}">${quien(t)}</span>`)});
   const vinc=sec&&!LECTOR&&(!ru||S.srvMap?.[k]!=null)?`<select class="no" aria-label="Ruta de la web para ${nom}" onchange="srvVincular('${k}',this.value)">${opt('','Vincular ruta…',ru?.id)}${S.rutas.map(q=>opt(q.id,q.c,ru?.id)).join('')}</select>`:'';
   return `<tr><td>${sec?'S-'+sec:''}</td><td class="ru">${nom}${vinc}</td><td>${veh||''}</td><td>${sec||nom=='Listero'?fr||'L/M/X/J/V/S':''}</td>${cel.map((v,n)=>`<td class="${n%2?'':'d'}"${c||LECTOR?'':` style="cursor:pointer" onclick="srvCelda('${k}',${n})"`}>${v.join('<br>')}</td>`).join('')}<td></td></tr>`};
@@ -864,7 +876,7 @@ async function excelSrv(){if(!window.ExcelJS)return alert('Hace falta internet. 
  const n=(a,b)=>Array.from({length:b-a+1},(_,i)=>a+i);
  const FIL=[[...n(7,11),...n(15,25),28,29,32,33,...n(36,40),43,...n(46,50)],[...n(7,10),...n(12,20),...n(25,30),...n(34,38),40]];
  HS.forEach((col,h)=>col.flatMap(g=>g.slice(1)).forEach((x,i)=>{const [sec,nom]=x.split('|'),k=sec+'|'+nom,ru=sec?srvRuta(sec,nom):null;
-  const en=act().filter(t=>{const v=r[t.id]||'';return v=='H:'+k||(nom=='Listero'&&v==LIST.id)||(ru&&v.startsWith(ru.id+':'))});
+  const en=act().filter(t=>{const v=r[t.id]||'';return v=='H:'+k||(nom=='Listero'&&v==LIST.id)||(ru&&enR(ru,v))});
   [...(h?'QRSTUV':'EFGHIJ')].forEach((L,p)=>pon(L+FIL[h][i],en.filter(t=>colDe(t)==p)))}));
  // Ausencias: un bloque por categoría y una columna por motivo
  const mot=t=>{const v=vacAdj(t,f,r[t.id]||'');return v=='DCV'||v=='PFV'?'V':v=='DCE'||v=='DCA'?'DC':v};
@@ -874,14 +886,14 @@ async function excelSrv(){if(!window.ExcelJS)return alert('Hace falta internet. 
  return xdescarga(wb,`servicio_${f.split('-').reverse().join('-')}.xlsx`)}
 const colDe=t=>t.col??[5,3,0,5][t.cat];
 function srvCelda(k,n){const [sec,nom]=k.split('|'),f=dia,r=calc(f),ru=sec?srvRuta(sec,nom):null;
- const aqui=act().filter(t=>{const v=r[t.id]||'';return colDe(t)==n&&(v=='H:'+k||(nom=='Listero'&&v==LIST.id)||(ru&&v.startsWith(ru.id+':')))});
+ const aqui=act().filter(t=>{const v=r[t.id]||'';return colDe(t)==n&&(v=='H:'+k||(nom=='Listero'&&v==LIST.id)||(ru&&enR(ru,v)))});
  fq(`<h2>${esc(nom)}</h2><p>${esc(fl(f))}</p>${aqui.map(t=>`<div class="row"><b>${conMatH(t)}</b><button onclick="srvQuitar('${t.id}')">Quitar</button></div>`).join('')}
  <label>Poner a<select id="sv_w" class="campo"><option value="">Elige…</option>${orden().map(t=>opt(t.id,conMat(t)+(AUS[r[t.id]]?' ('+AUS[r[t.id]]+')':''))).join('')}</select></label>
  <p><button class="on" onclick="srvGuardar('${k}',${n})">Guardar</button> <button onclick="dlg.close()">Cancelar</button></p>`)}
 function srvGuardar(k,n){const w=gid('sv_w').value,t=S.w.find(t=>t.id==w);if(!t||LECTOR)return;
  const [sec,nom]=k.split('|'),ru=sec?srvRuta(sec,nom):null;congelar();t.col=n;
  if(nom=='Listero')ponerEn(dia,LIST.id,w);
- else if(ru){const q=slots(dia).filter(q=>q.id.startsWith(ru.id+':')),r=calc(dia),s=q.find(q=>r[w]==q.id)||q.find(q=>q.req==t.cat)||q.find(q=>!Object.values(r).includes(q.id))||q[0];if(s)ponerEn(dia,s.id,w)}
+ else if(ru){const q=slots(dia).filter(q=>enR(ru,q.id)),r=calc(dia),s=q.find(q=>r[w]==q.id)||q.find(q=>q.req==t.cat)||q.find(q=>!Object.values(r).includes(q.id))||q[0];if(s)ponerEn(dia,s.id,w)}
  else fijar(dia,w,'H:'+k);
  save();dlg.close();draw()}
 function srvQuitar(w){if(LECTOR)return;const v=calc(dia)[w]||'';congelar();
