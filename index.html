@@ -943,7 +943,7 @@ const motSrv=(t,f,r)=>{const v=vacAdj(t,f,r[t.id]||'');return v=='DCV'||v=='PFV'
 function vServicio(){const f=dia,c=cerr(f),res=c?{}:calc(f),usados=new Set;
  let nDesp=0;
  const quien=t=>esc(t.mat||t.nom);
- const fila=(x,dos)=>{const [sec,nom,veh,fr]=x.split('|'),k=sec+'|'+nom,ru=sec?srvRuta(sec,nom):null,cel=[[],[],[],[],[],[]],ed=!c&&!LECTOR,ft=fueraT(nom,f);
+ const fila=(x,dos,sep)=>{const [sec,nom,veh,fr]=x.split('|'),k=sec+'|'+nom,ru=sec?srvRuta(sec,nom):null,cel=[[],[],[],[],[],[]],ed=!c&&!LECTOR,ft=fueraT(nom,f);
   enFila(f,res,k,nom,ru).forEach(t=>{const v=res[t.id];usados.add(t.id);cel[colFila(t,v,f)].push(`<span class="${conduce(t,v,f)?'cond':''}" title="${esc(t.nom)}">${quien(t)}</span>`)});
   despDia(f).filter(d=>d.k==k).forEach(d=>{if(!c){nDesp++;cel[d.col].push(esc(d.n))}});
   const rj=ft?[]:sinPeon(k,rojas(f,res,ru,fr)),sb=vehSub(k,f);
@@ -951,9 +951,11 @@ function vServicio(){const f=dia,c=cerr(f),res=c?{}:calc(f),usados=new Set;
   const td=(v,n)=>`<td class="${rj.includes(n)?'roja':n%2?'':'d'}"${ed?` style="cursor:pointer" onclick="srvCelda('${k}',${n})"`:''}>${v.join('<br>')}</td>`;
    // En la tabla derecha PEL P se reparte en dos casillas; el rojo queda solo en la primera si falta alguien
    const pel2=`<td${ed?` style="cursor:pointer" onclick="srvCelda('${k}',5)"`:''}>${cel[5].filter((v,i)=>i%2).join('<br>')}</td>`;
-   return `<tr${ft?' class="ft"':''}><td>${sec?'S-'+sec:''}</td><td class="ru">${nom}${vinc}</td><td class="${sb?'vsub':''}"${LECTOR||!sec?'':` style="cursor:pointer" onclick="srvVeh('${k}','${veh||''}')"`}${sb?` title="Sustituye a ${veh||'—'}"`:''}>${esc(sb?sb.v:veh||'')}</td><td>${ft?'Fuera de temporada':sec||nom=='Listero'?fr||'L/M/X/J/V/S':''}</td>${cel.map((v,n)=>td(dos&&n==5?v.filter((x,i)=>!(i%2)):v,n)).join('')}${dos?pel2:''}</tr>`};
- const cab=dos=>'<tr><th>Sector</th><th>Ruta</th><th>Veh.</th><th>Frecuencia</th>'+['C.1/CR1ª D','C.1ª/C.R.1ª P','CR2ª D','CR2ª P','PEL D','PEL P'].map(h=>`<th${dos&&h=='PEL P'?' colspan="2" style="width:22%"':''}>${h}</th>`).join('')+'</tr>';
-  const cols=HS.map((col,h)=>`<table>${cab(h)}${col.map(([t,...fs])=>`<tr><th class="sec" colspan="${h?11:10}">${t}</th></tr>`+fs.map(x=>fila(x,h)).join('')).join('')}</table>`);
+   const cls=[ft?'ft':'',sep?'sep':''].join(' ').trim();
+   return `<tr${cls?` class="${cls}"`:''}>${sec?`<td>S-${sec}</td>`:''}<td class="ru"${sec?'':' colspan="2"'}>${nom}${vinc}</td><td class="${sb?'vsub':''}"${LECTOR||!sec?'':` style="cursor:pointer" onclick="srvVeh('${k}','${veh||''}')"`}${sb?` title="Sustituye a ${veh||'—'}"`:''}>${esc(sb?sb.v:veh||'')}</td><td>${ft?'Fuera de temporada':sec||nom=='Listero'?fr||'L/M/X/J/V/S':''}</td>${cel.map((v,n)=>td(dos&&n==5?v.filter((x,i)=>!(i%2)):v,n)).join('')}${dos?pel2:''}</tr>`};
+ const HUECOS={'12/A|R-4':1,'12/B|R-9':2},hueco='<tr>'+'<td>&nbsp;</td>'.repeat(4)+[0,1,2,3,4,5,6].map(n=>`<td class="${n%2||n==6?'':'d'}"></td>`).join('')+'</tr>';
+  const cab=dos=>'<tr><th>Sector</th><th>Ruta</th><th>Veh.</th><th>Frecuencia</th>'+['C.1/CR1ª D','C.1ª/C.R.1ª P','CR2ª D','CR2ª P','PEL D','PEL P'].map(h=>`<th${dos&&h=='PEL P'?' colspan="2" style="width:22%"':''}>${h}</th>`).join('')+'</tr>';
+  const cols=HS.map((col,h)=>`<table>${cab(h)}${col.map(([t,...fs])=>`<tr><th class="sec" colspan="${h?11:10}">${t}</th></tr>`+fs.map((x,i)=>{const [sec,nom]=x.split('|');return fila(x,h,i&&sec!=fs[i-1].split('|')[0])+(h?hueco.repeat(HUECOS[sec+'|'+nom.split(' ')[0]]||0):'')}).join('')).join('')}</table>`);
   const MOT=[['E','ENFER'],['A','ACCID.'],['F','FALTA'],['V','VAC'],['DC','D.C.'],['DD','D.D.'],['DF','D.F'],['P','P.E'],['HS','H.S.'],['PR','P.R.'],['DP','D.P.']],
   mot=t=>motSrv(t,f,res),
   aus=c?0:act().filter(t=>AUS[mot(t)]).length;
@@ -1386,7 +1388,7 @@ function cambioDeDia(){const nuevo=hoyReal();
  if(pendDraw&&S&&!document.body.classList.contains('login')&&!document.querySelector('dialog[open],#vp')){pendDraw=false;draw()}}
 setInterval(cambioDeDia,30000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)cambioDeDia()});addEventListener('focus',cambioDeDia);
-</script><style>.fs{overflow-x:auto;background:#fff;color:#111;padding:8px}.fsh{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}.fsh .tit{background:#f5e63d;padding:4px 24px;text-transform:uppercase}.fsc{display:grid;grid-template-columns:1fr 1fr;gap:10px;min-width:1100px;align-items:start}.fs table{width:100%;font-size:11px;margin-bottom:6px;table-layout:auto}.fs td,.fs th{border:1px solid #777;padding:1px 3px;color:#111;background:#fff;white-space:nowrap}.fs th,.fs .ru{background:#d9d9d9}.fs .d{background:#e8b04b}.fs tr.ft td{background:#eee;color:#888}.fs select{display:block;font-size:11px;padding:0;max-width:110px}
+</script><style>.fs{overflow-x:auto;background:#fff;color:#111;padding:8px}.fsh{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}.fsh .tit{background:#f5e63d;padding:4px 24px;text-transform:uppercase}.fsc{display:grid;grid-template-columns:1fr 1fr;gap:10px;min-width:1100px;align-items:start}.fs table{width:100%;font-size:11px;margin-bottom:6px;table-layout:auto}.fs td,.fs th{border:1px solid #777;padding:1px 3px;color:#111;background:#fff;white-space:nowrap}.fs th,.fs .ru{background:#d9d9d9}.fs tr.sep>td{border-top:3px solid #000}.fs .d{background:#e8b04b}.fs tr.ft td{background:#eee;color:#888}.fs select{display:block;font-size:11px;padding:0;max-width:110px}
 @media print{body.vsrv #ph{display:none!important}.fs{overflow:visible;padding:0}.fsc{min-width:0;gap:2mm}.fs table{font-size:6.5px;margin-bottom:1mm}.fs td,.fs th{padding:0 1px;height:2.7mm}.fs *{-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style>
 <style>.cerrarX{position:sticky;top:0;float:right;z-index:5;width:44px;height:44px;min-width:44px;padding:0;margin:-12px -12px 4px 12px;font-size:28px;line-height:1}@media print{.cerrarX{display:none}}</style>
 <script>
