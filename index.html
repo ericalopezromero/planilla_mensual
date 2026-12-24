@@ -1545,4 +1545,48 @@ input[type=date]::-webkit-calendar-picker-indicator{width:1.2em;height:1.2em;mar
  addEventListener('keydown',e=>{const i=e.target;if(i.matches&&i.matches('input[type=date]')&&(e.key==' '||e.key=='F4'||(e.altKey&&e.key=='ArrowDown'))){e.preventDefault();abre(i)}},true);
 })();
 </script>
+<script>
+// Buscador en todos los desplegables de trabajadores: por nombre o por matrícula
+(()=>{
+ let caja=null,sel=null;
+ const limpio=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+ const esDeTrab=s=>s&&s.tagName=='SELECT'&&!s.disabled&&[...s.options].some(o=>/\(\d{3,6}\)/.test(o.text));
+ function cerrar(foco){if(!caja)return;const s=sel;caja.remove();caja=sel=null;if(foco&&s.isConnected)s.focus()}
+ function elegir(o){const s=sel;cerrar(true);if(s.value===o.value)return;s.value=o.value;s.dispatchEvent(new Event('change',{bubbles:true}))}
+ function abrir(s,texto){cerrar();sel=s;
+  caja=document.createElement('div');caja.className='btrab';
+  const inp=document.createElement('input'),lista=document.createElement('div');
+  inp.placeholder='Escribe nombre o matrícula';inp.setAttribute('aria-label','Buscar por nombre o matrícula');inp.autocomplete='off';inp.value=texto||'';
+  caja.append(inp,lista);(s.closest('dialog')||document.body).append(caja);
+  let vis=[],n=0;
+  const marca=()=>{vis.forEach((v,i)=>v.b.classList.toggle('act',i==n));vis[n]?.b.scrollIntoView({block:'nearest'})};
+  function pinta(){const q=limpio(inp.value).trim(),pal=q.split(/\s+/);lista.textContent='';vis=[];let grupo='';
+   let l=[...s.options].filter(o=>!o.disabled&&pal.every(p=>limpio(o.text).includes(p)));
+   // La matrícula exacta va la primera
+   if(q){const nota=o=>o.text.includes('('+q+')')?0:o.text.includes('('+q)||limpio(o.text).startsWith(q)?1:2;l.sort((a,b)=>nota(a)-nota(b))}
+   l.forEach(o=>{const g=o.parentNode.tagName=='OPTGROUP'?o.parentNode.label:'';
+    if(!q&&g&&g!=grupo){const h=document.createElement('small');h.textContent=grupo=g;lista.append(h)}
+    const b=document.createElement('button');b.type='button';b.textContent=o.text;b.onclick=()=>elegir(o);lista.append(b);vis.push({o,b})});
+   if(!vis.length)lista.textContent='No encuentro a nadie con eso.';
+   n=q?0:Math.max(0,vis.findIndex(v=>v.o.selected));marca()}
+  inp.oninput=pinta;
+  inp.onkeydown=e=>{e.stopPropagation();
+   if(e.key=='ArrowDown'||e.key=='ArrowUp'){e.preventDefault();n=Math.max(0,Math.min(vis.length-1,n+(e.key=='ArrowDown'?1:-1)));marca()}
+   else if(e.key=='Enter'){e.preventDefault();if(vis[n])elegir(vis[n].o)}
+   else if(e.key=='Escape'){e.preventDefault();cerrar(true)}
+   else if(e.key=='Tab')cerrar(true)};
+  const r=s.getBoundingClientRect(),w=Math.min(Math.max(r.width,300),innerWidth-16),abajo=innerHeight-r.bottom-8,arriba=abajo<260&&r.top>abajo;
+  caja.style.width=w+'px';caja.style.left=Math.max(8,Math.min(r.left,innerWidth-w-8))+'px';
+  if(arriba)caja.style.bottom=(innerHeight-r.top+4)+'px';else caja.style.top=(r.bottom+4)+'px';
+  caja.style.maxHeight=Math.max(200,Math.min(440,(arriba?r.top:innerHeight-r.bottom)-12))+'px';
+  pinta();inp.focus({preventScroll:true})}
+ addEventListener('mousedown',e=>{const s=e.target.closest?.('select');
+  if(esDeTrab(s)){e.preventDefault();abrir(s)}else if(caja&&!caja.contains(e.target))cerrar()},true);
+ addEventListener('keydown',e=>{const s=e.target;if(!esDeTrab(s)||e.ctrlKey||e.metaKey||e.altKey)return;
+  if(e.key.length==1||e.key=='Enter'||e.key=='ArrowDown'){e.preventDefault();abrir(s,e.key.length==1?e.key.trim():'')}},true);
+ addEventListener('scroll',e=>{if(caja&&!caja.contains(e.target)&&document.activeElement!==caja.firstChild)cerrar()},true);
+ addEventListener('close',()=>cerrar(),true);
+})();
+</script>
+<style>.btrab{position:fixed;z-index:1000;display:flex;flex-direction:column;background:#fff;color:#111;border:1px solid #555;border-radius:8px;padding:8px;box-shadow:0 8px 24px #0004;box-sizing:border-box;text-align:left}.btrab input{font:inherit;padding:8px;width:100%;box-sizing:border-box;flex:none}.btrab>div{overflow:auto;margin-top:6px}.btrab button{display:block;width:100%;text-align:left;border:0;background:none;color:#111;padding:8px 10px}.btrab button.act,.btrab button:hover{background:#dcecf8}.btrab small{display:block;font-weight:800;padding:6px 4px 2px}@media print{.btrab{display:none}}</style>
 </body></html>
