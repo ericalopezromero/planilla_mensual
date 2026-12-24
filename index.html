@@ -421,20 +421,16 @@ addEventListener('click',e=>{const m=document.querySelector('.multi[open]');if(m
 const V={
 srv(){return vServicio()},
 hoy(){const i=inf(HOY),prox=[0,1,2,3,4,5,6].map(k=>add(HOY,k)),dq=d=>Math.round((D(d.venc)-D(HOY))/864e5),urg=d=>dq(d)<=0,pend=d=>dq(d)>0,nm=diasMin().length,nd=deudas().filter(pend).length;
- let h=`<section class="hero"><h2>${LECTOR?'Hola':'Hola, '+esc(NOMBRE)}</h2><p style="margin:0;opacity:.9">${fl(HOY)}</p></section>`;
+ let h=`<section class="hero hh"><div><h2>${LECTOR?'Hola':'Hola, '+esc(NOMBRE)}</h2><p style="margin:0;opacity:.9">${fl(HOY)}</p></div>${LECTOR||i.c?'':`<button class="gran" onclick="faltaAlguien(HOY)">Ha faltado alguien</button>`}</section>`;
  if(i.c)h+=`<div class="estado cer" role="status"><b>Hoy no hay servicio de diario</b><span>Domingo o festivo</span></div>`+cardVol(HOY,1);
  else{
-  const mal=i.falt.length||i.dup.length,p=[];
-  if(i.falt.length)p.push(i.falt.length==1?'Falta 1 puesto por cubrir':'Faltan '+i.falt.length+' puestos por cubrir');
-  if(i.dup.length)p.push(i.dup.length==1?'Hay 1 ruta duplicada':'Hay '+i.dup.length+' rutas duplicadas');
-  h+=`<div class="estado ${mal?'mal':'ok'}" role="status"><b>${mal?p.join(' · '):'Hoy todo cubierto ✓'}</b><span>${i.cub} de ${i.n} puestos cubiertos${i.aus.length?' · '+i.aus.length+(i.aus.length>1?' ausentes':' ausente'):''}</span></div>`;
-  if(!LECTOR)h+=`<div class="bar"><button class="gran" onclick="faltaAlguien(HOY)">Ha faltado alguien</button></div>`;
-  if(i.falt.length)h+=`<div class="card"><h3>Puestos sin cubrir hoy</h3>${i.falt.map(s=>`<div class="row" style="flex-wrap:wrap"><span>${esc(s.nom)}</span><span class="pill F">Sin cubrir</span><div style="flex-basis:100%">${sugerir(HOY,s)}</div></div>`).join('')}${LECTOR?'':`<p style="margin:10px 0 0"><button class="on" onclick="dia=HOY;ir('dia')">Cubrirlos en la vista Día</button></p>`}</div>`;
-  if(i.dup.length)h+=`<div class="card dupc"><h3>Rutas duplicadas hoy (${i.dup.length})</h3>${i.dup.map(d=>`<div class="row"><span>${esc(d.s.nom)}</span><span class="pill dup">${d.ws.map(w=>esc(conMat(w))).join(' + ')}</span></div>`).join('')}<p class="ayuda" style="margin:8px 0 0">Hay más de una persona en la misma ruta. Decide quién la hace.</p>${LECTOR?'':`<p style="margin:10px 0 0"><button class="on" onclick="dia=HOY;ir('dia')">Arreglarlas en la vista Día</button></p>`}</div>`;
-  if(i.aus.length||i.lib.length)h+=`<details class="card"><summary>Ausentes y libran hoy (${i.aus.length} ausentes, ${i.lib.length} libran)</summary>${i.aus.map(t=>`<div class="row"><span>${esc(conMat(t))}</span><span class="pill ${i.r[t.id]}">${AUS[i.r[t.id]]}</span></div>`).join('')}${i.lib.length?`<p class="mute" style="margin:10px 0 0"><b>Libran:</b> ${i.lib.map(t=>esc(conMat(t))).join(', ')}</p>`:''}</details>`}
- h+=cardDeudas(urg);
+  const kpi=(n,t,c)=>`<div class="kpi ${c}"><b>${n}</b><span>${t}</span></div>`;
+  h+=`<div class="kpis" role="status">${kpi(i.cub+'<small>/'+i.n+'</small>','Puestos cubiertos',i.falt.length?'':'ok')}${kpi(i.falt.length,'Sin cubrir',i.falt.length?'mal':'ok')}${i.dup.length?kpi(i.dup.length,'Rutas duplicadas','mal'):''}${kpi(i.aus.length,'Ausentes','az')}${kpi(i.lib.length,'Libran','')}</div>`;
+  const res=i.falt.map(s=>`<div class="hueco"><b>${esc(s.nom)}</b>${sugerir(HOY,s)}</div>`).join('')+i.dup.map(d=>`<div class="hueco"><b>${esc(d.s.nom)}: ruta duplicada</b><span>${d.ws.map(w=>esc(conMat(w))).join(' + ')}</span></div>`).join('');
+  h+=`<div class="hoycols"><div class="card"><h3>Por resolver</h3>${res?`<div class="lista">${res}</div>${LECTOR?'':`<p style="margin:10px 0 0"><button class="on" onclick="dia=HOY;ir('dia')">Abrir la vista Día</button></p>`}`:'<p class="todo-ok">✔ Hoy está todo cubierto.</p>'}</div>
+  <div class="card"><h3>Quién no está hoy</h3><div class="lista">${i.aus.map(t=>`<div class="row"><span>${conMatH(t)}</span><span class="pill ${i.r[t.id]}">${AUS[i.r[t.id]]}</span></div>`).join('')||'<p class="mute">No ha faltado nadie.</p>'}${i.lib.length?`<h4>Libran</h4>${i.lib.map(t=>`<div class="row"><span>${conMatH(t)}</span><span class="pill ${i.r[t.id]}">${i.r[t.id]}</span></div>`).join('')}`:''}</div></div></div>`}
+ h+=`<div class="card"><h3>Próximos 7 días</h3>${tira(prox,1)}</div>`+cardDeudas(urg);
  if(nm||nd)h+=`<details class="card"><summary>Avisos: ${[nm?'falta personal en '+nm+(nm>1?' días':' día')+' de los próximos 14':'',nd?nd+(nd>1?' descansos pendientes':' descanso pendiente'):''].filter(Boolean).join(' · ')}</summary>${cardMin()}${cardDeudas(pend)}</details>`;
- h+=`<div class="card"><h3>Próximos 7 días</h3>${tira(prox,1)}</div>`;
  return h},
 mes(){const ds=dias(),sl=slotsDe(ds),rs=ds.map(calc),adm=!LECTOR,
   resW=(k,g)=>resCat(k,g,rs,ds,sl).map(([l,v],q)=>`<tr class="rc"><td class="n" style="background:#e8ece3;text-align:right;font-size:.8em;color:var(--mute)">${l}</td>${v.map((x,j)=>`<td class="${x===null?'D':''} ${ds[j]==HOY?'hoyc':''}" style="${x===null?'':'background:'+(q==2?(x<0?'#f6d3d0':'#cfe3f7'):'#e8ece3')+';font-size:.85em;'+(q==2?'font-weight:700;':'')+(q==2&&x<0?'color:#b3261e':'')}">${x===null?'':x}</td>`).join('')}</tr>`).join('');
@@ -1342,11 +1338,9 @@ function logFiltra(){const q=sinAc(logQ).trim().split(/\s+/);let n=0;
  const v=gid('lg-nada');if(v)v.hidden=n>0}
 V.log=()=>{const l=(S.log||[]).slice().reverse(),dias=new Map,hoy=new Date().toDateString(),ayer=new Date(Date.now()-864e5).toDateString();
  l.forEach(x=>{const k=new Date(x.t).toDateString();(dias.get(k)||dias.set(k,[]).get(k)).push(x)});
- const item=x=>{const t=logTipo(x.m),i=x.m.indexOf(': '),quitado=/quitad[ao]:/.test(x.m),nuevo=/añadid[ao]:|apuntado:/.test(x.m),cab=i>0?x.m.slice(0,i):'',resto=i>0?x.m.slice(i+2):x.m;
-  const persona=/: cambia /.test(x.m);
-  return `<div class="lg-i" data-t="${t}" style="--c:${LOGT[t][1]}"><span class="lg-ic" aria-hidden="true">${LOGT[t][2]}</span><div><small class="${quitado?'q':nuevo?'n':''}">${esc(persona?'Ficha cambiada':cab)}</small><b>${esc(persona?x.m:resto)}</b></div><time>${new Date(x.t).toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})}</time></div>`};
+ const item=x=>{const t=logTipo(x.m);return `<tr class="lg-i" data-t="${t}"><td>${new Date(x.t).toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})}</td><td><span class="pill lg-${t}">${LOGT[t][0]}</span></td><td style="text-align:left">${esc(x.m)}</td></tr>`};
  setTimeout(logFiltra);
- return `<h2>Registro de cambios</h2><p class="ayuda">Los últimos cambios hechos en la web. No guarda quién los hizo, porque todos entran con la misma contraseña.</p>`+(l.length?`<div class="bar"><input id="lg-q" placeholder="Buscar nombre, matrícula o fecha…" aria-label="Buscar en los cambios" value="${esc(logQ).replace(/"/g,'&quot;')}" oninput="logQ=this.value;logFiltra()" style="min-width:280px;padding:9px 12px">${[['','Todo'],...Object.entries(LOGT).map(([k,v])=>[k,v[2]+' '+v[0]])].map(([k,n])=>`<button data-f="${k}" onclick="logT='${k}';logFiltra()">${n}</button>`).join('')}</div><p id="lg-nada" class="card" hidden>No hay cambios que coincidan.</p>`+[...dias].map(([k,x])=>`<section class="lg-d"><h3>${k==hoy?'Hoy':k==ayer?'Ayer':new Date(x[0].t).toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'})}<span>${x.length} ${x.length==1?'cambio':'cambios'}</span></h3>${x.map(item).join('')}</section>`).join(''):'<div class="card">Todavía no hay cambios registrados.</div>')};
+ return `<h2>Registro de cambios</h2><p class="ayuda">Los últimos cambios hechos en la web. No guarda quién los hizo, porque todos entran con la misma contraseña.</p>`+(l.length?`<div class="bar"><input id="lg-q" placeholder="Buscar nombre, matrícula o fecha…" aria-label="Buscar en los cambios" value="${esc(logQ).replace(/"/g,'&quot;')}" oninput="logQ=this.value;logFiltra()" style="min-width:280px">${[['','Todo'],...Object.entries(LOGT).map(([k,v])=>[k,v[0]])].map(([k,n])=>`<button data-f="${k}" onclick="logT='${k}';logFiltra()">${n}</button>`).join('')}</div><p id="lg-nada" class="card" hidden>No hay cambios que coincidan.</p><div class="wrap libre"><table style="width:100%"><tr><th>Hora</th><th>Tipo</th><th>Cambio</th></tr>${[...dias].map(([k,x])=>`<tbody class="lg-d"><tr><td class="gr" colspan="3"><span>${k==hoy?'Hoy':k==ayer?'Ayer':new Date(x[0].t).toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'})}</span></td></tr>${x.map(item).join('')}</tbody>`).join('')}</table></div>`:'<div class="card">Todavía no hay cambios registrados.</div>')};
 // Festivos editables
 V.fest=()=>{const l=[...S.fest].sort();
  return `<h2>Festivos</h2><p class="ayuda">Días sin servicio de diario. Al añadir o quitar uno se recalculan los descansos de esa semana. Los días ya pasados no cambian.</p><div class="bar"><input type="date" id="nf" aria-label="Fecha del festivo"><button class="on" onclick="festAdd(nf.value)">Añadir festivo</button></div>`+(l.length?`<div class="wrap libre"><table>${l.map(f=>`<tr><td style="text-align:left">${esc(fl(f))}</td><td>${f<HOY?'<span class="mute">Pasado</span>':''}</td><td><button onclick="festQuitar('${f}')">Quitar</button></td></tr>`).join('')}</table></div>`:'<div class="card">No hay festivos.</div>')};
@@ -1579,12 +1573,15 @@ input[type=date]::-webkit-calendar-picker-indicator{width:1.2em;height:1.2em;mar
 <style>
 @keyframes pulsoFalta{50%{box-shadow:inset 0 0 0 3px #c62828,0 0 0 4px #c6282833}}
 body.pulsa :is(.chip.mal,.estado.mal,td.falta:not(:empty),.row>.pill.F){animation:pulsoFalta 1.2s ease-in-out 1}
-.pasabarredora{position:fixed;inset:auto auto 8vh 0;margin:0;padding:0;border:0;background:none;overflow:visible;z-index:2000;pointer-events:none;animation:barre 6.5s linear forwards;text-align:center;width:220px}
-.pasabarredora b{display:inline-block;background:#2f6b2f;color:#fff;border-radius:20px;padding:6px 16px;margin-bottom:6px;white-space:nowrap}
-.pasabarredora svg{display:block;margin:auto}.pasabarredora .rueda{transform-box:fill-box;transform-origin:center;animation:gira .5s linear infinite}
-@keyframes barre{0%{transform:translateX(-240px)}22%,78%{transform:translateX(calc(50vw - 110px))}100%{transform:translateX(100vw)}}
-@keyframes gira{to{transform:rotate(360deg)}}
-@media (prefers-reduced-motion:reduce){.chip.mal,.estado.mal,td.falta:not(:empty),.row>.pill.F,.pasabarredora,.pasabarredora .rueda{animation:none}.pasabarredora{left:calc(50% - 110px)}}
+.pasabarredora{position:fixed;inset:auto 0 6vh 0;margin:0 auto;width:min(420px,92vw);box-sizing:border-box;display:grid;grid-template-columns:auto 1fr;gap:4px 16px;align-items:center;padding:18px 22px 8px;background:#fff;color:#111;border:1px solid #d6dad2;border-top:5px solid #73AA4F;border-radius:12px;box-shadow:0 16px 40px #0004;pointer-events:none;overflow:hidden;animation:aviso 5.4s ease forwards}
+.pasabarredora:not(:popover-open){display:none}
+.pasabarredora i{width:44px;height:44px;border-radius:50%;background:#73AA4F;color:#fff;display:grid;place-items:center;font:700 26px/1 sans-serif}
+.pasabarredora b{display:block;font-size:1.25em}.pasabarredora span{color:#5b6258}
+.pista{grid-column:1/-1;position:relative;height:30px;border-bottom:3px solid #d6dad2}
+.pista svg{position:absolute;bottom:0;animation:recorre 4.8s .4s linear both}
+@keyframes recorre{from{left:-50px}to{left:100%}}
+@keyframes aviso{0%{opacity:0;transform:translateY(24px)}8%,90%{opacity:1;transform:none}100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.chip.mal,.estado.mal,td.falta:not(:empty),.row>.pill.F,.pasabarredora,.pista svg{animation:none}.pista svg{left:45%}}
 @media print{.pasabarredora{display:none}.chip.mal,.estado.mal,td.falta:not(:empty),.row>.pill.F{animation:none}}
 </style>
 <script>
@@ -1592,11 +1589,9 @@ body.pulsa :is(.chip.mal,.estado.mal,td.falta:not(:empty),.row>.pill.F){animatio
 (()=>{
  const antes={},hoja={},pinta=draw;let ultimaVista;
  function fiesta(f){if(document.querySelector('.pasabarredora'))return;
-  const d=document.createElement('div');d.className='pasabarredora';d.setAttribute('role','status');
-  const rueda=x=>`<g class="rueda"><circle cx="${x}" cy="66" r="12" fill="#222"/><path d="M${x-8} 66h16M${x} 58v16" stroke="#ddd" stroke-width="3"/></g>`;
-  d.innerHTML=`<b>✔ ${+f.slice(8)}/${+f.slice(5,7)}: ¡todo cubierto!</b><svg width="160" height="90" viewBox="0 0 160 90" aria-hidden="true"><path d="M20 30h70v32H20z" fill="#3f8f3f"/><path d="M90 20h32l18 24v18H90z" fill="#f2e600"/><path d="M98 27h21l12 17H98z" fill="#bfe3f7"/>${rueda(45)}${rueda(118)}<path d="M140 68l-8 16h26l-8-16z" fill="#8a6d3b"/></svg>`;
-  // Capa superior: se ve aunque haya una ventana abierta o esta se cierre o cambie
-  d.popover='manual';document.body.append(d);setTimeout(()=>{try{d.showPopover()}catch(e){}},60);setTimeout(()=>d.remove(),6700)}
+  const d=document.createElement('div');d.className='pasabarredora';d.setAttribute('role','status');d.popover='manual';
+  d.innerHTML=`<i aria-hidden="true">✓</i><div><b>Servicio completo</b><span>${esc(fl(f))}</span></div><div class="pista" aria-hidden="true"><svg width="46" height="28" viewBox="0 0 46 28"><path d="M3 6h22v14H3zM25 2h11l7 10v8H25z" fill="#4d7f33"/><path d="M29 5h6l4 7H29z" fill="#cfe8f7"/><circle cx="11" cy="22" r="5" fill="#222"/><circle cx="34" cy="22" r="5" fill="#222"/></svg></div>`;
+  document.body.append(d);setTimeout(()=>{try{d.showPopover()}catch(e){}},60);setTimeout(()=>d.remove(),5500)}
  draw=function(){const r=pinta.apply(this,arguments);
   // El parpadeo rojo solo al entrar en una pestaña, no al apuntar cosas dentro de ella
   document.body.classList.toggle('pulsa',vista!==ultimaVista);ultimaVista=vista;
@@ -1607,5 +1602,8 @@ body.pulsa :is(.chip.mal,.estado.mal,td.falta:not(:empty),.row>.pill.F){animatio
   return r};
 })();
 </script>
-<style>.lg-d{max-width:1000px;margin:0 0 22px}.lg-d h3{display:flex;align-items:baseline;gap:12px;margin:0 0 8px;text-transform:capitalize}.lg-d h3 span{font-size:.75em;font-weight:400;color:#5b6258;text-transform:none}.lg-i{display:flex;align-items:center;gap:14px;background:#fff;color:#111;border:1px solid #dde0d8;border-left:5px solid var(--c);border-radius:10px;padding:10px 16px;margin-bottom:6px;box-shadow:0 1px 3px #0000000f}.lg-i[hidden],.lg-d[hidden]{display:none}.lg-ic{width:38px;height:38px;flex:none;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--c) 16%,#fff);font-size:18px}.lg-i div{flex:1;min-width:0}.lg-i small{display:block;color:var(--c);font-weight:700}.lg-i small.q{color:#b3261e}.lg-i small.n{color:#2f6b2f}.lg-i b{font-weight:500}.lg-i time{color:#5b6258;font-variant-numeric:tabular-nums}</style>
+<style>.card,.wrap,.estado,.kpi{box-shadow:0 2px 4px #0000000d,0 8px 20px #00000012;border-radius:12px}.hero{box-shadow:0 10px 24px #0003;border-radius:12px}main button:not(:disabled),main select,main input{box-shadow:0 2px 0 #0000001f}main button:active:not(:disabled){transform:translateY(2px);box-shadow:none}th{box-shadow:inset 0 -2px 0 #c5cbbd}nav button.on{box-shadow:0 4px 10px #0004}
+.hh{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:14px}.kpi{background:#fff;border:1px solid var(--line);border-top:5px solid #9aa093;padding:14px 18px}.kpi b{display:block;font-size:2.2em;line-height:1.1}.kpi small{font-size:.5em;color:var(--mute)}.kpi span{color:var(--mute)}.kpi.ok{border-top-color:var(--green)}.kpi.mal{border-top-color:#c62828;color:#8e1b14}.kpi.az{border-top-color:var(--blue)}
+.hoycols{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px;align-items:start}.lista{max-height:52vh;overflow:auto}.hueco{border-left:4px solid #c62828;background:#fdf6f5;border-radius:8px;padding:10px 14px;margin-bottom:8px}.hueco>b{display:block;margin-bottom:6px}.todo-ok{color:var(--green-d);font-weight:700}
+.pill.lg-aus{background:#cfe3f7}.pill.lg-mano{background:#fbe3b0}.pill.lg-per{background:#e2d9f3}.pill.lg-otro{background:#dcebd0}@media print{.card,.wrap{box-shadow:none}}</style>
 </body></html>
