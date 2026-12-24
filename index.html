@@ -1319,7 +1319,11 @@ function cambios(a,b){const o=[],nw=id=>conMat(b.w.find(t=>t.id==id)||a.w.find(t
  dif(a.w,b.w,x=>x.id,conMat,'Trabajador añadido: ','Trabajador quitado: ');
  b.w.forEach(t=>{const p=a.w.find(x=>x.id==t.id);if(p)[['nom','nombre'],['cat','categoría'],['activo','en plantilla'],['tipo','tipo de descanso'],['fase','día que libra'],['fija','ruta fija'],['mat','matrícula']].forEach(([k,l])=>{if(String(p[k])!=String(t[k]))o.push(conMat(t)+': cambia '+l)})});
  const dm=[...new Set([...Object.keys(a.man||{}),...Object.keys(b.man||{})])].filter(f=>JSON.stringify((a.man||{})[f]||{})!=JSON.stringify((b.man||{})[f]||{})).sort();
- if(dm.length)o.push('Cambios a mano en rutas o descansos: '+dm.slice(0,4).map(fc).join(', ')+(dm.length>4?' y '+(dm.length-4)+' días más':''));
+ // Cambios a mano: quién, qué y qué días
+ const grupos=new Map;dm.forEach(f=>{const x=(a.man||{})[f]||{},y=(b.man||{})[f]||{};new Set([...Object.keys(x),...Object.keys(y)]).forEach(w=>{if(x[w]===y[w])return;const k=w+'|'+(y[w]??'');(grupos.get(k)||grupos.set(k,{w,v:y[w],d:[]}).get(k)).d.push(f)})});
+ const que=v=>!v?'vuelve a automático':v=='-'?'casilla vacía':v=='T'?'trabaja':AUS[v]||(v==LIST.id?LIST.nom:slots().find(q=>q.id==v)?.code)||'otra ruta';
+ [...grupos.values()].slice(0,40).forEach(g=>o.push('A mano: '+nw(g.w)+', '+que(g.v)+', '+g.d.slice(0,6).map(fc).join(' · ')+(g.d.length>6?' y '+(g.d.length-6)+' días más':'')));
+ if(grupos.size>40)o.push('A mano: y '+(grupos.size-40)+' cambios más');
  const fd=q=>Object.entries(q.desp||{}).flatMap(([f,l])=>l.map(d=>({...d,f})));
  dif(fd(a),fd(b),x=>x.f+x.i,x=>x.n+', '+fc(x.f),'Desplazado añadido: ','Desplazado quitado: ');
  dif(a.veh||[],b.veh||[],x=>[x.k,x.v,x.de,x.a].join('|'),x=>x.k.split('|')[1]+' con '+x.v+', '+rg(x),'Vehículo de sustitución: ','Sustitución quitada: ');
@@ -1327,8 +1331,22 @@ function cambios(a,b){const o=[],nw=id=>conMat(b.w.find(t=>t.id==id)||a.w.find(t
  Object.keys(b.vehFijo||{}).forEach(k=>{if((a.vehFijo||{})[k]!==b.vehFijo[k])o.push('Vehículo fijo de '+k.split('|')[1]+': '+(b.vehFijo[k]||'ninguno'))});
  if((a.repAuto!==false)!=(b.repAuto!==false))o.push('Reparto '+(b.repAuto!==false?'automático':'manual'));
  return o.length>15?['Cambios múltiples ('+o.length+')']:o}
-V.log=()=>{const l=(S.log||[]).slice().reverse();
- return `<h2>Registro de cambios</h2><p class="ayuda">Los últimos cambios hechos en la web, con fecha y hora. No guarda quién los hizo, porque todos entran con la misma contraseña.</p>`+(l.length?`<div class="wrap libre"><table>${l.map(x=>`<tr><td style="white-space:nowrap">${new Date(x.t).toLocaleString('es-ES',{dateStyle:'short',timeStyle:'short'})}</td><td style="text-align:left">${esc(x.m)}</td></tr>`).join('')}</table></div>`:'<div class="card">Todavía no hay cambios registrados.</div>')};
+// Registro de cambios: por días, con colores por tipo y buscador
+let logQ='',logT='';
+const LOGT={aus:['Ausencias','#2f7dc4','🌴'],mano:['A mano','#b7791f','✏️'],per:['Trabajadores','#6b4fa3','👤'],otro:['Rutas y otros','#2f6b2f','🚛']};
+const logTipo=m=>/^Ausencia (añadida|quitada)/.test(m)?'aus':/^(A mano|Cambios a mano|Voluntario)/.test(m)?'mano':/^Trabajador|: cambia /.test(m)?'per':'otro';
+function logFiltra(){const q=sinAc(logQ).trim().split(/\s+/);let n=0;
+ main.querySelectorAll('.lg-i').forEach(e=>{const ok=(!logT||e.dataset.t==logT)&&q.every(p=>sinAc(e.textContent).includes(p));e.hidden=!ok;n+=ok});
+ main.querySelectorAll('.lg-d').forEach(d=>d.hidden=!d.querySelector('.lg-i:not([hidden])'));
+ main.querySelectorAll('[data-f]').forEach(b=>b.classList.toggle('on',b.dataset.f==logT));
+ const v=gid('lg-nada');if(v)v.hidden=n>0}
+V.log=()=>{const l=(S.log||[]).slice().reverse(),dias=new Map,hoy=new Date().toDateString(),ayer=new Date(Date.now()-864e5).toDateString();
+ l.forEach(x=>{const k=new Date(x.t).toDateString();(dias.get(k)||dias.set(k,[]).get(k)).push(x)});
+ const item=x=>{const t=logTipo(x.m),i=x.m.indexOf(': '),quitado=/quitad[ao]:/.test(x.m),nuevo=/añadid[ao]:|apuntado:/.test(x.m),cab=i>0?x.m.slice(0,i):'',resto=i>0?x.m.slice(i+2):x.m;
+  const persona=/: cambia /.test(x.m);
+  return `<div class="lg-i" data-t="${t}" style="--c:${LOGT[t][1]}"><span class="lg-ic" aria-hidden="true">${LOGT[t][2]}</span><div><small class="${quitado?'q':nuevo?'n':''}">${esc(persona?'Ficha cambiada':cab)}</small><b>${esc(persona?x.m:resto)}</b></div><time>${new Date(x.t).toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})}</time></div>`};
+ setTimeout(logFiltra);
+ return `<h2>Registro de cambios</h2><p class="ayuda">Los últimos cambios hechos en la web. No guarda quién los hizo, porque todos entran con la misma contraseña.</p>`+(l.length?`<div class="bar"><input id="lg-q" placeholder="Buscar nombre, matrícula o fecha…" aria-label="Buscar en los cambios" value="${esc(logQ).replace(/"/g,'&quot;')}" oninput="logQ=this.value;logFiltra()" style="min-width:280px;padding:9px 12px">${[['','Todo'],...Object.entries(LOGT).map(([k,v])=>[k,v[2]+' '+v[0]])].map(([k,n])=>`<button data-f="${k}" onclick="logT='${k}';logFiltra()">${n}</button>`).join('')}</div><p id="lg-nada" class="card" hidden>No hay cambios que coincidan.</p>`+[...dias].map(([k,x])=>`<section class="lg-d"><h3>${k==hoy?'Hoy':k==ayer?'Ayer':new Date(x[0].t).toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'})}<span>${x.length} ${x.length==1?'cambio':'cambios'}</span></h3>${x.map(item).join('')}</section>`).join(''):'<div class="card">Todavía no hay cambios registrados.</div>')};
 // Festivos editables
 V.fest=()=>{const l=[...S.fest].sort();
  return `<h2>Festivos</h2><p class="ayuda">Días sin servicio de diario. Al añadir o quitar uno se recalculan los descansos de esa semana. Los días ya pasados no cambian.</p><div class="bar"><input type="date" id="nf" aria-label="Fecha del festivo"><button class="on" onclick="festAdd(nf.value)">Añadir festivo</button></div>`+(l.length?`<div class="wrap libre"><table>${l.map(f=>`<tr><td style="text-align:left">${esc(fl(f))}</td><td>${f<HOY?'<span class="mute">Pasado</span>':''}</td><td><button onclick="festQuitar('${f}')">Quitar</button></td></tr>`).join('')}</table></div>`:'<div class="card">No hay festivos.</div>')};
@@ -1560,21 +1578,21 @@ input[type=date]::-webkit-calendar-picker-indicator{width:1.2em;height:1.2em;mar
 <style>.btrab{position:fixed;z-index:1000;display:flex;flex-direction:column;background:#fff;color:#111;border:1px solid #555;border-radius:8px;padding:8px;box-shadow:0 8px 24px #0004;box-sizing:border-box;text-align:left}.btrab input{font:inherit;padding:8px;width:100%;box-sizing:border-box;flex:none}.btrab>div{overflow:auto;margin-top:6px}.btrab button{display:block;width:100%;text-align:left;border:0;background:none;color:#111;padding:8px 10px}.btrab button.act,.btrab button:hover{background:#dcecf8}.btrab small{display:block;font-weight:800;padding:6px 4px 2px}@media print{.btrab{display:none}}</style>
 <style>
 @keyframes pulsoFalta{50%{box-shadow:inset 0 0 0 3px #c62828,0 0 0 4px #c6282833}}
-.chip.mal,.estado.mal,td.falta:not(:empty),.row>.pill.F{animation:pulsoFalta 1.6s ease-in-out infinite}
-.fiesta{position:fixed;left:0;bottom:8vh;z-index:2000;pointer-events:none;animation:barre 3.2s linear forwards;text-align:center;width:220px}
-.fiesta b{display:inline-block;background:#2f6b2f;color:#fff;border-radius:20px;padding:6px 16px;margin-bottom:6px;white-space:nowrap}
-.fiesta svg{display:block;margin:auto}.fiesta .rueda{transform-box:fill-box;transform-origin:center;animation:gira .5s linear infinite}
+.chip.mal,.estado.mal,td.falta:not(:empty),.row>.pill.F{animation:pulsoFalta 1.2s ease-in-out 2}
+.pasabarredora{position:fixed;left:0;bottom:8vh;z-index:2000;pointer-events:none;animation:barre 3.2s linear forwards;text-align:center;width:220px}
+.pasabarredora b{display:inline-block;background:#2f6b2f;color:#fff;border-radius:20px;padding:6px 16px;margin-bottom:6px;white-space:nowrap}
+.pasabarredora svg{display:block;margin:auto}.pasabarredora .rueda{transform-box:fill-box;transform-origin:center;animation:gira .5s linear infinite}
 @keyframes barre{from{transform:translateX(-240px)}to{transform:translateX(100vw)}}
 @keyframes gira{to{transform:rotate(360deg)}}
-@media (prefers-reduced-motion:reduce){.chip.mal,.estado.mal,td.falta:not(:empty),.row>.pill.F,.fiesta,.fiesta .rueda{animation:none}.fiesta{left:calc(50% - 110px)}}
-@media print{.fiesta{display:none}.chip.mal,.estado.mal,td.falta:not(:empty),.row>.pill.F{animation:none}}
+@media (prefers-reduced-motion:reduce){.chip.mal,.estado.mal,td.falta:not(:empty),.row>.pill.F,.pasabarredora,.pasabarredora .rueda{animation:none}.pasabarredora{left:calc(50% - 110px)}}
+@media print{.pasabarredora{display:none}.chip.mal,.estado.mal,td.falta:not(:empty),.row>.pill.F{animation:none}}
 </style>
 <script>
 // Cuando un día que tenía puestos sin cubrir queda completo, pasa la barredora
 (()=>{
  const antes={},pinta=draw;
- function fiesta(f){if(document.querySelector('.fiesta'))return;
-  const d=document.createElement('div');d.className='fiesta';d.setAttribute('role','status');
+ function fiesta(f){if(document.querySelector('.pasabarredora'))return;
+  const d=document.createElement('div');d.className='pasabarredora';d.setAttribute('role','status');
   const rueda=x=>`<g class="rueda"><circle cx="${x}" cy="66" r="12" fill="#222"/><path d="M${x-8} 66h16M${x} 58v16" stroke="#ddd" stroke-width="3"/></g>`;
   d.innerHTML=`<b>✔ ${+f.slice(8)}/${+f.slice(5,7)}: ¡todo cubierto!</b><svg width="160" height="90" viewBox="0 0 160 90" aria-hidden="true"><path d="M20 30h70v32H20z" fill="#3f8f3f"/><path d="M90 20h32l18 24v18H90z" fill="#f2e600"/><path d="M98 27h21l12 17H98z" fill="#bfe3f7"/>${rueda(45)}${rueda(118)}<path d="M140 68l-8 16h26l-8-16z" fill="#8a6d3b"/></svg>`;
   (document.querySelector('dialog[open]')||document.body).append(d);setTimeout(()=>d.remove(),3300)}
@@ -1584,4 +1602,5 @@ input[type=date]::-webkit-calendar-picker-indicator{width:1.2em;height:1.2em;mar
   return r};
 })();
 </script>
+<style>.lg-d{max-width:1000px;margin:0 0 22px}.lg-d h3{display:flex;align-items:baseline;gap:12px;margin:0 0 8px;text-transform:capitalize}.lg-d h3 span{font-size:.75em;font-weight:400;color:#5b6258;text-transform:none}.lg-i{display:flex;align-items:center;gap:14px;background:#fff;color:#111;border:1px solid #dde0d8;border-left:5px solid var(--c);border-radius:10px;padding:10px 16px;margin-bottom:6px;box-shadow:0 1px 3px #0000000f}.lg-i[hidden],.lg-d[hidden]{display:none}.lg-ic{width:38px;height:38px;flex:none;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--c) 16%,#fff);font-size:18px}.lg-i div{flex:1;min-width:0}.lg-i small{display:block;color:var(--c);font-weight:700}.lg-i small.q{color:#b3261e}.lg-i small.n{color:#2f6b2f}.lg-i b{font-weight:500}.lg-i time{color:#5b6258;font-variant-numeric:tabular-nums}</style>
 </body></html>
