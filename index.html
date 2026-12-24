@@ -602,19 +602,32 @@ function mas(){const rest=claves().filter(k=>!bj().includes(k));
 function letra(d){fs=Math.max(14,Math.min(26,fs+d*2));try{localStorage.setItem('fs',fs)}catch(e){}document.documentElement.style.setProperty('--fs',fs+'px')}
 function salir(){location.reload()}
 function fijar(f,w,v){const m=S.man[f]=S.man[f]||{};
- if(DCK[v]&&m[w]=='DC'){S.eraDC=S.eraDC||{};(S.eraDC[f]=S.eraDC[f]||{})[w]=1}else if(!DCK[v]&&S.eraDC&&S.eraDC[f])delete S.eraDC[f][w];v?m[w]=v:delete m[w];delete S.hist[f]}
+ const tapa=AUS[v]&&v!='DC';if(tapa&&m[w]=='DC'){S.eraDC=S.eraDC||{};(S.eraDC[f]=S.eraDC[f]||{})[w]=1}else if(!tapa&&S.eraDC&&S.eraDC[f])delete S.eraDC[f][w];v?m[w]=v:delete m[w];delete S.hist[f]}
 // Mismo orden que la pestaña Rutas: por tipo y, dentro de cada tipo, por sector.
 const rutasOpc=()=>{const sl=slots();return Object.keys(TIPO).map(k=>{const l=S.rutas.filter(r=>r.t==k).sort(porSector);return l.length?`<optgroup label="${esc(TIPO[k][0])}">`+l.flatMap(r=>sl.filter(q=>q.id.startsWith(r.id+':'))).map(q=>opt(q.id,q.nom)).join('')+'</optgroup>':''}).join('')};
+// Borrar en la vista Mes: si era una ausencia (o un domingo o festivo), la casilla vuelve a como estaba
+// (morado si es domingo o festivo, DC si le tocaba descanso). Si era una ruta o un DC, se queda vacía.
+// Al borrar otra vez una casilla vacía, también se recupera.
+function borrarCasilla(w,f){cacheC={};const t=S.w.find(t=>t.id==w),v=vacAdj(t,f,calc(f)[w]||''),
+  ausencia=(AUS[v]&&v!='DC')||['DCV','DCE','DCA'].includes(v),vacia=S.man[f]&&S.man[f][w]=='-';
+ if(!ausencia&&!vacia&&!cerr(f))return fijar(f,w,'-');
+ S.aus=S.aus.flatMap(a=>{if(a.w!=w||a.t=='DC'||a.de>f||a.a<f)return [a];
+  return [...(a.de<f?[{...a,a:add(f,-1)}]:[]),...(a.a>f?[{...a,de:add(f,1)}]:[])]});
+ const antes=eraDC(t,f);if(S.man[f])delete S.man[f][w];
+ // Días pasados: se cambia solo a esta persona, sin recalcular al resto
+ if(S.hist[f]){const x=cerr(f)?(D(f).getUTCDay()?'FE':'D'):teniaDC(t,f)?'DC':'';x?S.hist[f][w]=x:delete S.hist[f][w]}
+ else if(antes&&!libra(t,f))(S.man[f]=S.man[f]||{})[w]='DC';
+ if(S.eraDC&&S.eraDC[f])delete S.eraDC[f][w];cacheC={}}
 function editar(w,f){const t=S.w.find(t=>t.id==w);
  dlg.innerHTML=`<p><b>${esc(conMat(t))}</b><br>${esc(fl(f))}</p><select id="sel">${opt('','Automático (lo decide la web)')}${opt('-','Vacía (borrar la casilla)')}${opt('T','Trabaja (quitar el descanso de este día)')}${Object.entries(AUS).map(([k,l])=>opt(k,l)).join('')}${opt(LIST.id,'Listera')}${rutasOpc()}</select><h3>Poner también estos días</h3>${siguientes(f).map(x=>`<label style="font-weight:400;display:block;margin:6px 0"><input type="checkbox" class="rpm" value="${x}"> ${esc(fl(x))}</label>`).join('')}<p><button type="button" onclick="dlg.querySelectorAll('.rpm').forEach(c=>c.checked=true)">Marcar todos</button></p><button id="ok" class="on">Guardar</button> <button class="peligro" onclick="sel.value='-';ok.click()">Borrar casilla</button> <button onclick="dlg.close()">Cancelar</button>`;
  ok.onclick=()=>{const v=sel.value;const r=calc(f);
   if(v.includes(':'))S.w.forEach(o=>{if(o.id!=w&&r[o.id]==v)fijar(f,o.id,v)});
-  const l=[...dlg.querySelectorAll('.rpm:checked')].map(c=>c.value);marca={w,f};fijar(f,w,v);save();dlg.close();draw();copiarM(w,v,l)};
+  const l=[...dlg.querySelectorAll('.rpm:checked')].map(c=>c.value);marca={w,f};v=='-'?borrarCasilla(w,f):fijar(f,w,v);save();dlg.close();draw();copiarM(w,v,l)};
   const a=calc(f)[w];if([...sel.options].some(o=>o.value==a))sel.value=a;dlg.showModal()}
 const siguientes=f=>{const l=[];for(let x=add(f,1),i=0;l.length<6&&i<20;x=add(x,1),i++)if(!cerr(x))l.push(x);return l};
 function copiarM(w,v,fechas){if(LECTOR||!fechas.length)return;
  if(v.includes(':'))return copiarA(v,w,fechas);
- cambio(()=>fechas.forEach(f=>{if(!cerr(f))fijar(f,w,v)}))}
+ cambio(()=>fechas.forEach(f=>{if(!cerr(f))v=='-'?borrarCasilla(w,f):fijar(f,w,v)}))}
 function congelaAuto(f,r,exc){const k=(S.keep=S.keep||{})[f]=S.keep[f]||{};exc.forEach(x=>delete k[x]);
  S.w.forEach(t=>{const v=r[t.id];if(v&&v.includes(':')&&!exc.includes(t.id)&&origen(f,t,v)=='auto')k[t.id]=v});if(!Object.keys(k).length)delete S.keep[f]}
 function asignarF(f,s,w){ponerEn(f,s,w);save();draw()}
@@ -1449,7 +1462,7 @@ function sHacer(q){const R=sRect();if(LECTOR||!R.length||(q=='pegar'&&!sCopia))r
  // Al pegar en una sola casilla se pega todo el bloque copiado
  let D2=R;if(q=='pegar'&&R.flat().length==1)D2=sFilas().slice(sA[0],sA[0]+sCopia.length).map(f=>f.slice(sA[1],sA[1]+sCopia[0].length));
  D2.forEach((fila,i)=>fila.forEach((td,j)=>{const f=td.dataset.f,w=td.dataset.mw;
-  if(q=='borrar')return fijar(f,w,'-');
+  if(q=='borrar')return borrarCasilla(w,f);
   if(cerr(f)||(q=='rellenar'&&!j))return;
   const v=q=='rellenar'?vals[i]:sCopia[i%sCopia.length][j%sCopia[0].length];
   if(v=='D'||v=='FE')return;cacheC={};
