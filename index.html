@@ -1578,7 +1578,7 @@ input[type=date]::-webkit-calendar-picker-indicator{width:1.2em;height:1.2em;mar
 <style>.btrab{position:fixed;z-index:1000;display:flex;flex-direction:column;background:#fff;color:#111;border:1px solid #555;border-radius:8px;padding:8px;box-shadow:0 8px 24px #0004;box-sizing:border-box;text-align:left}.btrab input{font:inherit;padding:8px;width:100%;box-sizing:border-box;flex:none}.btrab>div{overflow:auto;margin-top:6px}.btrab button{display:block;width:100%;text-align:left;border:0;background:none;color:#111;padding:8px 10px}.btrab button.act,.btrab button:hover{background:#dcecf8}.btrab small{display:block;font-weight:800;padding:6px 4px 2px}@media print{.btrab{display:none}}</style>
 <style>
 @keyframes pulsoFalta{50%{box-shadow:inset 0 0 0 3px #c62828,0 0 0 4px #c6282833}}
-body.pulsa :is(.chip.mal,.estado.mal,td.falta:not(:empty),.row>.pill.F){animation:pulsoFalta 1.2s ease-in-out 2}
+body.pulsa :is(.chip.mal,.estado.mal,td.falta:not(:empty),.row>.pill.F){animation:pulsoFalta 1.2s ease-in-out 1}
 .pasabarredora{position:fixed;inset:auto auto 8vh 0;margin:0;padding:0;border:0;background:none;overflow:visible;z-index:2000;pointer-events:none;animation:barre 3.2s linear forwards;text-align:center;width:220px}
 .pasabarredora b{display:inline-block;background:#2f6b2f;color:#fff;border-radius:20px;padding:6px 16px;margin-bottom:6px;white-space:nowrap}
 .pasabarredora svg{display:block;margin:auto}.pasabarredora .rueda{transform-box:fill-box;transform-origin:center;animation:gira .5s linear infinite}
@@ -1590,7 +1590,7 @@ body.pulsa :is(.chip.mal,.estado.mal,td.falta:not(:empty),.row>.pill.F){animatio
 <script>
 // Cuando un día que tenía puestos sin cubrir queda completo, pasa la barredora
 (()=>{
- const antes={},pinta=draw;let ultimaVista;
+ const antes={},hoja={},pinta=draw;let ultimaVista;
  function fiesta(f){if(document.querySelector('.pasabarredora'))return;
   const d=document.createElement('div');d.className='pasabarredora';d.setAttribute('role','status');
   const rueda=x=>`<g class="rueda"><circle cx="${x}" cy="66" r="12" fill="#222"/><path d="M${x-8} 66h16M${x} 58v16" stroke="#ddd" stroke-width="3"/></g>`;
@@ -1600,7 +1600,9 @@ body.pulsa :is(.chip.mal,.estado.mal,td.falta:not(:empty),.row>.pill.F){animatio
  draw=function(){const r=pinta.apply(this,arguments);
   // El parpadeo rojo solo al entrar en una pestaña, no al apuntar cosas dentro de ella
   document.body.classList.toggle('pulsa',vista!==ultimaVista);ultimaVista=vista;
-  try{if(S)new Set([HOY,dia,...dias()]).forEach(f=>{if(f<HOY||cerr(f))return;const i=inf(f),n=i.falt.length+i.dup.length;
+  try{if(S)// En Servicio manda la hoja: completo cuando no queda ninguna casilla roja (cualquier fecha)
+   if(vista=='srv'){const n=main.querySelectorAll('.fs td.roja').length;if(hoja[dia]>0&&!n&&!cerr(dia))fiesta(dia);hoja[dia]=n;return r}
+   new Set([HOY,dia,...dias()]).forEach(f=>{if((f<HOY&&f!=dia)||cerr(f))return;const i=inf(f),n=i.falt.length+i.dup.length;
    if(antes[f]>0&&!n)fiesta(f);antes[f]=n})}catch(e){}
   return r};
 })();
