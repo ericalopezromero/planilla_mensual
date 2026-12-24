@@ -141,7 +141,7 @@ button.peligro:disabled{opacity:.4;cursor:not-allowed;background:#fff;color:#b32
 .mute{color:var(--mute);font-size:.9em}
 .cl{margin-top:10px;font-size:.9em}.cl>div{margin-top:8px;padding:4px 0 4px 8px;border-left:4px solid var(--line)}.cl>.hoyg{border-left-color:var(--yellow);background:#fffbe6}
 .hoy2{background:var(--ink);color:#fff;border-radius:4px;padding:1px 7px;font-size:.75em;margin-left:6px}
-.fq label{display:block;margin:12px 0 4px;font-weight:600}.fq .campo{width:100%;font:inherit}
+.fq label{display:block;margin:12px 0 4px;font-weight:600}.fq .campo{display:block;width:100%;font:inherit;margin-top:4px}
 #hojadia{display:none}
 .fq.lote{width:min(960px,92vw)}
 .lrow{display:grid;grid-template-columns:2fr 1.3fr 1fr 1fr auto;gap:6px;margin-bottom:6px;align-items:center}.lrow select,.lrow input{width:100%;min-width:0}.lh{color:var(--mute);font-size:.85em}
@@ -892,11 +892,11 @@ function marcarPlanos(){planos().then(()=>document.querySelectorAll('[data-pl]')
 // Fila: sector|ruta|vehículo|frecuencia (vacía = L a S)
 const HS=[[
 ['Barrido mecánico / mixto (ligeras)','1|BL1-1','1|BL2-1','2|BL1-2','2|BL2-2','11|BL1-11','12/A|BL1-12A|920'],
-['Barrido mecánico / mixto (pesadas)','11|BP1-11','12/A|BP1-12A|912','12/A|BP2-12A|975','12/A|BP3-12A|981','12/B|BP1-12B|977+526','12/B|BP2-12B|979+R45','12/B|BP3-12B|896+R46','12/B|BP4-12B (T.A.)','12/B|BP5-12B','12/B|BP6-12B (T.A.)','12/B|BP7-12B (T.A.)'],
-['Baldeo','12/A|BALD1-12A||L/X/V','12/B|BALD1-12B||M/J/S'],
+['Barrido mecánico / mixto (pesadas)','11|BP1-11','12/A|BP1-12A|912','12/A|BP2-12A|975','12/A|BP3-12A|981','12/B|BP1-12B|977+526','12/B|BP2-12B|979+R45','12/B|BP3-12B|896+R46','12/B|BP4-12B (T.A.)','12/B|BP5-12B|910','12/B|BP6-12B (T.A.)','12/B|BP7-12B (T.A.)'],
+['Baldeo','12/A|BALD1-12A|989|L/X/V','12/B|BALD1-12B|680|M/J/S'],
 ['Equipo a presión','12 A/B|EP-1|994','12 B|EP-1 (T.A.)'],
-['Servicio vaciado papeleras (SVP)','12/A|SVP1','12/A|SVP2/R-6','12/A|SVP3/R-5','12/B|SVP1','12/B|SVP2'],
-['Polivalente','12 A/B|POLIVAL.'],
+['Servicio vaciado papeleras (SVP)','12/A|SVP1|R-058','12/A|SVP2/R-6|R-035','12/A|SVP3/R-5|780','12/B|SVP1|796','12/B|SVP2|795'],
+['Polivalente','12 A/B|POLIVAL.|723'],
 ['Servicios generales','12/A|C-1||M/J/S','12/B|C-1||L/X/V','12/B|C-2','12/A|TRASTOS-1|903|L/X/V','12/B|TRASTOS-1||M/J/S']],[
 ['Barrido manual',...[1,2,3,4].map(n=>`12/A|R-${n}|${n==2?606:''}`),...[1,2,3,4,5,6,7,8,9].map(n=>`12/B|R-${n}${n==9?' Muro (T.A.)':''}|${{6:665,7:'R039',8:667}[n]||''}`)],
 ['Varios','|Formació','|Rev. médica','|Varios 1','|Varios 2','|Varios 3','|Listero'],
@@ -936,6 +936,7 @@ const enFila=(f,r,k,nom,ru)=>act().filter(t=>{const v=r[t.id]||'';return v=='H:'
 function rojas(f,r,ru,fr){if(!ru||cerr(f)||(fr&&!fr.replace(/\s/g,'').split('/').includes(DN[D(f).getUTCDay()])))return [];
  return faltan(r,slots(f).filter(q=>enR(ru,q.id)),f).map(q=>[5,3,1][q.req])}
 const vehSub=(k,f)=>(S.veh||[]).filter(x=>x.k==k&&x.de<=f&&f<=x.a).pop();
+const vehFijo=(k,def)=>S.vehFijo&&k in S.vehFijo?S.vehFijo[k]:def||'';
 const JEFES=['2210','4627','4420'];
 const jefes=()=>S.jefes||JEFES.map(m=>({m,n:''}));
 const jefesServ=f=>jefes().filter(j=>j.m&&!act().some(t=>String(t.mat||'').trim()==j.m)&&!(S.ausJ||[]).some(x=>x.j==j.m&&x.de<=f&&f<=x.a));
@@ -953,7 +954,7 @@ function vServicio(){const f=dia,c=cerr(f),res=c?{}:calc(f),usados=new Set;
    // En la tabla derecha PEL P se reparte en dos casillas; el rojo queda solo en la primera si falta alguien
    const pel2=`<td${ed?` style="cursor:pointer" onclick="srvCelda('${k}',5)"`:''}>${cel[5].filter((v,i)=>i%2).join('<br>')}</td>`;
    const cls=[ft?'ft':'',sep?'sep':''].join(' ').trim();
-   return `<tr${cls?` class="${cls}"`:''}>${sec?`<td>S-${sec}</td>`:''}<td class="ru"${sec?'':' colspan="2"'}>${nom}${vinc}</td><td class="${sb?'vsub':''}"${LECTOR||!sec?'':` style="cursor:pointer" onclick="srvVeh('${k}','${veh||''}')"`}${sb?` title="Sustituye a ${veh||'—'}"`:''}>${esc(sb?sb.v:veh||'')}</td><td>${ft?'Fuera de temporada':sec||nom=='Listero'?fr||'L/M/X/J/V/S':''}</td>${cel.map((v,n)=>td(dos&&n==5?v.filter((x,i)=>!(i%2)):v,n)).join('')}${dos?pel2:''}</tr>`};
+   return `<tr${cls?` class="${cls}"`:''}>${sec?`<td>S-${sec}</td>`:''}<td class="ru"${sec?'':' colspan="2"'}>${nom}${vinc}</td><td class="${sb?'vsub':''}"${LECTOR||!sec?'':` style="cursor:pointer" onclick="srvVeh('${k}','${veh||''}')"`}${sb?` title="Sustituye a ${esc(vehFijo(k,veh)||'—')}"`:''}>${esc(sb?sb.v:vehFijo(k,veh))}</td><td>${ft?'Fuera de temporada':sec||nom=='Listero'?fr||'L/M/X/J/V/S':''}</td>${cel.map((v,n)=>td(dos&&n==5?v.filter((x,i)=>!(i%2)):v,n)).join('')}${dos?pel2:''}</tr>`};
  const HUECOS={'12/A|R-4':1,'12/B|R-9':2},hueco='<tr>'+'<td>&nbsp;</td>'.repeat(4)+[0,1,2,3,4,5,6].map(n=>`<td class="${n%2||n==6?'':'d'}"></td>`).join('')+'</tr>';
   const cab=dos=>'<tr><th>Sector</th><th>Ruta</th><th>Veh.</th><th>Frecuencia</th>'+['C.1/CR1ª D','C.1ª/C.R.1ª P','CR2ª D','CR2ª P','PEL D','PEL P'].map(h=>`<th${dos&&h=='PEL P'?' colspan="2" style="width:22%"':''}>${h}</th>`).join('')+'</tr>';
   const cols=HS.map((col,h)=>`<table>${cab(h)}${col.map(([t,...fs])=>`<tr><th class="sec" colspan="${h?11:10}">${t}</th></tr>`+fs.map((x,i)=>{const [sec,nom]=x.split('|');return fila(x,h,i&&sec!=fs[i-1].split('|')[0])+(h?hueco.repeat(HUECOS[sec+'|'+nom.split(' ')[0]]||0):'')}).join('')).join('')}</table>`);
@@ -1010,7 +1011,7 @@ async function guardaFiel(bytes,wb,nombre,retoques){
  // Los totales de ligeras tienen que contar también la fila 12. Se borran los resultados antiguos para que Excel recalcule.
  tags(x,'f').forEach(f=>{f.textContent=f.textContent.replace(/([E-J])7:\1(11)\b/g,'$17:$112');[...f.parentNode.children].forEach(e=>{if(e.localName=='v')e.remove()})});
  const lib=await lee('xl/workbook.xml');let cp=tags(lib,'calcPr')[0];if(!cp){cp=nuevo(lib,'calcPr');lib.documentElement.appendChild(cp)}cp.setAttribute('fullCalcOnLoad','1');
- if(retoques)retoques({x,st,celdas,nuevo,tags,anade,xfs,lista});
+ if(retoques)retoques({x,st,celdas,nuevo,tags,anade,xfs,lista,lib});
  const txt=d=>new XMLSerializer().serializeToString(d);
  zip.file(hoja,txt(x));zip.file('xl/styles.xml',txt(st));zip.file('xl/workbook.xml',txt(lib));
  const blob=new Blob([await zip.generateAsync({type:'uint8array',compression:'DEFLATE'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
@@ -1045,7 +1046,7 @@ async function excelSrv(){if(!window.ExcelJS)return alert('Hace falta internet. 
      pinta('W'+fila,q.some((t,i)=>i%2&&conduce(t,r[t.id],f)),false,fondo('W',h),w.length)}
     pon(L+fila,v);
     pinta(L+fila,q.some(t=>conduce(t,r[t.id],f)),rj.includes(p),bases[p],ws.getCell(L+fila).value!=null)});
-   if(sb)ws.getCell((h?'O':'C')+fila).value=num(sb.v);
+   const ve=sb?sb.v:vehFijo(k,veh);if(sec&&(ve||S.vehFijo&&k in S.vehFijo))ws.getCell((h?'O':'C')+fila).value=ve?num(ve):null;
     // La plantilla trae los días antiguos de trastos
     if(nom.startsWith('TRASTOS'))ws.getCell((h?'P':'D')+fila).value=fr;
    if(fueraT(nom,f))ws.getCell((h?'P':'D')+fila).value='Fuera de temporada'})});
@@ -1074,7 +1075,9 @@ async function excelSrv(){if(!window.ExcelJS)return alert('Hace falta internet. 
  if(sinCol.size)alert('En la plantilla no encuentro la columna '+[...sinCol].join(', ')+' Apúntalo a mano en el Excel.');
   const enServ=c?0:act().filter(t=>String(r[t.id]||'').includes(':')).length+despDia(f).length+jefesServ(f).length,
   ausentes=c?0:act().filter(t=>AUS[motSrv(t,f,r)]).length+ausJ(f).filter(x=>!act().some(t=>String(t.mat||'').trim()==x.j)).length;
- return guardaFiel(bytes,wb,`servicio_${f.split('-').reverse().join('-')}.xlsx`,({x,st,celdas,nuevo,tags,anade,xfs,lista})=>{
+ return guardaFiel(bytes,wb,`servicio_${f.split('-').reverse().join('-')}.xlsx`,({x,st,celdas,nuevo,tags,anade,xfs,lista,lib})=>{
+  // Impresión: la hoja de servicio y, en otra página, los bloques de ausencias
+  tags(lib,'definedName').filter(e=>e.getAttribute('name')=='_xlnm.Print_Area').forEach(e=>{const h=e.textContent.split('!')[0];e.textContent=`${h}!$A$1:$W$54,${h}!$A$56:$W$122`});
   // Se cambia el contenido de la fórmula (no se quita) para que Excel no pida reparar el archivo
   [['T52',enServ],['T53',ausentes],['T54',totPlantilla()]].forEach(([a,v])=>{const e=celdas.get(a),fx=e&&tags(e,'f')[0];if(!fx)return;
    [...fx.attributes].forEach(t=>fx.removeAttribute(t.name));fx.textContent=String(v)});
@@ -1112,14 +1115,16 @@ function srvGuardar(k,n){if(LECTOR)return;const w=gid('sv_w').value,d=corta(gid(
 function srvQuitar(w){if(LECTOR)return;const v=calc(dia)[w]||'';congelar();
  if(v.startsWith('H:'))fijar(dia,w,'');else ponerEn(dia,v,'');if(S.colDia&&S.colDia[dia])delete S.colDia[dia][w];save();dlg.close();draw()}
 function srvQuitarD(i){if(LECTOR)return;congelar();S.desp[dia]=despDia(dia).filter(d=>d.i!=i);delete S.hist[dia];save();dlg.close();draw()}
-function srvVeh(k,fijo){if(LECTOR)return;const sb=vehSub(k,dia);
- fq(`<h2>${esc(k.split('|')[1])}: vehículo</h2><p>Vehículo fijo: <b>${esc(fijo)||'—'}</b></p>
- <label>Vehículo de sustitución<input id="vv" class="campo" autocomplete="off" value="${esc(sb?sb.v:'')}"></label>
- <label>Desde<input type="date" id="vd" class="campo" value="${sb?sb.de:dia}"></label><label>Hasta<input type="date" id="vh" class="campo" value="${sb?sb.a:dia}"></label>
- <p><button class="on" onclick="guardarVeh('${k}')">Guardar</button> ${sb?`<button onclick="quitarVeh('${k}')">Volver al fijo</button> `:''}<button onclick="dlg.close()">Cancelar</button></p>`)}
-function guardarVeh(k){if(LECTOR)return;const v=gid('vv').value.trim(),de=gid('vd').value,a=gid('vh').value,sb=vehSub(k,dia);
- if(!v)return alert('Escribe el número del vehículo de sustitución.');if(!de||!a||a<de)return alert('Revisa las fechas.');
- S.veh=(S.veh||[]).filter(x=>x!==sb);S.veh.push({k,v,de,a});save();dlg.close();draw()}
+function srvVeh(k,def){if(LECTOR)return;const sb=vehSub(k,dia);
+ fq(`<h2>${esc(k.split('|')[1])}: vehículo</h2>
+ <label>Vehículo fijo<input id="vf" class="campo" autocomplete="off" value="${esc(vehFijo(k,def))}"></label>
+ <label>Vehículo de sustitución (opcional)<input id="vv" class="campo" autocomplete="off" value="${esc(sb?sb.v:'')}"></label>
+ <label>Sustitución desde<input type="date" id="vd" class="campo" value="${sb?sb.de:dia}"></label><label>Sustitución hasta<input type="date" id="vh" class="campo" value="${sb?sb.a:dia}"></label>
+ <p><button class="on" onclick="guardarVeh('${k}','${def}')">Guardar</button> ${sb?`<button onclick="quitarVeh('${k}')">Quitar sustitución</button> `:''}<button onclick="dlg.close()">Cancelar</button></p>`)}
+function guardarVeh(k,def){if(LECTOR)return;const fijo=gid('vf').value.trim(),v=gid('vv').value.trim(),de=gid('vd').value,a=gid('vh').value,sb=vehSub(k,dia);
+ if(v&&(!de||!a||a<de))return alert('Revisa las fechas.');
+ if(fijo!=vehFijo(k,def))(S.vehFijo=S.vehFijo||{})[k]=fijo;
+ S.veh=(S.veh||[]).filter(x=>x!==sb);if(v)S.veh.push({k,v,de,a});save();dlg.close();draw()}
 function quitarVeh(k){if(LECTOR)return;const sb=vehSub(k,dia);S.veh=(S.veh||[]).filter(x=>x!==sb);save();dlg.close();draw()}
 const ausJ=f=>(S.ausJ||[]).filter(x=>x.de<=f&&f<=x.a);
 function srvAusJ(m){if(LECTOR)return;const aqui=ausJ(dia).filter(x=>x.t==m);
@@ -1295,6 +1300,7 @@ function cambios(a,b){const o=[],nw=id=>conMat(b.w.find(t=>t.id==id)||a.w.find(t
  dif(fd(a),fd(b),x=>x.f+x.i,x=>x.n+', '+fc(x.f),'Desplazado añadido: ','Desplazado quitado: ');
  dif(a.veh||[],b.veh||[],x=>[x.k,x.v,x.de,x.a].join('|'),x=>x.k.split('|')[1]+' con '+x.v+', '+rg(x),'Vehículo de sustitución: ','Sustitución quitada: ');
  dif(a.ausJ||[],b.ausJ||[],x=>x.i,x=>x.j+', '+(AUS[x.t]||x.t)+', '+rg(x),'Ausencia de jefe añadida: ','Ausencia de jefe quitada: ');
+ Object.keys(b.vehFijo||{}).forEach(k=>{if((a.vehFijo||{})[k]!==b.vehFijo[k])o.push('Vehículo fijo de '+k.split('|')[1]+': '+(b.vehFijo[k]||'ninguno'))});
  if((a.repAuto!==false)!=(b.repAuto!==false))o.push('Reparto '+(b.repAuto!==false?'automático':'manual'));
  return o.length>15?['Cambios múltiples ('+o.length+')']:o}
 V.log=()=>{const l=(S.log||[]).slice().reverse();
