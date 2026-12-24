@@ -1579,10 +1579,10 @@ input[type=date]::-webkit-calendar-picker-indicator{width:1.2em;height:1.2em;mar
 <style>
 @keyframes pulsoFalta{50%{box-shadow:inset 0 0 0 3px #c62828,0 0 0 4px #c6282833}}
 body.pulsa :is(.chip.mal,.estado.mal,td.falta:not(:empty),.row>.pill.F){animation:pulsoFalta 1.2s ease-in-out 1}
-.pasabarredora{position:fixed;inset:auto auto 8vh 0;margin:0;padding:0;border:0;background:none;overflow:visible;z-index:2000;pointer-events:none;animation:barre 3.2s linear forwards;text-align:center;width:220px}
+.pasabarredora{position:fixed;inset:auto auto 8vh 0;margin:0;padding:0;border:0;background:none;overflow:visible;z-index:2000;pointer-events:none;animation:barre 6.5s linear forwards;text-align:center;width:220px}
 .pasabarredora b{display:inline-block;background:#2f6b2f;color:#fff;border-radius:20px;padding:6px 16px;margin-bottom:6px;white-space:nowrap}
 .pasabarredora svg{display:block;margin:auto}.pasabarredora .rueda{transform-box:fill-box;transform-origin:center;animation:gira .5s linear infinite}
-@keyframes barre{from{transform:translateX(-240px)}to{transform:translateX(100vw)}}
+@keyframes barre{0%{transform:translateX(-240px)}22%,78%{transform:translateX(calc(50vw - 110px))}100%{transform:translateX(100vw)}}
 @keyframes gira{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.chip.mal,.estado.mal,td.falta:not(:empty),.row>.pill.F,.pasabarredora,.pasabarredora .rueda{animation:none}.pasabarredora{left:calc(50% - 110px)}}
 @media print{.pasabarredora{display:none}.chip.mal,.estado.mal,td.falta:not(:empty),.row>.pill.F{animation:none}}
@@ -1596,7 +1596,7 @@ body.pulsa :is(.chip.mal,.estado.mal,td.falta:not(:empty),.row>.pill.F){animatio
   const rueda=x=>`<g class="rueda"><circle cx="${x}" cy="66" r="12" fill="#222"/><path d="M${x-8} 66h16M${x} 58v16" stroke="#ddd" stroke-width="3"/></g>`;
   d.innerHTML=`<b>✔ ${+f.slice(8)}/${+f.slice(5,7)}: ¡todo cubierto!</b><svg width="160" height="90" viewBox="0 0 160 90" aria-hidden="true"><path d="M20 30h70v32H20z" fill="#3f8f3f"/><path d="M90 20h32l18 24v18H90z" fill="#f2e600"/><path d="M98 27h21l12 17H98z" fill="#bfe3f7"/>${rueda(45)}${rueda(118)}<path d="M140 68l-8 16h26l-8-16z" fill="#8a6d3b"/></svg>`;
   // Capa superior: se ve aunque haya una ventana abierta o esta se cierre o cambie
-  d.popover='manual';document.body.append(d);setTimeout(()=>{try{d.showPopover()}catch(e){}},60);setTimeout(()=>d.remove(),3300)}
+  d.popover='manual';document.body.append(d);setTimeout(()=>{try{d.showPopover()}catch(e){}},60);setTimeout(()=>d.remove(),6700)}
  draw=function(){const r=pinta.apply(this,arguments);
   // El parpadeo rojo solo al entrar en una pestaña, no al apuntar cosas dentro de ella
   document.body.classList.toggle('pulsa',vista!==ultimaVista);ultimaVista=vista;
