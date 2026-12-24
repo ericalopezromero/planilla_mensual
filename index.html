@@ -1102,8 +1102,18 @@ function srvCelda(k,n){if(LECTOR)return;const [sec,nom]=k.split('|'),f=dia,r=cal
 // Puesto de la ruta que corresponde a la columna pulsada
 function srvPuesto(ru,n,r,w,f){const q=slots(f).filter(q=>enR(ru,q.id)),quiere=n<2?2:n<4?1:0,libre=q=>!Object.values(r).includes(q.id)&&!despEn(f,q.id).length;
  return q.find(q=>q.req==quiere&&r[w]==q.id)||q.find(q=>q.req==quiere&&libre(q))||q.find(q=>q.req==quiere)||q.find(q=>r[w]==q.id)||q.find(libre)||q[0]}
+// Dónde está ya puesta una persona ese día en la hoja de Servicio
+const COLS=['C.1 D','C.1 P','CR2 D','CR2 P','PEL D','PEL P'];
+function srvTxt(k,n){const [sec,nom]=k.split('|');return (sec?'S-'+sec+' · ':'')+nom+' ('+COLS[n]+')'}
+function srvDonde(w,f){const r=calc(f),v=r[w]||'';if(!v.includes(':'))return null;const t=S.w.find(t=>t.id==w);
+ for(const x of HS.flatMap(c=>c.flatMap(g=>g.slice(1)))){const [sec,nom]=x.split('|'),k=sec+'|'+nom;
+  if(enFila(f,r,k,nom,sec?srvRuta(sec,nom):null).some(o=>o.id==w)){const col=colFila(t,v,f);return {k,col,txt:srvTxt(k,col)}}}
+ const q=slots(f).find(q=>q.id==v);return q?{txt:q.nom}:null}
 function srvGuardar(k,n){if(LECTOR)return;const w=gid('sv_w').value,d=corta(gid('sv_d')?.value),t=S.w.find(t=>t.id==w);if(!t&&!d)return alert('Elige a alguien.');
- const [sec,nom]=k.split('|'),ru=sec?srvRuta(sec,nom):null,f=dia;congelar();
+ const [sec,nom]=k.split('|'),ru=sec?srvRuta(sec,nom):null,f=dia;
+ if(t){const ya=srvDonde(w,f);
+  if(ya&&!(ya.k==k&&ya.col==n)&&!confirm(conMat(t)+' ya está en otro servicio:\n\n'+ya.txt+'\n\nSi continúas, se quitará de ahí y pasará a:\n\n'+srvTxt(k,n)+'\n\n¿Continuar?'))return}
+ congelar();
  if(!t){const s=ru?srvPuesto(ru,n,calc(f),'',f):null;S.desp=S.desp||{};(S.desp[f]=S.desp[f]||[]).push({i:uid(),k,col:n,n:d,s:s?s.id:''});delete S.hist[f]}
  else{let v='H:'+k;
   if(nom=='Listero'){v=LIST.id;ponerEn(f,v,w)}
