@@ -580,7 +580,7 @@ function ajustar(){const w=main.querySelector('.wrap'),t=w&&w.querySelector('tab
 function verTodo(){todoMes=!todoMes;try{localStorage.setItem('todoMes',todoMes?'1':'0')}catch(e){}draw();if(todoMes){const w=main.querySelector('.wrap');scrollTo(0,w.getBoundingClientRect().top+scrollY-hd.offsetHeight-6)}}
 addEventListener('resize',()=>{if(vista=='mes'&&S)draw()})
 let vistaAnt='';
-function draw(){sQuitar();const igual=vista===vistaAnt,px=scrollX,py=scrollY,cajas=igual?[...main.querySelectorAll('.wrap')].map(e=>[e.scrollTop,e.scrollLeft]):[];
+function draw(){sQuitar();if(vista!='mes')sModo=false;const igual=vista===vistaAnt,px=scrollX,py=scrollY,cajas=igual?[...main.querySelectorAll('.wrap')].map(e=>[e.scrollTop,e.scrollLeft]):[];
  const ks=claves(),b=bj(),resto=ks.filter(k=>!b.includes(k));
  nav.innerHTML=GRUPOS.map(([t,l])=>{const q=l.filter(k=>ks.includes(k));return q.length?`<div class="ng"><span class="ngt">${t}</span><div class="ngb">`+q.map(k=>`<button class="${k==vista?'on':''}" onclick="ir('${k}')" title="${NAV[k][1]}">${NAV[k][0]} ${SH[k]||NAV[k][1]}</button>`).join('')+'</div></div>':''}).join('');
  tab.innerHTML=b.map(k=>`<button class="${k==vista?'on':''}" onclick="ir('${k}')"><span>${NAV[k][0]}</span>${k=='anual'?'Anual':NAV[k][1]}</button>`).join('')+(resto.length?`<button class="${b.includes(vista)?'':'on'}" onclick="mas()"><span>⋯</span>Más</button>`:'');
@@ -1447,16 +1447,17 @@ function notas(){if(!S)return alert('Primero entra con tu contraseña');tn.value
 function guardarNotas(){const t=tn.value.trim();if(t){S.notas=[...lista(),{f:new Date().toLocaleDateString('es-ES'),t}];save()}dn.close();draw()}
 function quitarNota(i){if(confirm('¿Borrar esta sugerencia?')){const l=lista();l.splice(i,1);S.notas=l;save();draw()}}
 // Selección de varias casillas en la vista Mes, como en Excel
-let sA=null,sB=null,sBaja=false,sNo=false,sCopia=null;
+let sA=null,sB=null,sBaja=false,sNo=false,sCopia=null,sModo=false; // sModo: hay algo copiado y se está eligiendo dónde pegarlo
 const sFilas=()=>[...main.querySelectorAll('tr[data-row]')].map(r=>[...r.querySelectorAll('td[data-mw]')]).filter(r=>r.length);
 const sPos=td=>{const F=sFilas(),r=F.findIndex(x=>x.includes(td));return r<0?null:[r,F[r].indexOf(td)]};
 function sRect(){if(!sA||!sB)return [];const [r1,r2]=[sA[0],sB[0]].sort((a,b)=>a-b),[c1,c2]=[sA[1],sB[1]].sort((a,b)=>a-b);return sFilas().slice(r1,r2+1).map(f=>f.slice(c1,c2+1))}
 function sQuitar(){sA=sB=null;main.querySelectorAll('td.sel').forEach(x=>x.classList.remove('sel'));document.getElementById('sbar')?.remove()}
+function sFin(){sModo=false;sQuitar()}
 function sPinta(){main.querySelectorAll('td.sel').forEach(x=>x.classList.remove('sel'));const R=sRect();R.flat().forEach(x=>x.classList.add('sel'));
  let b=document.getElementById('sbar');if(!b){b=document.createElement('div');b.id='sbar';document.body.appendChild(b)}
- b.innerHTML=`<b>${R.flat().length} casillas</b><button onclick="sHacer('borrar')">Borrar (Supr)</button><button onclick="sHacer('rellenar')" title="Repite la primera casilla de cada fila">Duplicar hacia la derecha</button><button onclick="sCopiar()">Copiar (Ctrl+C)</button>${sCopia?'<button onclick="sHacer(\'pegar\')">Pegar (Ctrl+V)</button>':''}<button onclick="sQuitar()">Cancelar</button>`}
+ b.innerHTML=sModo&&!R.length?`<b>Copiado. Pulsa la casilla donde quieres pegar (de cualquier trabajador)</b><button onclick="sFin()">Cancelar</button>`:`<b>${R.flat().length} casillas</b><button onclick="sHacer('borrar')">Borrar (Supr)</button><button onclick="sHacer('rellenar')" title="Repite la primera casilla de cada fila">Duplicar hacia la derecha</button><button onclick="sCopiar()">Copiar (Ctrl+C)</button>${sCopia?'<button onclick="sHacer(\'pegar\')">Pegar (Ctrl+V)</button>':''}<button onclick="sFin()">Cancelar</button>`}
 const sVal=td=>calc(td.dataset.f)[td.dataset.mw]||'';
-function sCopiar(){const R=sRect();if(!R.length)return;sCopia=R.map(f=>f.map(sVal));sPinta()}
+function sCopiar(){const R=sRect();if(!R.length)return;sCopia=R.map(f=>f.map(sVal));sModo=true;sQuitar();sPinta()}
 function sHacer(q){const R=sRect();if(LECTOR||!R.length||(q=='pegar'&&!sCopia))return;
  const vals=q=='pegar'?null:R.map(f=>sVal(f[0]));let no=0;congelar();
  // Al pegar en una sola casilla se pega todo el bloque copiado
@@ -1467,14 +1468,14 @@ function sHacer(q){const R=sRect();if(LECTOR||!R.length||(q=='pegar'&&!sCopia))r
   const v=q=='rellenar'?vals[i]:sCopia[i%sCopia.length][j%sCopia[0].length];
   if(v=='D'||v=='FE')return;cacheC={};
   if(v.includes(':')){if(noPuede(f,w)){no++;return}ponerEn(f,v,w)}else fijar(f,w,v||'-')}));
- save();sQuitar();draw();if(no)alert('No he puesto ruta en '+no+' casilla(s) porque esa persona está ausente o descansa ese día.')}
+ save();if(q=='pegar')sModo=false;sQuitar();draw();if(no)alert('No he puesto ruta en '+no+' casilla(s) porque esa persona está ausente o descansa ese día.')}
 main.addEventListener('mousedown',e=>{const td=e.target.closest('td[data-mw]');if(!td||e.button||LECTOR)return;const p=sPos(td);if(!p)return;e.preventDefault();sNo=false;
  if(e.shiftKey&&sA){sB=p;sNo=true;sPinta();return}
- sQuitar();sA=sB=p;sBaja=true;if(e.ctrlKey||e.metaKey){sNo=true;sPinta()}});
+ sQuitar();sA=sB=p;sBaja=true;if(sModo||e.ctrlKey||e.metaKey){sNo=true;sPinta()}});
 main.addEventListener('mouseover',e=>{const td=e.target.closest('td[data-mw]');if(!sBaja||!td)return;const p=sPos(td);if(!p||(p[0]==sB[0]&&p[1]==sB[1]))return;sB=p;sNo=true;sPinta()});
 addEventListener('mouseup',()=>sBaja=false);
 addEventListener('click',e=>{if(sNo&&e.target.closest('td[data-mw]')){e.stopPropagation();sNo=false}},true);
-addEventListener('keydown',e=>{if(e.key=='Escape'){sQuitar();desmarcar();return}if(!sA||vista!='mes'||document.querySelector('dialog[open]')||/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName))return;
+addEventListener('keydown',e=>{if(e.key=='Escape'){sFin();desmarcar();return}if(!sA||vista!='mes'||document.querySelector('dialog[open]')||/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName))return;
  const k=e.key.toLowerCase(),c=e.ctrlKey||e.metaKey;
  if(k=='delete'||k=='backspace'){e.preventDefault();sHacer('borrar')}else if(c&&k=='c'){e.preventDefault();sCopiar()}else if(c&&k=='v'){e.preventDefault();sHacer('pegar')}});
 // El resaltado del trabajador buscado se quita al pulsar en cualquier sitio
