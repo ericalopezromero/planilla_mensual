@@ -528,7 +528,7 @@ function vacAdj(t,f,v){
   return !cerr(f)&&libra(t,f)?'DCV':'V';
  if(DCK[v]&&!cerr(f)&&teniaDC(t,f))return DCK[v];
  return v}
-function diaA(t,f,r){if(f<S.start)return '';
+function diaA(t,f,r,ver){if(f<S.start&&!ver)return '';
  let v=vacAdj(t,f,(r||calc(f))[t.id]||'');
  if((v=='D'||v=='FE')&&esVol(t.id,f))return 'T';return v.includes(':')||v=='D'||v=='FE'?'':v}
 const suma=(o,v)=>{if(v=='DCV')v='V';else if(v=='DCE'||v=='DCA')v='DC';if(v in o)o[v]++};
@@ -545,7 +545,7 @@ function saldo(t,tot){const h=saldoBase(t,tot);if(ay<BASE)return h;
 function hoja(t){const rp=reparto(t),de=ay+'-01-01',w1=week(de),tot={DC:0,V:0,PFV:0},meses=[];let dp=0;
  for(let m=1;m<=12;m++){const pre=ay+'-'+String(m).padStart(2,'0'),sem={};
   for(let f=pre+'-01';f.startsWith(pre);f=add(f,1)){
-   const col=(D(f).getUTCDay()+6)%7,n=week(f)-w1+1,v=diaA(t,f);
+   const col=(D(f).getUTCDay()+6)%7,n=week(f)-w1+1,v=diaA(t,f,null,true);
    suma(tot,v);if(v=='DP')dp++;
    (sem[n]=sem[n]||Array(7).fill(null))[col]={f,v,cls:S.fest.includes(f)?'fest':col==6?'dom':''}}
   const nom=D(pre+'-01').toLocaleDateString('es-ES',{month:'long',timeZone:'UTC'}).toUpperCase();
