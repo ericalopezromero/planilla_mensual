@@ -1113,10 +1113,24 @@ async function excelSrv(){if(!window.ExcelJS)return alert('Hace falta internet. 
   ['V33:W33','M34:N34','M35:N35','M36:N36','M37:N37','M38:N38'].forEach(ref=>{if(![...um.children].some(m=>m.getAttribute('ref')==ref))anade(um,nuevo(x,'mergeCell',{ref}))})})}
 function srvCelda(k,n){if(LECTOR)return;const [sec,nom]=k.split('|'),f=dia,r=calc(f),ru=sec?srvRuta(sec,nom):null;
  const aqui=enFila(f,r,k,nom,ru).filter(t=>colFila(t,r[t.id],f)==n),dp=despDia(f).filter(d=>d.k==k&&d.col==n),esD=n%2==0;
- const propios=`<label>${esD?'O poner a uno de los míos':'Poner a'}<select id="sv_w" class="campo"><option value="">Elige…</option>${orden().filter(t=>!librando(r[t.id])).map(t=>opt(t.id,conMat(t)+(AUS[r[t.id]]?' ('+AUS[r[t.id]]+')':''))).join('')}</select></label>`;
+ // Lista para buscar: primero los que están sin colocar; los que libran salen al final y no se pueden elegir
+ svL=orden().map(t=>{const v=r[t.id]||'',lib=librando(v),d=lib?null:srvDonde(t.id,f);
+  return {t,lib,est:lib||AUS[v]?AUS[v]||'Libra':d?'En '+d.txt:'Sin colocar',p:lib?2:d||AUS[v]?1:0,q:sinAc(t.nom+' '+(t.mat||''))}}).sort((a,b)=>a.p-b.p);
  fq(`<h2>${esc(nom)}</h2><p>${esc(fl(f))} · ${['C.1 D','C.1 P','CR2 D','CR2 P','PEL D','PEL P'][n]}</p>${aqui.map(t=>`<div class="row"><b>${conMatH(t)}</b><button onclick="srvQuitar('${t.id}')">Quitar</button></div>`).join('')}${dp.map(d=>`<div class="row"><b>${esc(d.n)} (desplazado)</b><button onclick="srvQuitarD('${d.i}')">Quitar</button></div>`).join('')}
- ${esD?'<label>Desplazado de otro sector (matrícula o nombre)<input id="sv_d" class="campo" autocomplete="off"></label>':''}${propios}
- <p><button class="on" onclick="srvGuardar('${k}',${n})">Guardar</button> <button onclick="dlg.close()">Cancelar</button></p>`)}
+ ${esD?`<label>Desplazado de otro sector (matrícula o nombre)<input id="sv_d" class="campo" autocomplete="off" onkeydown="if(event.key=='Enter'){event.preventDefault();srvGuardar('${k}',${n})}"></label><p><button class="on" onclick="srvGuardar('${k}',${n})">Guardar desplazado</button></p>`:''}
+ <label>${esD?'O poner a uno de los míos':'Poner a'}: escribe el nombre o la matrícula<input id="sv_q" class="campo" autocomplete="off" placeholder="Ej. 4677 o Amigo" oninput="srvBusca('${k}',${n})" onkeydown="if(event.key=='Enter'){event.preventDefault();srvEnter()}"></label>
+ <input type="hidden" id="sv_w"><div id="sv_l" class="svl"></div>
+ <p><button onclick="dlg.close()">Cancelar</button></p>`);
+ srvBusca(k,n);gid('sv_q').focus()}
+let svL=[];
+function srvBusca(k,n){const q=sinAc(gid('sv_q').value).trim(),pal=q.split(/\s+/);
+ // La matrícula exacta va la primera, después las que empiezan igual
+ const nota=x=>!q?0:String(x.t.mat||'')==q?0:String(x.t.mat||'').startsWith(q)||x.q.startsWith(q)?1:2;
+ const l=svL.filter(x=>pal.every(p=>x.q.includes(p))).sort((a,b)=>a.lib-b.lib||nota(a)-nota(b));
+ gid('sv_l').innerHTML=l.length?l.map(x=>`<button type="button" ${x.lib?'disabled':''} onclick="srvElige('${x.t.id}','${k}',${n})">${conMatH(x.t)}<small>${esc(x.est)}</small></button>`).join(''):'<p class="mute">No encuentro a nadie con eso.</p>'}
+function srvElige(w,k,n){gid('sv_w').value=w;srvGuardar(k,n)}
+// Intro elige al primero de la lista, solo si has escrito algo
+function srvEnter(){if(gid('sv_q').value.trim())gid('sv_l').querySelector('button:not(:disabled)')?.click()}
 // Puesto de la ruta que corresponde a la columna pulsada
 function srvPuesto(ru,n,r,w,f){const q=slots(f).filter(q=>enR(ru,q.id)),quiere=n<2?2:n<4?1:0,libre=q=>!Object.values(r).includes(q.id)&&!despEn(f,q.id).length;
  return q.find(q=>q.req==quiere&&r[w]==q.id)||q.find(q=>q.req==quiere&&libre(q))||q.find(q=>q.req==quiere)||q.find(q=>r[w]==q.id)||q.find(libre)||q[0]}
@@ -1465,7 +1479,7 @@ function cambioDeDia(){const nuevo=hoyReal();
  if(pendDraw&&S&&!document.body.classList.contains('login')&&!document.querySelector('dialog[open],#vp')){pendDraw=false;draw()}}
 setInterval(cambioDeDia,30000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)cambioDeDia()});addEventListener('focus',cambioDeDia);
-</script><style>.fs{overflow-x:auto;background:#fff;color:#111;padding:8px}.fsh{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}.fsh .tit{background:#f5e63d;padding:4px 24px;text-transform:uppercase}.fsc{display:grid;grid-template-columns:1fr 1fr;gap:10px;min-width:1100px;align-items:start}.fs table{width:100%;font-size:11px;margin-bottom:6px;table-layout:auto}.fs td,.fs th{border:1px solid #777;padding:1px 3px;color:#111;background:#fff;white-space:nowrap}.fs th,.fs .ru{background:#d9d9d9}.fs tr.sep>td{border-top:3px solid #000}.fs .d{background:#e8b04b}.fs .cond1{color:#c62828;font-weight:800}.fs td.tok{background:#92d050;font-weight:800}.fs td.tmal{background:#ff5050;font-weight:800}.fs span.otra{display:inline-block;background:#d9b3ff;border:2px solid #6a1b9a;border-radius:3px;padding:0 3px;font-weight:800}.fs tr.ft td{background:#eee;color:#888}.fs select{display:block;font-size:11px;padding:0;max-width:110px}
+</script><style>.fs{overflow-x:auto;background:#fff;color:#111;padding:8px}.fsh{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}.fsh .tit{background:#f5e63d;padding:4px 24px;text-transform:uppercase}.fsc{display:grid;grid-template-columns:1fr 1fr;gap:10px;min-width:1100px;align-items:start}.fs table{width:100%;font-size:11px;margin-bottom:6px;table-layout:auto}.fs td,.fs th{border:1px solid #777;padding:1px 3px;color:#111;background:#fff;white-space:nowrap}.fs th,.fs .ru{background:#d9d9d9}.fs tr.sep>td{border-top:3px solid #000}.fs .d{background:#e8b04b}.svl{max-height:38vh;overflow:auto;display:grid;gap:6px;margin-top:8px;padding:2px}.svl button{display:flex;align-items:center;text-align:left;padding:10px 12px}.svl small{margin-left:auto;padding-left:12px;font-weight:400;color:#5b6258}.svl button:first-child:not(:disabled){border-color:#3F96CB;background:#eef6fb}.svl button:disabled{cursor:default}.fs .cond1{color:#c62828;font-weight:800}.fs td.tok{background:#92d050;font-weight:800}.fs td.tmal{background:#ff5050;font-weight:800}.fs span.otra{display:inline-block;background:#d9b3ff;border:2px solid #6a1b9a;border-radius:3px;padding:0 3px;font-weight:800}.fs tr.ft td{background:#eee;color:#888}.fs select{display:block;font-size:11px;padding:0;max-width:110px}
 @media print{body.vsrv #ph{display:none!important}.fs{overflow:visible;padding:0}.fsc{min-width:0;gap:2mm}.fs table{font-size:6.5px;margin-bottom:1mm}.fs td,.fs th{padding:0 1px;height:2.7mm}.fs *{-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style>
 <style>.cerrarX{position:sticky;top:0;float:right;z-index:5;width:44px;height:44px;min-width:44px;padding:0;margin:-12px -12px 4px 12px;font-size:28px;line-height:1}@media print{.cerrarX{display:none}}</style>
 <script>
