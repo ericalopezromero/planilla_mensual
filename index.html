@@ -433,11 +433,12 @@ hoy(){const i=inf(HOY),prox=[0,1,2,3,4,5,6].map(k=>add(HOY,k)),dq=d=>Math.round(
  if(nm||nd)h+=`<details class="card"><summary>Avisos: ${[nm?'falta personal en '+nm+(nm>1?' días':' día')+' de los próximos 14':'',nd?nd+(nd>1?' descansos pendientes':' descanso pendiente'):''].filter(Boolean).join(' · ')}</summary>${cardMin()}${cardDeudas(pend)}</details>`;
  return h},
 mes(){const ds=dias(),sl=slotsDe(ds),rs=ds.map(calc),adm=!LECTOR,
+  rps={},rp=t=>rps[t.id]||(rps[t.id]=reparto(t)),
   resW=(k,g)=>resCat(k,g,rs,ds,sl).map(([l,v],q)=>`<tr class="rc"><td class="n" style="background:#e8ece3;text-align:right;font-size:.8em;color:var(--mute)">${l}</td>${v.map((x,j)=>`<td class="${x===null?'D':''} ${ds[j]==HOY?'hoyc':''}" style="${x===null?'':'background:'+(q==2?(x<0?'#f6d3d0':'#cfe3f7'):'#e8ece3')+';font-size:.85em;'+(q==2?'font-weight:700;':'')+(q==2&&x<0?'color:#b3261e':'')}">${x===null?'':x}</td>`).join('')}</tr>`).join('');
  return `<div class="bar">${selMes()}<button class="${todoMes?'on':''}" onclick="verTodo()">Ver todo el mes</button><button onclick="excel()">Excel</button>${LECTOR?'':'<button onclick="impm.click()">Importar mes</button><input type="file" id="impm" accept=".xlsx" hidden onchange="importarMes(this.files[0]);this.value=\'\'">'}<button onclick="print()">Imprimir / PDF</button></div>
  <p class="ayuda">${adm?'Pulsa una casilla para cambiar ese día. ':''}Pulsa el número de un día para verlo completo.</p>
  <h2 class="no">${mesT(mes)}</h2>${tira(ds)}${leyenda()}<div class="wrap"><table><tr><th>Trabajador</th>${ds.map(f=>`<th class="${cerr(f)?'fiesta':''} ${f==HOY?'hoy':''}" onclick="dia='${f}';ir('dia')">${DN[D(f).getUTCDay()]}<br>${+f.slice(8)}</th>`).join('')}</tr>
- ${[2,1,0,3].map(k=>{const g=orden().filter(t=>t.cat==k);return g.length?`<tr><td class="gr" colspan="${ds.length+1}"><span>${CATP[k]}</span></td></tr>`+g.map(t=>`<tr data-row="${t.id}"><td class="n" title="Ver su calendario anual" onclick="verAnual('${t.id}')">${conMatH(t)}</td>${ds.map((f,i)=>{const c=celda(t,f,rs[i],sl);return `<td class="c ${c.cls} ${f==HOY?'hoyc':''}" title="${esc(TT[c.cls.trim()]||'')}" ${LECTOR?'':`data-mw="${t.id}" data-f="${f}" `} onclick="editar('${t.id}','${f}')">${esc(c.txt)}</td>`}).join('')}</tr>`).join('')+resW(k,g):''}).join('')}
+ ${[2,1,0,3].map(k=>{const g=orden().filter(t=>t.cat==k);return g.length?`<tr><td class="gr" colspan="${ds.length+1}"><span>${CATP[k]}</span></td></tr>`+g.map(t=>`<tr data-row="${t.id}"><td class="n" title="Ver su calendario anual" onclick="verAnual('${t.id}')">${conMatH(t)}</td>${ds.map((f,i)=>{const c=celda(t,f,rs[i],sl);return `<td class="c ${c.cls} ${f==HOY?'hoyc':''}" title="${esc((['DD','DF','DP'].includes(c.txt)&&porque(t,f,rp(t)))||TT[c.cls.trim()]||'')}" ${LECTOR?'':`data-mw="${t.id}" data-f="${f}" `} onclick="editar('${t.id}','${f}')">${esc(c.txt)}</td>`}).join('')}</tr>`).join('')+resW(k,g):''}).join('')}
  <tr><td class="n">Puestos sin cubrir</td>${ds.map((f,i)=>`<td class="falta ${f==HOY?'hoyc':''}">${cerr(f)?'':faltan(rs[i],sl,f).length||''}</td>`).join('')}</tr><tr><td class="n">Rutas duplicadas</td>${ds.map((f,i)=>`<td class="falta ${f==HOY?'hoyc':''}">${cerr(f)?'':dupes(rs[i],sl).length||''}</td>`).join('')}</tr></table></div>${adm?`<div class="card zona"><h3>Cambios de golpe en ${mesT(mes)}</h3><p class="ayuda" style="margin-top:0">Afectan a todos los días que quedan del mes (los ya pasados no se tocan). Antes de hacerlo te pido confirmación.</p><button class="peligro" onclick="rellenarMes()">Rellenar mes</button> <button class="peligro" onclick="rellenarTitulares()">Rellenar mes solo titulares</button> <button class="peligro" onclick="vaciarMes()">Vaciar mes</button></div>`:''}`},
 dia(){const sl=slotsOrd(dia),r=calc(dia),adm=!LECTOR;
  return `<div class="bar"><button onclick="dia=add(dia,-1);draw()">‹ Anterior</button><input type="date" value="${dia}" onchange="dia=this.value||dia;draw()"><button onclick="dia=add(dia,1);draw()">Siguiente ›</button><button onclick="dia=HOY;draw()">Hoy</button>${adm?`<button onclick="faltaAlguien(dia)">Alguien no viene este día</button><button onclick="festivo()">${S.fest.includes(dia)?'Quitar festivo':'Marcar festivo'}</button>`:''}<button onclick="verProp=!verProp;draw()">${verProp?'Ocultar propuestas':'Ver todas las propuestas'}</button><button class="on" onclick="imprimirHoja()">Imprimir hoja del día</button></div>
@@ -541,7 +542,7 @@ function saldoBase(t,tot){if(ay<BASE)return `<p class="tot">${Object.keys(CUPO).
 function saldo(t,tot){const h=saldoBase(t,tot);if(ay<BASE)return h;
  const c=arrastre(t),qD=CUPO.DC+c.DC-tot.DC,qV=CUPO.V+c.V-tot.V;
  return h+(qD<0&&qV>0?`<p class="ayuda" style="text-align:center;margin-top:-4px">Faltan por poner ${qV} días de vacaciones. Cada semana de vacaciones que pongas quita su descanso (pasa a DCV), así que los descansos bajarán.</p>`:'')}
-function hoja(t){const de=ay+'-01-01',w1=week(de),tot={DC:0,V:0,PFV:0},meses=[];let dp=0;
+function hoja(t){const rp=reparto(t),de=ay+'-01-01',w1=week(de),tot={DC:0,V:0,PFV:0},meses=[];let dp=0;
  for(let m=1;m<=12;m++){const pre=ay+'-'+String(m).padStart(2,'0'),sem={};
   for(let f=pre+'-01';f.startsWith(pre);f=add(f,1)){
    const col=(D(f).getUTCDay()+6)%7,n=week(f)-w1+1,v=diaA(t,f);
@@ -550,7 +551,7 @@ function hoja(t){const de=ay+'-01-01',w1=week(de),tot={DC:0,V:0,PFV:0},meses=[];
   const nom=D(pre+'-01').toLocaleDateString('es-ES',{month:'long',timeZone:'UTC'}).toUpperCase();
   let h=`<table><tr><th></th><th class="mt" colspan="7">${nom}</th></tr><tr><th></th>${['lun','mar','mié','jue','vie','sáb','dom'].map((d,i)=>`<th class="${i==6?'dom':''}">${d}</th>`).join('')}</tr>`;
   for(const [n,c] of Object.entries(sem).sort((a,b)=>a[0]-b[0]))
-   h+=`<tr><td class="wk" rowspan="2">${n}</td>${c.map(x=>x?`<td class="${x.cls}">${+x.f.slice(8)}</td>`:'<td></td>').join('')}</tr><tr>${c.map(x=>x?`<td class="k ${x.v||x.cls}" onclick="editar('${t.id}','${x.f}')">${x.v}</td>`:'<td></td>').join('')}</tr>`;
+   h+=`<tr><td class="wk" rowspan="2">${n}</td>${c.map(x=>x?`<td class="${x.cls}">${+x.f.slice(8)}</td>`:'<td></td>').join('')}</tr><tr>${c.map(x=>x?`<td class="k ${x.v||x.cls}" title="${esc(porque(t,x.f,rp))}" onclick="editar('${t.id}','${x.f}')">${x.v}</td>`:'<td></td>').join('')}</tr>`;
   meses.push('<div>'+h+'</table></div>')}
  return `<section class="yr"><h3>${conMatH(t)} ${ay}</h3>${saldo(t,tot)}${dp?`<p class="tot">Deuda pendiente (DP) dada en ${ay}: <b>${dp}</b></p>`:''}<div class="meses">${meses.join('')}</div></section>`}
 V.anual=()=>{const l=orden();if(!l.length)return '<div class="card">Añade primero un trabajador.</div>';
@@ -616,11 +617,14 @@ function borrarCasilla(w,f){cacheC={};const t=S.w.find(t=>t.id==w),v=vacAdj(t,f,
  else if(antes&&!libra(t,f))(S.man[f]=S.man[f]||{})[w]='DC';
  if(S.eraDC&&S.eraDC[f])delete S.eraDC[f][w];cacheC={}}
 function editar(w,f){const t=S.w.find(t=>t.id==w);
- dlg.innerHTML=`<p><b>${esc(conMat(t))}</b><br>${esc(fl(f))}</p><select id="sel">${opt('','Automático (lo decide la web)')}${opt('-','Vacía (borrar la casilla)')}${opt('T','Trabaja (quitar el descanso de este día)')}${Object.entries(AUS).map(([k,l])=>opt(k,l)).join('')}${opt(LIST.id,'Listera')}${rutasOpc()}</select><h3>Poner también estos días</h3>${siguientes(f).map(x=>`<label style="font-weight:400;display:block;margin:6px 0"><input type="checkbox" class="rpm" value="${x}"> ${esc(fl(x))}</label>`).join('')}<p><button type="button" onclick="dlg.querySelectorAll('.rpm').forEach(c=>c.checked=true)">Marcar todos</button></p><button id="ok" class="on">Guardar</button> <button class="peligro" onclick="sel.value='-';ok.click()">Borrar casilla</button> <button onclick="dlg.close()">Cancelar</button>`;
+ dlg.innerHTML=`<p><b>${esc(conMat(t))}</b><br>${esc(fl(f))}</p>${(x=>x?`<p class="card" style="white-space:pre-line">${esc(x)}</p>`:'')(porque(t,f,reparto(t)))}<select id="sel">${opt('','Automático (lo decide la web)')}${opt('-','Vacía (borrar la casilla)')}${opt('T','Trabaja (quitar el descanso de este día)')}${Object.entries(AUS).map(([k,l])=>opt(k,l)).join('')}${opt(LIST.id,'Listera')}${rutasOpc()}</select><label style="display:block;margin-top:10px">Nota para DD, DF o DP (por qué se le debe)<input id="nd" style="display:block;width:100%" autocomplete="off" value="${esc(notaDe(w,f))}"></label><h3>Poner también estos días</h3>${siguientes(f).map(x=>`<label style="font-weight:400;display:block;margin:6px 0"><input type="checkbox" class="rpm" value="${x}"> ${esc(fl(x))}</label>`).join('')}<p><button type="button" onclick="dlg.querySelectorAll('.rpm').forEach(c=>c.checked=true)">Marcar todos</button></p><button id="ok" class="on">Guardar</button> <button class="peligro" onclick="sel.value='-';ok.click()">Borrar casilla</button> <button onclick="dlg.close()">Cancelar</button>`;
  ok.onclick=()=>{const v=sel.value;const r=calc(f);
+  const nota=nd.value.trim(),otraNota=nota!=notaDe(w,f);
+  if(otraNota){S.notaD=S.notaD||{};nota?S.notaD[w+'|'+f]=nota:delete S.notaD[w+'|'+f]}
+  if(otraNota&&v==ini&&!dlg.querySelector('.rpm:checked')){save();dlg.close();return draw()}
   if(v.includes(':'))S.w.forEach(o=>{if(o.id!=w&&r[o.id]==v)fijar(f,o.id,v)});
   const l=[...dlg.querySelectorAll('.rpm:checked')].map(c=>c.value);marca={w,f};v=='-'?borrarCasilla(w,f):fijar(f,w,v);save();dlg.close();draw();copiarM(w,v,l)};
-  const a=calc(f)[w];if([...sel.options].some(o=>o.value==a))sel.value=a;dlg.showModal()}
+  const a=calc(f)[w];if([...sel.options].some(o=>o.value==a))sel.value=a;const ini=sel.value;dlg.showModal()}
 const siguientes=f=>{const l=[];for(let x=add(f,1),i=0;l.length<6&&i<20;x=add(x,1),i++)if(!cerr(x))l.push(x);return l};
 function copiarM(w,v,fechas){if(LECTOR||!fechas.length)return;
  if(v.includes(':'))return copiarA(v,w,fechas);
@@ -1273,11 +1277,31 @@ function saldoAnio(ws,yn){const UA={};for(let yy=Math.min(BASE,yn);yy<=yn;yy++)U
   return o})}
 function selAnio(){const y=+mes.slice(0,4),hy=+HOY.slice(0,4),ys=[...new Set([hy-1,hy,hy+1,y])].sort();
  return `<button onclick="mes=(${y-1})+mes.slice(4);draw()" aria-label="Año anterior">‹</button><select aria-label="Año" onchange="mes=this.value+mes.slice(4);draw()">${ys.map(a=>opt(a,a,y)).join('')}</select><button onclick="mes=(${y+1})+mes.slice(4);draw()" aria-label="Año siguiente">›</button><button onclick="mes=HOY.slice(0,7);draw()">Este año</button>`}
-function saldoDD(t,yn){const fin=yn+'-12-31',lim=fin<HOY?fin:HOY,r={};
- ['DD','DF'].forEach(k=>{let w=0,wy=0,g=0,gy=0;
-  Object.keys(S.vol||{}).forEach(f=>{if(f<=lim&&S.vol[f].includes(t.id)&&(S.fest.includes(f)?'DF':'DD')==k){w++;if(f.startsWith(yn+'-'))wy++}});
-  S.aus.forEach(a=>{if(a.w==t.id&&a.t==k)for(let f=a.de;f<=a.a&&f<=fin;f=add(f,1)){g++;if(f.startsWith(yn+'-'))gy++}});
-  r[k]={wy,gy,p:Math.max(0,w-g)}});
+// Empareja cada DD / DF / DP puesto en el calendario con el domingo o festivo trabajado que compensa (el más antiguo primero).
+// El DP paga deudas de años anteriores.
+function reparto(t,fin){
+ const libres={DD:[],DF:[]},de={},dadas=[],cand=new Set,es=v=>v=='DD'||v=='DF'||v=='DP';
+ Object.keys(S.vol||{}).sort().forEach(f=>{if(S.vol[f].includes(t.id))libres[S.fest.includes(f)?'DF':'DD'].push(f)});
+ S.aus.forEach(a=>{if(a.w==t.id&&es(a.t))for(let f=a.de;f<=a.a;f=add(f,1))cand.add(f)});
+ [S.man,S.hist].forEach(o=>Object.keys(o).forEach(f=>{if(es(o[f][t.id]))cand.add(f)}));
+ [...cand].sort().forEach(f=>{if(fin&&f>fin)return;const k=calc(f)[t.id];if(es(k))dadas.push({f,k})});
+ dadas.forEach(({f,k})=>{let tipo=k;
+  if(k=='DP'){const y=f.slice(0,4);tipo=['DD','DF'].filter(q=>libres[q][0]&&libres[q][0]<y).sort((a,b)=>libres[a][0]<libres[b][0]?-1:1)[0]}
+  const origen=tipo&&libres[tipo].shift();de[f]={k,origen,tipo}});
+ return {de,libres,dadas}}
+const notaDe=(w,f)=>(S.notaD&&S.notaD[w+'|'+f])||'';
+// Texto que sale al pasar el ratón por un DD, DF o DP
+function porque(t,f,rp){const x=rp.de[f];if(!x)return '';
+ const l=[x.k+': '+AUS[x.k]];
+ if(x.origen){l.push('Por trabajar el '+(x.tipo=='DF'?'festivo ':'domingo ')+fl(x.origen).toLowerCase()+'.');
+  if(x.origen>f)l.push('Se ha dado por adelantado.')}
+ else if(!notaDe(t.id,f))l.push('No consta de qué día viene: no hay ningún domingo o festivo apuntado que corresponda.');
+ if(notaDe(t.id,f))l.push('Nota: '+notaDe(t.id,f));
+ return l.join('\n')}
+function saldoDD(t,yn){const fin=yn+'-12-31',lim=fin<HOY?fin:HOY,r={},y=yn+'-',rp=reparto(t,fin);
+ ['DD','DF'].forEach(k=>{const wy=Object.keys(S.vol||{}).filter(f=>f<=lim&&f.startsWith(y)&&S.vol[f].includes(t.id)&&(S.fest.includes(f)?'DF':'DD')==k).length,
+  gy=rp.dadas.filter(d=>d.k==k&&d.f.startsWith(y)).length;
+  r[k]={wy,gy,p:rp.libres[k].filter(f=>f<=lim).length}});
  return r}
 function celDD(t,yn){const x=saldoDD(t,yn);return ['DD','DF'].map(k=>{const o=x[k];return o.wy||o.gy||o.p?`<td><b>${o.wy}</b> trabajados, <b>${o.gy}</b> dados<br><small class="${o.p?'falta':'mute'}">${o.p?'pendientes '+o.p:'al día'}</small></td>`:'<td class="z">·</td>'}).join('')}
 function esVol(w,f){return !!(S.vol&&S.vol[f]&&S.vol[f].includes(w))}
@@ -1290,10 +1314,8 @@ function cardVol(f,hoy){const l=(S.vol&&S.vol[f])||[],fe=S.fest.includes(f),k=fe
  h+=l.length?l.map(id=>`<div class="row"><b>${nom(id)}</b>${adm&&!hoy?`<button onclick="volQuitar('${f}','${id}')">Quitar</button>`:''}</div>`).join(''):'<p class="mute" style="margin:0 0 8px">Nadie apuntado.</p>';
  if(adm)h+=hoy?`<p style="margin:10px 0 0"><button class="on" onclick="dia=HOY;ir('dia')">Apuntar voluntarios</button></p>`:`<p style="margin:10px 0 0"><select aria-label="Apuntar voluntario" onchange="volAdd('${f}',this.value)"><option value="">Apuntar a…</option>${[2,1,0,3].map(c=>{const g=orden().filter(w=>w.cat==c&&!l.includes(w.id));return g.length?`<optgroup label="${CATP[c]}">`+g.map(w=>opt(w.id,conMat(w),'')).join('')+'</optgroup>':''}).join('')}</select></p>`;
  return h+'</div>'}
-function deudas(){const o=[];act().forEach(t=>['DD','DF'].forEach(k=>{
- const v=Object.keys(S.vol||{}).filter(f=>f<=HOY&&S.vol[f].includes(t.id)&&(S.fest.includes(f)?'DF':'DD')==k).sort();
- let g=0;S.aus.forEach(a=>{if(a.w==t.id&&a.t==k)g+=Math.round((D(a.a)-D(a.de))/864e5)+1});
- const p=v.slice(g);if(p.length)o.push({t,k,n:p.length,desde:p[0],venc:add(p[0],21)})}));
+function deudas(){const o=[];act().forEach(t=>{const rp=reparto(t);['DD','DF'].forEach(k=>{
+ const p=rp.libres[k].filter(f=>f<=HOY);if(p.length)o.push({t,k,n:p.length,desde:p[0],venc:add(p[0],21)})})});
  return o.sort((a,b)=>a.venc<b.venc?-1:a.venc>b.venc?1:0)}
 function sugDescanso(d){const t=d.t,ocu=x=>S.aus.some(a=>a.w==t.id&&a.de<=x&&x<=a.a);let l=[],n=0;
  for(let f=HOY;f<=add(HOY,60)&&n<2;f=add(f,1))if(!cerr(f)&&libra(t,f)&&!ocu(f)){n++;l.push(add(f,1),add(f,-1))}
