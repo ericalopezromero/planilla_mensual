@@ -953,12 +953,14 @@ const jefesServ=f=>jefes().filter(j=>j.m&&!act().some(t=>String(t.mat||'').trim(
 // Totales de la hoja de Servicio: solo trabajadores de la pestaña Trabajadores (sin jefes de sector ni desplazados)
 const totales=(f,r)=>{const serv=act().filter(t=>String(r[t.id]||'').includes(':')).length,aus=act().filter(t=>AUS[motSrv(t,f,r)]).length;return {serv,aus,suma:serv+aus,ok:serv+aus==act().length}};
 const motSrv=(t,f,r)=>{const v=vacAdj(t,f,r[t.id]||'');return v=='DCV'||v=='PFV'?'V':v=='DCE'||v=='DCA'?'DC':v};
+// En rojo: plus de conducción de 1ª (hace de conductor de 1ª sin serlo). Tiene preferencia sobre el verde.
+function conduce1(t,v,f){return t.cat!=2&&(colFila(t,v,f)<2||reqDe(v,f)==2)}
 // La persona está en una columna que no es la de su categoría
 const otraCat=(t,col)=>(t.cat==3?0:t.cat)!=[2,2,1,1,0,0][col];
 function vServicio(){const f=dia,c=cerr(f),res=c?{}:calc(f),usados=new Set;
  const quien=t=>esc(t.mat||t.nom);
  const fila=(x,dos,sep)=>{const [sec,nom,veh,fr]=x.split('|'),k=sec+'|'+nom,ru=sec?srvRuta(sec,nom):null,cel=[[],[],[],[],[],[]],ed=!c&&!LECTOR,ft=fueraT(nom,f);
-  enFila(f,res,k,nom,ru).forEach(t=>{const v=res[t.id],col=colFila(t,v,f),otra=otraCat(t,col);usados.add(t.id);cel[col].push(`<span class="${conduce(t,v,f)?'cond':''}${otra?' otra':''}" title="${esc(t.nom)}${otra?' · Su categoría es '+(CAT[t.cat]||'Listera'):''}">${quien(t)}</span>`)});
+  enFila(f,res,k,nom,ru).forEach(t=>{const v=res[t.id],col=colFila(t,v,f),otra=otraCat(t,col);usados.add(t.id);cel[col].push(`<span class="${conduce1(t,v,f)?'cond1':conduce(t,v,f)?'cond':''}${otra?' otra':''}" title="${esc(t.nom)}${otra?' · Su categoría es '+(CAT[t.cat]||'Listera'):''}">${quien(t)}</span>`)});
   despDia(f).filter(d=>d.k==k).forEach(d=>{if(!c)cel[d.col].push(esc(d.n))});
   const rj=ft?[]:sinPeon(k,rojas(f,res,ru,fr)),sb=vehSub(k,f);
   const vinc=sec&&!esCuba(nom)&&!LECTOR&&(!ru||S.srvMap?.[k]!=null)?`<select class="no" aria-label="Ruta de la web para ${nom}" onchange="srvVincular('${k}',this.value)">${opt('','Vincular ruta…',ru?.id)}${S.rutas.map(q=>opt(q.id,q.c,ru?.id)).join('')}</select>`:'';
@@ -977,7 +979,7 @@ function vServicio(){const f=dia,c=cerr(f),res=c?{}:calc(f),usados=new Set;
  const libres=c?[]:act().filter(t=>!res[t.id]);
  const fuera=act().filter(t=>String(res[t.id]||'').includes(':')&&!usados.has(t.id));
  return `<div class="bar"><button onclick="dia=add(dia,-1);draw()">‹ Anterior</button><input type="date" value="${f}" onchange="dia=this.value||dia;draw()"><button onclick="dia=add(dia,1);draw()">Siguiente ›</button><button onclick="dia=HOY;draw()">Hoy</button><button class="on" onclick="print()">Imprimir</button><button class="on" onclick="excelSrv()">Descargar Excel</button></div>
- ${c?'<p class="ayuda">Domingo o festivo: la hoja sale en blanco.</p>':''}${fuera.length?`<p class="ayuda falta">Asignados pero sin fila en la hoja: ${fuera.map(t=>esc(conMat(t))).join(', ')}. Vincula sus rutas.</p>`:''}${libres.length?`<p class="ayuda falta">Sin colocar: ${libres.map(t=>esc(conMat(t))).join(', ')}.</p>`:''}${c||LECTOR?'':'<p class="ayuda">Pulsa una casilla para poner o quitar a alguien, o el vehículo si hay uno de sustitución. <b>D</b>: desplazado de otro sector. <b>P</b>: propio. <b style="color:#0a7d1c">Verde</b>: peón que conduce (plus de conducción). <b style="color:#6a1b9a">Morado</b>: no es de la categoría de esa columna. <b style="color:#c62828">Rojo</b>: sin cubrir.</p>'}
+ ${c?'<p class="ayuda">Domingo o festivo: la hoja sale en blanco.</p>':''}${fuera.length?`<p class="ayuda falta">Asignados pero sin fila en la hoja: ${fuera.map(t=>esc(conMat(t))).join(', ')}. Vincula sus rutas.</p>`:''}${libres.length?`<p class="ayuda falta">Sin colocar: ${libres.map(t=>esc(conMat(t))).join(', ')}.</p>`:''}${c||LECTOR?'':'<p class="ayuda">Pulsa una casilla para poner o quitar a alguien, o el vehículo si hay uno de sustitución. <b>D</b>: desplazado de otro sector. <b>P</b>: propio. <b style="color:#0a7d1c">Verde</b>: peón que conduce (plus de conducción). <b style="color:#c62828">Letra roja</b>: plus de conducción de 1ª. <b style="color:#6a1b9a">Morado</b>: no es de la categoría de esa columna. <b style="color:#c62828">Casilla roja</b>: sin cubrir.</p>'}
  <div class="fs"><div class="fsh"><b>EMAYA</b><b class="tit">Full de servei sector 12 A/B</b><span>Data: ${D(f).toLocaleDateString('es-ES',{timeZone:'UTC'})}</span></div>
  <div class="fsc">${cols[0]}<div>${cols[1]}<table${LECTOR?'':' style="cursor:pointer" onclick="srvJefes()"'}><tr><th>Jefe de sector: matrícula</th><th>Nombre / nom</th></tr>${jefes().map(j=>`<tr><td>${esc(j.m)||'&nbsp;'}</td><td>${esc(j.n)}</td></tr>`).join('')}</table><table><tr><td>Total personal en servicio</td><td>${tt.serv}</td></tr><tr><td>Total personal ausente</td><td>${tt.aus}</td></tr><tr><td>Total plantilla</td><td${c?'':` class="${tt.ok?'tok':'tmal'}" title="${tt.ok?'Cuadra':'No cuadra'}: en Trabajadores hay ${act().length}"`}>${tt.suma}</td></tr></table></div></div>${tabAus}</div>`}
 // Escribe en la plantilla original solo las casillas que cambian, para conservar colores, fórmulas, formas y formato condicional.
@@ -1036,8 +1038,8 @@ async function excelSrv(){if(!window.ExcelJS)return alert('Hace falta internet. 
  const f=dia,c=cerr(f),r=c?{}:calc(f),ws=wb.worksheets[0],num=x=>/^\d+$/.test(String(x).trim())?+x:x,val=t=>t.mat?num(t.mat):t.nom;
  const pon=(a,l)=>{const x=ws.getCell(a);x.value=l.length>1?l.join(' / '):l.length?l[0]:null;if(l.length)x.style={...x.style,alignment:{...x.style.alignment,shrinkToFit:true}}};
  // Se copia el estilo para no cambiar otras celdas que lo comparten
- const pinta=(a,verde,rojo,base,lleno,otra)=>{const x=ws.getCell(a),st={...x.style};
-  st.font={...st.font,bold:verde||st.font?.bold,color:{argb:verde?'FF0A7D1C':'FF000000'}};
+ const pinta=(a,verde,rojo,base,lleno,otra,primera)=>{const x=ws.getCell(a),st={...x.style};
+  st.font={...st.font,bold:primera||verde||st.font?.bold,color:{argb:primera?'FFC00000':verde?'FF0A7D1C':'FF000000'}};
   st.fill=otra?xf('D9B3FF'):rojo?xf(lleno?'FFCDD2':'E53935'):base;x.style=st};
  const n=(a,b)=>Array.from({length:b-a+1},(_,i)=>a+i);
  const FIL=[[7,8,9,10,11,12,...n(15,25),28,29,32,33,...n(36,40),43,...n(46,50)],[...n(7,10),...n(12,20),...n(25,30),...n(34,38),40]];
@@ -1055,9 +1057,9 @@ async function excelSrv(){if(!window.ExcelJS)return alert('Hace falta internet. 
    letras.forEach((L,p)=>{const q=en.filter(t=>colFila(t,r[t.id],f)==p);
     let v=[...q.map(val),...dp.filter(d=>d.col==p).map(d=>num(d.n))];
     if(h&&p==5){const w=v.filter((x,i)=>i%2);v=v.filter((x,i)=>!(i%2));pon('W'+fila,w);
-     pinta('W'+fila,q.some((t,i)=>i%2&&conduce(t,r[t.id],f)),false,fondo('W',h),w.length,q.some((t,i)=>i%2&&otraCat(t,p)))}
+     pinta('W'+fila,q.some((t,i)=>i%2&&conduce(t,r[t.id],f)),false,fondo('W',h),w.length,q.some((t,i)=>i%2&&otraCat(t,p)),q.some((t,i)=>i%2&&conduce1(t,r[t.id],f)))}
     pon(L+fila,v);
-    pinta(L+fila,q.some(t=>conduce(t,r[t.id],f)),rj.includes(p),bases[p],ws.getCell(L+fila).value!=null,q.some((t,i)=>!(h&&p==5&&i%2)&&otraCat(t,p)))});
+    pinta(L+fila,q.some(t=>conduce(t,r[t.id],f)),rj.includes(p),bases[p],ws.getCell(L+fila).value!=null,q.some((t,i)=>!(h&&p==5&&i%2)&&otraCat(t,p)),q.some(t=>conduce1(t,r[t.id],f)))});
    const ve=sb?sb.v:vehFijo(k,veh);if(sec&&(ve||S.vehFijo&&k in S.vehFijo))ws.getCell((h?'O':'C')+fila).value=ve?num(ve):null;
     // La plantilla trae los días antiguos de trastos
     if(nom.startsWith('TRASTOS'))ws.getCell((h?'P':'D')+fila).value=fr;
@@ -1463,7 +1465,7 @@ function cambioDeDia(){const nuevo=hoyReal();
  if(pendDraw&&S&&!document.body.classList.contains('login')&&!document.querySelector('dialog[open],#vp')){pendDraw=false;draw()}}
 setInterval(cambioDeDia,30000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)cambioDeDia()});addEventListener('focus',cambioDeDia);
-</script><style>.fs{overflow-x:auto;background:#fff;color:#111;padding:8px}.fsh{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}.fsh .tit{background:#f5e63d;padding:4px 24px;text-transform:uppercase}.fsc{display:grid;grid-template-columns:1fr 1fr;gap:10px;min-width:1100px;align-items:start}.fs table{width:100%;font-size:11px;margin-bottom:6px;table-layout:auto}.fs td,.fs th{border:1px solid #777;padding:1px 3px;color:#111;background:#fff;white-space:nowrap}.fs th,.fs .ru{background:#d9d9d9}.fs tr.sep>td{border-top:3px solid #000}.fs .d{background:#e8b04b}.fs td.tok{background:#92d050;font-weight:800}.fs td.tmal{background:#ff5050;font-weight:800}.fs span.otra{display:inline-block;background:#d9b3ff;border:2px solid #6a1b9a;border-radius:3px;padding:0 3px;font-weight:800}.fs tr.ft td{background:#eee;color:#888}.fs select{display:block;font-size:11px;padding:0;max-width:110px}
+</script><style>.fs{overflow-x:auto;background:#fff;color:#111;padding:8px}.fsh{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}.fsh .tit{background:#f5e63d;padding:4px 24px;text-transform:uppercase}.fsc{display:grid;grid-template-columns:1fr 1fr;gap:10px;min-width:1100px;align-items:start}.fs table{width:100%;font-size:11px;margin-bottom:6px;table-layout:auto}.fs td,.fs th{border:1px solid #777;padding:1px 3px;color:#111;background:#fff;white-space:nowrap}.fs th,.fs .ru{background:#d9d9d9}.fs tr.sep>td{border-top:3px solid #000}.fs .d{background:#e8b04b}.fs .cond1{color:#c62828;font-weight:800}.fs td.tok{background:#92d050;font-weight:800}.fs td.tmal{background:#ff5050;font-weight:800}.fs span.otra{display:inline-block;background:#d9b3ff;border:2px solid #6a1b9a;border-radius:3px;padding:0 3px;font-weight:800}.fs tr.ft td{background:#eee;color:#888}.fs select{display:block;font-size:11px;padding:0;max-width:110px}
 @media print{body.vsrv #ph{display:none!important}.fs{overflow:visible;padding:0}.fsc{min-width:0;gap:2mm}.fs table{font-size:6.5px;margin-bottom:1mm}.fs td,.fs th{padding:0 1px;height:2.7mm}.fs *{-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style>
 <style>.cerrarX{position:sticky;top:0;float:right;z-index:5;width:44px;height:44px;min-width:44px;padding:0;margin:-12px -12px 4px 12px;font-size:28px;line-height:1}@media print{.cerrarX{display:none}}</style>
 <script>
