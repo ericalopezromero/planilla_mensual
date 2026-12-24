@@ -438,7 +438,7 @@ hoy(){const i=inf(HOY),prox=[0,1,2,3,4,5,6].map(k=>add(HOY,k)),dq=d=>Math.round(
  return h},
 mes(){const ds=dias(),sl=slotsDe(ds),rs=ds.map(calc),adm=!LECTOR,
   resW=(k,g)=>resCat(k,g,rs,ds,sl).map(([l,v],q)=>`<tr class="rc"><td class="n" style="background:#e8ece3;text-align:right;font-size:.8em;color:var(--mute)">${l}</td>${v.map((x,j)=>`<td class="${x===null?'D':''} ${ds[j]==HOY?'hoyc':''}" style="${x===null?'':'background:'+(q==2?(x<0?'#f6d3d0':'#cfe3f7'):'#e8ece3')+';font-size:.85em;'+(q==2?'font-weight:700;':'')+(q==2&&x<0?'color:#b3261e':'')}">${x===null?'':x}</td>`).join('')}</tr>`).join('');
- return `<div class="bar">${selMes()}<button class="${todoMes?'on':''}" onclick="verTodo()">Ver todo el mes</button><button onclick="excel()">Excel</button><button onclick="print()">Imprimir / PDF</button></div>
+ return `<div class="bar">${selMes()}<button class="${todoMes?'on':''}" onclick="verTodo()">Ver todo el mes</button><button onclick="excel()">Excel</button>${LECTOR?'':'<button onclick="impm.click()">Importar mes</button><input type="file" id="impm" accept=".xlsx" hidden onchange="importarMes(this.files[0]);this.value=\'\'">'}<button onclick="print()">Imprimir / PDF</button></div>
  <p class="ayuda">${adm?'Pulsa una casilla para cambiar ese día. ':''}Pulsa el número de un día para verlo completo.</p>
  <h2 class="no">${mesT(mes)}</h2>${tira(ds)}${leyenda()}<div class="wrap"><table><tr><th>Trabajador</th>${ds.map(f=>`<th class="${cerr(f)?'fiesta':''} ${f==HOY?'hoy':''}" onclick="dia='${f}';ir('dia')">${DN[D(f).getUTCDay()]}<br>${+f.slice(8)}</th>`).join('')}</tr>
  ${[2,1,0,3].map(k=>{const g=orden().filter(t=>t.cat==k);return g.length?`<tr><td class="gr" colspan="${ds.length+1}"><span>${CATP[k]}</span></td></tr>`+g.map(t=>`<tr data-row="${t.id}"><td class="n" title="Ver su calendario anual" onclick="verAnual('${t.id}')">${conMatH(t)}</td>${ds.map((f,i)=>{const c=celda(t,f,rs[i],sl);return `<td class="c ${c.cls} ${f==HOY?'hoyc':''}" title="${esc(TT[c.cls.trim()]||'')}" ${LECTOR?'':`data-mw="${t.id}" data-f="${f}" `} onclick="editar('${t.id}','${f}')">${esc(c.txt)}</td>`}).join('')}</tr>`).join('')+resW(k,g):''}).join('')}
@@ -786,6 +786,32 @@ function excel(){if(!window.ExcelJS)return alert('Para descargar el Excel hace f
  ley.forEach(([k,l,bg])=>{const a=ws.getCell(r,2);a.value=k;xs(a,{bg,bold:1});ws.mergeCells(r,3,r,9);const d=ws.getCell(r,3);d.value=l;d.alignment={horizontal:'left',vertical:'middle',indent:1};d.font={name:'Calibri',size:10};r++});
  ws.pageSetup.printTitlesRow='1:3';
  return xdescarga(wb,`planilla-${mes}.xlsx`)}
+// Importar el Excel de un mes (el mismo que da el botón «Excel»), rellenado por otra persona
+async function importarMes(file){if(!file)return;if(!window.ExcelJS)return alert('Hace falta internet. Recarga la página.');
+ let ws;try{const wb=new ExcelJS.Workbook();await wb.xlsx.load(await file.arrayBuffer());ws=wb.worksheets.find(x=>/^\d{4}-\d{2}$/.test(x.name))}catch(e){}
+ if(!ws)return alert('Ese archivo no es un Excel de mes sacado de esta web (.xlsx).');
+ const m=ws.name,norm=x=>sinAc(x).toUpperCase().trim(),txt=c=>{const v=c.value;if(v==null)return '';return String(typeof v=='object'?(v.richText?v.richText.map(q=>q.text).join(''):v.result??v.text??''):v).trim()};
+ const cols=[];for(let c=4;c<=ws.columnCount;c++){const n=+txt(ws.getCell(3,c)),f=m+'-'+String(n).padStart(2,'0');if(n>=1&&n<=31&&f>=S.start&&!cols.some(q=>q.f==f))cols.push({c,f})}
+ const filas=[],nadie=[],raros=new Set;
+ for(let r=4;r<=ws.rowCount;r++){if(!/^\d+$/.test(txt(ws.getCell(r,1))))continue;
+  const mat=txt(ws.getCell(r,2)),nom=txt(ws.getCell(r,3));if(!nom)continue;
+  const t=act().find(t=>mat&&String(t.mat)==mat)||act().find(t=>norm(t.nom)==norm(nom));t?filas.push({r,t}):nadie.push(nom)}
+ const sl=slots(),difs=()=>{const l=[];cols.forEach(({c,f})=>{const res=calc(f);filas.forEach(({r,t})=>{
+   const nuevo=norm(txt(ws.getCell(r,c))),antes=norm(celda(t,f,res,sl).txt);if(nuevo==antes)return;
+   let v;const k={DCV:'V',DCE:'E',DCA:'A'}[nuevo]||Object.keys(AUS).find(k=>norm(k)==nuevo);
+   if(!nuevo)v='-';else if(nuevo=='T')v='T';else if(k)v=k;else{const hoy=slots(f),q=hoy.find(q=>norm(q.code)==nuevo)||sl.find(q=>norm(q.code)==nuevo);v=q?q.id:norm(LIST.code)==nuevo?LIST.id:''}
+   if(!v)return raros.add(txt(ws.getCell(r,c)));l.push({f,w:t.id,v})})});return l};
+ const l=difs(),avisos=(nadie.length?'\n\nNo encuentro a: '+nadie.join(', '):'')+(raros.size?'\n\nNo entiendo estas casillas y se quedan como están: '+[...raros].join(', '):'');
+ if(!l.length)return alert('No hay cambios que importar de '+mesT(m)+'.'+avisos);
+ if(!confirm('Se van a cambiar '+l.length+' casillas de '+mesT(m)+' con lo que pone el Excel.'+avisos+'\n\n¿Continuar?'))return;
+ const pon=x=>{const {f,w,v}=x,vol=(S.vol&&S.vol[f])||[];
+  if(cerr(f)&&v=='T'){(S.vol=S.vol||{})[f]=[...new Set([...vol,w])];return}
+  if(cerr(f)&&vol.includes(w))S.vol[f]=vol.filter(i=>i!=w);
+  if(f<HOY){const h={...calc(f)};fijar(f,w,v);if(v=='-'||v=='T')delete h[w];else h[w]=v;S.hist[f]=h}else fijar(f,w,v)};
+ cambio(()=>{l.forEach(x=>{pon(x);cacheC={}});
+  // Segunda pasada: los días por venir se recalculan solos y pueden moverse otras casillas
+  difs().forEach(x=>{pon(x);cacheC={}});mes=m});
+ alert('Importado '+mesT(m)+'. Si algo no cuadra, pulsa ↶ para deshacerlo.')}
 function xtabla(wb,nombre,titulo,cab,filas,ancho,colorFn){
  const nc=cab.length,ws=wb.addWorksheet(nombre,{views:[{state:'frozen',xSplit:1,ySplit:2}],pageSetup:XPAG});
  ws.getColumn(1).width=ancho;for(let c=2;c<=nc;c++)ws.getColumn(c).width=15;
@@ -1365,7 +1391,7 @@ function diasMin(){const l=[];for(let i=0;i<14;i++){const f=add(HOY,i),m=faltaPe
 function cardMin(){const l=diasMin();return l.length?`<div class="card dupc"><h3>Falta personal en los próximos 14 días</h3>${l.map(([f,m])=>`<div class="row"><span><b>${esc(fc(f))}</b>: no hay suficientes ${m}</span>${LECTOR?'':`<button onclick="dia='${f}';ir('dia')">Ver</button>`}</div>`).join('')}<p class="ayuda" style="margin:8px 0 0">Se cuenta a quien no está de descanso, vacaciones o ausente frente a los puestos de las rutas.</p></div>`:''}
 function modoLector(){
  window.editar=()=>{};
- ['asignar','asignarF','ed','borrar','editarRuta','guardarRuta','quitarRuta','cargarS12','quitarAus','editarAus','guardarAus','editarOrigen','guardarOrigen','quitarOrigen','abrirLote','guardarLote','festivo','restaurar','vaciar','guardarNotas','quitarNota','cambio','copia','rellenarMes','rellenarTitulares','vaciarMes','faltaAlguien','finAus','deshacer','rehacer','quitarDeRuta','toggleAuto','volAdd','volQuitar','srvCelda','srvGuardar','srvQuitar','srvQuitarD','srvVeh','guardarVeh','quitarVeh','srvJefes','guardarJefes','srvAusJ','guardarAusJ','quitarAusJ','darDescanso','festAdd','festQuitar'].forEach(n=>window[n]=()=>{alert('Solo lectura: no puedes hacer cambios.');draw()});
+ ['asignar','asignarF','ed','borrar','editarRuta','guardarRuta','quitarRuta','cargarS12','quitarAus','editarAus','guardarAus','editarOrigen','guardarOrigen','quitarOrigen','abrirLote','guardarLote','festivo','restaurar','importarMes','vaciar','guardarNotas','quitarNota','cambio','copia','rellenarMes','rellenarTitulares','vaciarMes','faltaAlguien','finAus','deshacer','rehacer','quitarDeRuta','toggleAuto','volAdd','volQuitar','srvCelda','srvGuardar','srvQuitar','srvQuitarD','srvVeh','guardarVeh','quitarVeh','srvJefes','guardarJefes','srvAusJ','guardarAusJ','quitarAusJ','darDescanso','festAdd','festQuitar'].forEach(n=>window[n]=()=>{alert('Solo lectura: no puedes hacer cambios.');draw()});
  document.body.classList.add('lector')}
 function entrarOk(){hdl.innerHTML=LOGO+'<span class="sep"></span><div><b>Planilla mensual</b></div>';document.querySelector('link[rel=icon]').href=ICONO;document.body.classList.remove('login');vista='hoy';draw()}
 function inicio(){
