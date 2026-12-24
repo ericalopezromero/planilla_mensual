@@ -1500,4 +1500,49 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)cambioDeDi
 // X arriba a la derecha en todas las ventanas; se vuelve a poner si la ventana se repinta.
 document.querySelectorAll('dialog').forEach(d=>{const pon=()=>{if(d.querySelector(':scope>.cerrarX'))return;const b=document.createElement('button');b.type='button';b.className='cerrarX';b.textContent='×';b.title='Cerrar';b.setAttribute('aria-label','Cerrar');b.onclick=()=>d.close();d.prepend(b)};new MutationObserver(pon).observe(d,{childList:true});pon()});
 </script>
+<style>
+/* Fechas: que se vea el año entero */
+.fq.lote{width:min(1100px,calc(100vw - 90px))}
+.lrow:not(.frow){grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) 10.5em 10.5em 3em}
+.lrow input[type=date]{font-size:1.05em;padding:9px 8px;min-width:0}
+input[type=date]{cursor:pointer}
+input[type=date]::-webkit-calendar-picker-indicator{width:1.2em;height:1.2em;margin-left:4px;cursor:pointer}
+@media(max-width:1000px){.lrow:not(.frow){grid-template-columns:1fr 1fr}.lrow:not(.frow)>select:first-child,.lrow:not(.frow)>button{grid-column:1/-1}.lrow.lh{display:none}}
+@media(max-width:760px){.fq.lote{width:auto}.lrow input[type=date]{font-size:1em;padding:8px 4px}}
+/* Calendario grande */
+#cal{width:min(480px,96vw);max-width:96vw;padding:14px;font-size:20px}
+.calt{display:flex;gap:6px;align-items:center;margin-bottom:10px}
+.calt select{flex:1;min-width:0;font-weight:700;padding:8px}
+.calt button{font-size:1.5em;line-height:1;padding:6px 14px}
+.calg{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+.calg b{color:var(--mute);font-size:.85em;padding:4px 0}
+.calg button{height:52px;padding:0;font-size:1.2em;min-width:0}
+.calg button.otro{color:#9aa093;border-color:transparent}
+.calg button.fes{color:#b3001b;background:#ecd4f4}
+.calg button.hoy{border:3px solid var(--blue)}
+.calg button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.calg button:disabled{opacity:.3;cursor:default}
+.calp{display:flex;justify-content:space-between;margin-top:12px}
+</style>
+<script>
+// Calendario propio y grande (el del navegador no se puede agrandar). Sirve para todas las casillas de fecha.
+(()=>{const c=document.createElement('dialog');c.id='cal';c.setAttribute('aria-label','Elegir fecha');document.body.appendChild(c);
+ let inp,m;
+ const nomMes=i=>D('2026-'+String(i).padStart(2,'0')+'-01').toLocaleDateString('es-ES',{month:'long',timeZone:'UTC'}).replace(/^./,x=>x.toUpperCase());
+ const otraFecha=i=>{const l=i.closest('.lrow,.fq');const q=l?[...l.querySelectorAll('input[type=date]')]:[];const k=q.indexOf(i);return k>0?q[k-1].value:''};
+ function pinta(){const [y,mm]=m.split('-').map(Number),ini=lunesDe(m+'-01'),ys=[];
+  for(let a=Math.min(y,+HOY.slice(0,4)-3);a<=Math.max(y,+HOY.slice(0,4)+4);a++)ys.push(a);
+  let h=`<div class="calt"><button type="button" data-m="-1" aria-label="Mes anterior">‹</button><select aria-label="Mes">${Array.from({length:12},(_,i)=>opt(i+1,nomMes(i+1),mm)).join('')}</select><select aria-label="Año">${ys.map(a=>opt(a,a,y)).join('')}</select><button type="button" data-m="1" aria-label="Mes siguiente">›</button></div><div class="calg">${['L','M','X','J','V','S','D'].map(d=>`<b>${d}</b>`).join('')}`;
+  for(let i=0;i<42;i++){const f=add(ini,i),fes=!D(f).getUTCDay()||!!(S&&S.fest&&S.fest.includes(f)),no=(inp.min&&f<inp.min)||(inp.max&&f>inp.max);
+   h+=`<button type="button" data-f="${f}" aria-label="${fl(f)}" class="${[f.startsWith(m)?'':'otro',fes?'fes':'',f==HOY?'hoy':'',f==inp.value?'on':''].join(' ')}" ${no?'disabled':''}>${+f.slice(8)}</button>`}
+  c.innerHTML=h+`</div><div class="calp"><button type="button" data-f="${HOY}" ${(inp.min&&HOY<inp.min)||(inp.max&&HOY>inp.max)?'disabled':''}>Hoy</button><button type="button" data-x>Cerrar</button></div>`;
+  const [sm,sy]=c.querySelectorAll('select');sm.onchange=sy.onchange=()=>{m=sy.value+'-'+String(sm.value).padStart(2,'0');pinta()}}
+ function abre(i){if(i.disabled||i.readOnly)return;inp=i;m=(i.value||otraFecha(i)||i.min||HOY).slice(0,7);pinta();if(!c.open)c.showModal()}
+ c.addEventListener('click',e=>{if(e.target===c)return c.close();const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.m){const d=D(m+'-01');d.setUTCMonth(d.getUTCMonth()+ +b.dataset.m);m=iso(d).slice(0,7);return pinta()}
+  c.close();if(b.dataset.f&&inp.isConnected){inp.value=b.dataset.f;inp.dispatchEvent(new Event('input',{bubbles:true}));inp.dispatchEvent(new Event('change',{bubbles:true}))}});
+ addEventListener('click',e=>{const i=e.target;if(i.matches&&i.matches('input[type=date]')){e.preventDefault();abre(i)}},true);
+ addEventListener('keydown',e=>{const i=e.target;if(i.matches&&i.matches('input[type=date]')&&(e.key==' '||e.key=='F4'||(e.altKey&&e.key=='ArrowDown'))){e.preventDefault();abre(i)}},true);
+})();
+</script>
 </body></html>
