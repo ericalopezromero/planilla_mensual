@@ -302,7 +302,7 @@ function matriculas(){let n=0;const pon=(o,k)=>{if(!o[k])return;const v=corta(o[
  S.w.forEach(t=>pon(t,'mat'));(S.jefes||[]).forEach(j=>pon(j,'m'));Object.values(S.desp||{}).forEach(l=>l.forEach(d=>pon(d,'n')));
  if(n&&!LECTOR)save(true)}
 // Filas de la hoja de Servicio que han cambiado de nombre: conserva lo que ya estaba apuntado en ellas
-function renombraFilas(){const a=JSON.stringify(S),b=[['11|BL 11/1','11|BL1-11'],['12/A|BL 12A/1','12/A|BL1-12A'],['11|BP1 11','11|BP1-11'],['12/A|BP1 12A','12/A|BP1-12A'],['12/A|BP2 12A','12/A|BP2-12A'],['12/A|BP3 12A','12/A|BP3-12A'],['12/B|BP1 12B','12/B|BP1-12B'],['12/B|BP2 12B','12/B|BP2-12B'],['12/B|BP3 12B','12/B|BP3-12B'],['12/B|BP4 12B','12/B|BP4-12B'],['12/B|BP5 12B','12/B|BP5-12B'],['12/B|BP6 12B','12/B|BP6-12B'],['12/B|BP7 12B','12/B|BP7-12B'],['12/A|BALD 1 / 12A','12/A|BALD1-12A'],['12/B|BALD 1 / 12B','12/B|BALD1-12B'],['12/A|TRASTOS 1','12/A|TRASTOS-1'],['12/B|TRASTOS 1','12/B|TRASTOS-1']].reduce((t,[v,n])=>t.split(v).join(n),a);
+function renombraFilas(){const a=JSON.stringify(S),b=[['11|BL 11/1','11|BL1-11'],['12/A|BL 12A/1','12/A|BL1-12A'],['11|BP1 11','11|BP1-11'],['12/A|BP1 12A','12/A|BP1-12A'],['12/A|BP2 12A','12/A|BP2-12A'],['12/A|BP3 12A','12/A|BP3-12A'],['12/B|BP1 12B','12/B|BP1-12B'],['12/B|BP2 12B','12/B|BP2-12B'],['12/B|BP3 12B','12/B|BP3-12B'],['12/B|BP4 12B','12/B|BP4-12B'],['12/B|BP5 12B','12/B|BP5-12B'],['12/B|BP6 12B','12/B|BP6-12B'],['12/B|BP7 12B','12/B|BP7-12B'],['12/A|BALD 1 / 12A','12/A|BALD1-12A'],['12/B|BALD 1 / 12B','12/B|BALD1-12B'],['12/A|TRASTOS 1','12/A|TRASTOS-1'],['12/B|TRASTOS 1','12/B|TRASTOS-1'],['|Sector 1-2','|Sector 1'],['|Sector 7-8','|Sector 2']].reduce((t,[v,n])=>t.split(v).join(n),a);
  if(a!==b){S=JSON.parse(b);if(!LECTOR)save(true)}}
 // Sandra (t.lis==1) es listera siempre que viene; Cristina (t.lis==2) solo cuando falta Sandra. Las dos siguen siendo peones.
 function listeras(){const tiene=(t,a,b)=>{const n=String(t.nom).toLowerCase();return n.includes(a)&&n.includes(b)};
@@ -900,7 +900,7 @@ const HS=[[
 ['Servicios generales','12/A|C-1||M/J/S','12/B|C-1||L/X/V','12/B|C-2','12/A|TRASTOS-1|903|L/X/V','12/B|TRASTOS-1||M/J/S']],[
 ['Barrido manual',...[1,2,3,4].map(n=>`12/A|R-${n}|${n==2?606:''}`),...[1,2,3,4,5,6,7,8,9].map(n=>`12/B|R-${n}${n==9?' Muro (T.A.)':''}|${{6:665,7:'R039',8:667}[n]||''}`)],
 ['Varios','|Formació','|Rev. médica','|Varios 1','|Varios 2','|Varios 3','|Listero'],
-['Personal sector','|Sector 1-2','|Sector 7-8','|Sector 11','|Sector 12-A','|Sector 12-B','|Almacén']]];
+['Personal sector','|Sector 1','|Sector 2','|Sector 11','|Sector 12-A','|Sector 12-B']]];
 const liso=x=>String(x).toUpperCase().replace(/\(.*?\)|MURO|[\s_.\/-]/g,'');
 // Filas cuyo peón no asigna este sector: la columna PEL P (5) no se marca en rojo
 const SIN_PEON=['1|BL1-1','1|BL2-1','2|BL1-2','2|BL2-2','11|BL1-11','11|BP1-11'];
@@ -1044,6 +1044,8 @@ async function excelSrv(){if(!window.ExcelJS)return alert('Hace falta internet. 
     // La plantilla trae los días antiguos de trastos
     if(nom.startsWith('TRASTOS'))ws.getCell((h?'P':'D')+fila).value=fr;
    if(fueraT(nom,f))ws.getCell((h?'P':'D')+fila).value='Fuera de temporada'})});
+ // Nombres de «Personal sector»: la plantilla trae los antiguos
+ [34,35,36,37,38,40].forEach((fila,i)=>{for(let k=13;k<=16;k++){const x=ws.getCell(fila,k);if(x.master===x&&/^\s*(sector\s*\d|almac)/i.test(texto(x)))x.value=['Sector 1','Sector 2','Sector 11','Sector 12-A','Sector 12-B',''][i]}});
  // Ausencias: un bloque por categoría y una columna por motivo
  [[2,'ABCDFGHJ',65,88],[1,'MNOPRSTV',65,88],[0,'ABCDFGHJ',94,121]].forEach(([cat,cols,a,b])=>{
   const lista=m=>c?[]:act().filter(t=>(t.cat==3?0:t.cat)==cat&&motSrv(t,f,r)==m);
