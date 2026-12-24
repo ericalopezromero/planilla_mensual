@@ -958,8 +958,8 @@ function vServicio(){const f=dia,c=cerr(f),res=c?{}:calc(f),usados=new Set;
   const cols=HS.map((col,h)=>`<table>${cab(h)}${col.map(([t,...fs])=>`<tr><th class="sec" colspan="${h?11:10}">${t}</th></tr>`+fs.map((x,i)=>{const [sec,nom]=x.split('|');return fila(x,h,i&&sec!=fs[i-1].split('|')[0])+(h?hueco.repeat(HUECOS[sec+'|'+nom.split(' ')[0]]||0):'')}).join('')).join('')}</table>`);
   const MOT=[['E','ENFER'],['A','ACCID.'],['F','FALTA'],['V','VAC'],['DC','D.C.'],['DD','D.D.'],['DF','D.F'],['P','P.E'],['HS','H.S.'],['PR','P.R.'],['DP','D.P.']],
   mot=t=>motSrv(t,f,res),
-  aus=c?0:act().filter(t=>AUS[mot(t)]).length;
- const tabAus=c?'':`<table><tr><th>Absentismo y permisos</th>${MOT.map(m=>`<th>${m[1]}</th>`).join('')}</tr>${[[2,'C.1ª'],[1,'C.R. 2ª'],[0,'Peones'],[3,'Listeras']].map(([g,l])=>`<tr><th>${l}</th>${MOT.map(([m])=>`<td>${act().filter(t=>t.cat==g&&mot(t)==m).map(quien).join('<br>')}</td>`).join('')}</tr>`).join('')}</table>`;
+  aus=c?0:act().filter(t=>AUS[mot(t)]).length+ausJ(f).filter(x=>!act().some(t=>String(t.mat||'').trim()==x.j)).length;
+ const tabAus=c?'':`<table><tr><th>Absentismo y permisos</th>${MOT.map(m=>`<th>${m[1]}</th>`).join('')}</tr>${[[2,'C.1ª'],[1,'C.R. 2ª'],[0,'Peones'],[3,'Listeras']].map(([g,l])=>`<tr><th>${l}</th>${MOT.map(([m])=>`<td>${act().filter(t=>t.cat==g&&mot(t)==m).map(quien).join('<br>')}</td>`).join('')}</tr>`).join('')}<tr><th>Jefes de sector</th>${MOT.map(([m])=>`<td${LECTOR?'':` style="cursor:pointer" onclick="srvAusJ('${m}')"`}>${ausJ(f).filter(x=>x.t==m).map(x=>esc(x.j)).join('<br>')}</td>`).join('')}</tr></table>`;
  const libres=c?[]:act().filter(t=>!res[t.id]);
  const fuera=act().filter(t=>String(res[t.id]||'').includes(':')&&!usados.has(t.id));
  return `<div class="bar"><button onclick="dia=add(dia,-1);draw()">‹ Anterior</button><input type="date" value="${f}" onchange="dia=this.value||dia;draw()"><button onclick="dia=add(dia,1);draw()">Siguiente ›</button><button onclick="dia=HOY;draw()">Hoy</button><button class="on" onclick="print()">Imprimir</button><button class="on" onclick="excelSrv()">Descargar Excel</button></div>
@@ -1093,6 +1093,18 @@ function guardarVeh(k){if(LECTOR)return;const v=gid('vv').value.trim(),de=gid('v
  if(!v)return alert('Escribe el número del vehículo de sustitución.');if(!de||!a||a<de)return alert('Revisa las fechas.');
  S.veh=(S.veh||[]).filter(x=>x!==sb);S.veh.push({k,v,de,a});save();dlg.close();draw()}
 function quitarVeh(k){if(LECTOR)return;const sb=vehSub(k,dia);S.veh=(S.veh||[]).filter(x=>x!==sb);save();dlg.close();draw()}
+const ausJ=f=>(S.ausJ||[]).filter(x=>x.de<=f&&f<=x.a);
+function srvAusJ(m){if(LECTOR)return;const aqui=ausJ(dia).filter(x=>x.t==m);
+ fq(`<h2>Jefes de sector: ${esc(AUS[m].toLowerCase())}</h2><p>${esc(fl(dia))}</p>${aqui.map(x=>`<div class="row"><b>${esc(x.j)}</b><span>${fc(x.de)}${x.a>x.de?' al '+fc(x.a):''}</span><button onclick="quitarAusJ('${x.i}')">Quitar</button></div>`).join('')}
+ <label>Jefe de sector<select id="aj_j" class="campo"><option value="">Elige…</option>${jefes().map(j=>j.m||j.n).filter(Boolean).map((v,i)=>opt(esc(v),v+(jefes().find(j=>(j.m||j.n)==v).n&&jefes().find(j=>(j.m||j.n)==v).m?' '+jefes().find(j=>(j.m||j.n)==v).n:''))).join('')}</select></label>
+ <label>Desde<input type="date" id="aj_d" class="campo" value="${dia}"></label><label>Hasta<input type="date" id="aj_h" class="campo" value="${dia}"></label>
+ <p><button class="on" onclick="guardarAusJ('${m}')">Guardar</button> <button onclick="dlg.close()">Cancelar</button></p>`)}
+function guardarAusJ(m){if(LECTOR)return;const j=gid('aj_j').value,de=gid('aj_d').value,a=gid('aj_h').value;
+ if(!j)return alert('Elige el jefe de sector.');if(!de||!a||a<de)return alert('Revisa las fechas.');
+ const ya=(S.ausJ||[]).find(x=>x.j==j&&x.de<=a&&de<=x.a);if(ya)return alert(j+' ya está apuntado ('+AUS[ya.t].toLowerCase()+') en esas fechas. Quítalo primero.');
+ (S.ausJ=S.ausJ||[]).push({i:uid(),j,t:m,de,a});save();dlg.close();draw()}
+function quitarAusJ(i){if(LECTOR)return;const x=(S.ausJ||[]).find(x=>x.i==i);if(!x||(x.a>x.de&&!confirm('Se quitará del '+fc(x.de)+' al '+fc(x.a)+'. ¿Continuar?')))return;
+ S.ausJ=S.ausJ.filter(y=>y!==x);save();dlg.close();draw()}
 function srvJefes(){if(LECTOR)return;
  fq(`<h2>Jefes de sector</h2><p class="ayuda">Cuentan en el total de plantilla.</p>${jefes().map((j,i)=>`<div class="bar"><input id="jm${i}" size="8" aria-label="Matrícula" value="${esc(j.m)}"><input id="jn${i}" aria-label="Nombre" placeholder="Nombre" value="${esc(j.n)}"></div>`).join('')}
  <p><button class="on" onclick="guardarJefes()">Guardar</button> <button onclick="dlg.close()">Cancelar</button></p>`)}
@@ -1254,6 +1266,7 @@ function cambios(a,b){const o=[],nw=id=>conMat(b.w.find(t=>t.id==id)||a.w.find(t
  const fd=q=>Object.entries(q.desp||{}).flatMap(([f,l])=>l.map(d=>({...d,f})));
  dif(fd(a),fd(b),x=>x.f+x.i,x=>x.n+', '+fc(x.f),'Desplazado añadido: ','Desplazado quitado: ');
  dif(a.veh||[],b.veh||[],x=>[x.k,x.v,x.de,x.a].join('|'),x=>x.k.split('|')[1]+' con '+x.v+', '+rg(x),'Vehículo de sustitución: ','Sustitución quitada: ');
+ dif(a.ausJ||[],b.ausJ||[],x=>x.i,x=>x.j+', '+(AUS[x.t]||x.t)+', '+rg(x),'Ausencia de jefe añadida: ','Ausencia de jefe quitada: ');
  if((a.repAuto!==false)!=(b.repAuto!==false))o.push('Reparto '+(b.repAuto!==false?'automático':'manual'));
  return o.length>15?['Cambios múltiples ('+o.length+')']:o}
 V.log=()=>{const l=(S.log||[]).slice().reverse();
@@ -1320,7 +1333,7 @@ function diasMin(){const l=[];for(let i=0;i<14;i++){const f=add(HOY,i),m=faltaPe
 function cardMin(){const l=diasMin();return l.length?`<div class="card dupc"><h3>Falta personal en los próximos 14 días</h3>${l.map(([f,m])=>`<div class="row"><span><b>${esc(fc(f))}</b>: no hay suficientes ${m}</span>${LECTOR?'':`<button onclick="dia='${f}';ir('dia')">Ver</button>`}</div>`).join('')}<p class="ayuda" style="margin:8px 0 0">Se cuenta a quien no está de descanso, vacaciones o ausente frente a los puestos de las rutas.</p></div>`:''}
 function modoLector(){
  window.editar=()=>{};
- ['asignar','asignarF','ed','borrar','editarRuta','guardarRuta','quitarRuta','cargarS12','quitarAus','editarAus','guardarAus','editarOrigen','guardarOrigen','quitarOrigen','abrirLote','guardarLote','cargarVac27','abrirFijas','aplicarFijas','festivo','restaurar','vaciar','guardarNotas','quitarNota','cambio','copia','rellenarMes','rellenarTitulares','vaciarMes','faltaAlguien','finAus','deshacer','rehacer','quitarDeRuta','toggleAuto','volAdd','volQuitar','srvCelda','srvGuardar','srvQuitar','srvQuitarD','srvVeh','guardarVeh','quitarVeh','srvJefes','guardarJefes','darDescanso','festAdd','festQuitar'].forEach(n=>window[n]=()=>{alert('Solo lectura: no puedes hacer cambios.');draw()});
+ ['asignar','asignarF','ed','borrar','editarRuta','guardarRuta','quitarRuta','cargarS12','quitarAus','editarAus','guardarAus','editarOrigen','guardarOrigen','quitarOrigen','abrirLote','guardarLote','cargarVac27','abrirFijas','aplicarFijas','festivo','restaurar','vaciar','guardarNotas','quitarNota','cambio','copia','rellenarMes','rellenarTitulares','vaciarMes','faltaAlguien','finAus','deshacer','rehacer','quitarDeRuta','toggleAuto','volAdd','volQuitar','srvCelda','srvGuardar','srvQuitar','srvQuitarD','srvVeh','guardarVeh','quitarVeh','srvJefes','guardarJefes','srvAusJ','guardarAusJ','quitarAusJ','darDescanso','festAdd','festQuitar'].forEach(n=>window[n]=()=>{alert('Solo lectura: no puedes hacer cambios.');draw()});
  document.body.classList.add('lector')}
 function entrarOk(){hdl.innerHTML=LOGO+'<span class="sep"></span><div><b>Planilla mensual</b></div>';document.querySelector('link[rel=icon]').href=ICONO;document.body.classList.remove('login');vista='hoy';draw()}
 function inicio(){
