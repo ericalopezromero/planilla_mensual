@@ -222,6 +222,11 @@ td.sel{box-shadow:inset 0 0 0 2px #111,inset 0 0 0 99px #3F96CB66!important}
 .rs .ini,.rs th.g{border-left:1px solid #c5cabe}.rs td.z{color:#c3c8bd}.rs tbody tr:hover td:not(.gr){background:#eef2e8}
 .rs td.gr{background:#e8ece3;color:var(--ink)}.rs .tot td{font-weight:700;border-top:2px solid var(--ink)}
 @media screen and (min-width:761px){.rs thead{position:sticky;top:calc(var(--fs)*3.5);z-index:3}}
+.adias{background:#fff;border:1px solid var(--line);border-radius:8px}.adias section{display:grid;grid-template-columns:9em 1fr;gap:16px;padding:14px 16px}.adias section+section{border-top:1px solid var(--line)}
+.adias h3{margin:4px 0;font-size:1em}.adias h3 small{display:block;font-weight:400;color:var(--mute)}
+.amot+.amot{margin-top:14px}.amot b{color:var(--mute);font-size:.85em;margin-left:4px}.ans{display:grid;grid-template-columns:repeat(auto-fill,minmax(15em,1fr));gap:6px;margin-top:8px}
+.aq{display:flex;min-width:0;border:1px solid var(--line);border-radius:6px;font-size:.9em}.aq>span,.aq button{border:0;background:none;box-shadow:none;padding:6px 8px;font:inherit}.aq>:first-child{flex:1;text-align:left;min-width:0}.aq small{color:var(--mute);margin-left:8px}.aq .x{color:var(--mute)}.aq:hover{background:#eef2e8}.aq .x:hover{color:#b3261e}
+@media(max-width:760px){.adias section{grid-template-columns:1fr;gap:6px}}
 </style></head><body class="login">
 <section id="lg"><div class="lgc"><div id="lgl"></div><h1>Planilla mensual</h1><p>Escribe la contraseña para entrar</p><input id="pw" type="password" placeholder="Contraseña" autocomplete="off" aria-label="Contraseña"><button id="go">Entrar</button><div id="err" role="alert"></div><small>Acceso privado</small></div></section>
 <header id="hd"><div class="brand" id="hdl"></div><div class="hd-r"><input id="bq" list="bql" placeholder="Buscar trabajador…" aria-label="Buscar trabajador" onfocus="listaBusca()" onchange="buscar(this.value)" style="padding:6px 10px;width:220px"><datalist id="bql"></datalist><span id="est" class="est" role="status" aria-live="polite"></span><button id="und" onclick="deshacer()" disabled title="Deshacer (Ctrl+Z)" aria-label="Deshacer">↶</button><button id="rdo" onclick="rehacer()" disabled title="Rehacer (Ctrl+Y)" aria-label="Rehacer">↷</button><button onclick="window.open('https://www.google.com/maps')" title="Abrir Google Maps">Google Maps</button><button onclick="letra(-1)" title="Letra más pequeña">A−</button><button onclick="letra(1)" title="Letra más grande">A+</button><button onclick="salir()">Salir</button></div></header>
@@ -428,7 +433,13 @@ function dcLista(tipos){let ds=dias();if(af.anio){ds=[];for(let f=mes.slice(0,4)
   if(t&&tipos.includes(a.t)&&(!af.w||a.w==af.w)&&a.de<=ds[ds.length-1]&&a.a>=ds[0])filas.push({t,tipo:a.t,o:'aus',i,de:a.de,a:a.a,n:Math.round((D(a.a)-D(a.de))/864e5)+1})});
  if(!filas.length)return `<div class="card">No hay ${esc(tipos.map(k=>(AUS[k]||k).toLowerCase()).join(' ni '))} en ${per}.</div>`;
  filas.sort((x,y)=>x.de<y.de?-1:x.de>y.de?1:0);
- return `<div class="wrap libre"><table><tr><th>Trabajador</th><th>Motivo</th><th>Fechas</th><th>Días</th><th></th></tr>${filas.map(x=>`<tr><td class="n" title="Ver su calendario anual" onclick="ay=${+x.de.slice(0,4)};verAnual('${x.t.id}')">${conMatH(x.t)}</td><td><span class="pill ${x.tipo}">${esc(AUS[x.tipo]||x.tipo)}</span></td><td>${x.a>x.de?fc(x.de)+' al '+fc(x.a):fc(x.de)}<br><small class="mute">${x.o=='auto'?'Automático':'A mano'}</small></td><td>${x.n}</td><td>${LECTOR?'':x.o=='aus'?`<button onclick="editarAus(${x.i})">Editar</button> <button onclick="quitarAus(${x.i})">Quitar</button>`:`<button onclick="editarOrigen('${x.t.id}','${x.tipo}','${x.de}','${x.a}')">Editar</button> <button onclick="quitarOrigen('${x.t.id}','${x.tipo}','${x.de}','${x.a}','${x.o}')">Quitar</button>`}</td></tr>`).join('')}</table></div>`}
+ const G=new Map;
+ filas.forEach(x=>{const k=x.de+'|'+x.a;if(!G.has(k))G.set(k,{de:x.de,a:x.a,n:x.n,m:new Map});const m=G.get(k).m;if(!m.has(x.tipo))m.set(x.tipo,[]);m.get(x.tipo).push(x)});
+ const chip=x=>{const ed=x.o=='aus'?`editarAus(${x.i})`:`editarOrigen('${x.t.id}','${x.tipo}','${x.de}','${x.a}')`,
+   qt=x.o=='aus'?`quitarAus(${x.i})`:`quitarOrigen('${x.t.id}','${x.tipo}','${x.de}','${x.a}','${x.o}')`,
+   txt=conMatH(x.t)+(x.o=='auto'?'':'<small>a mano</small>');
+  return LECTOR?`<span class=\"aq\"><span>${txt}</span></span>`:`<span class=\"aq\"><button title=\"Editar\" onclick=\"${ed}\">${txt}</button><button class=\"x\" title=\"Quitar\" aria-label=\"Quitar\" onclick=\"${qt}\">✕</button></span>`};
+ return `${LECTOR?'':'<p class=\"ayuda\">Pulsa un nombre para editar o ✕ para quitar.</p>'}<div class=\"adias\">${[...G.values()].map(d=>`<section><h3>${d.a>d.de?fc(d.de)+' al '+fc(d.a):fc(d.de)}${d.n>1?`<small>${d.n} días</small>`:''}</h3><div>${[...d.m].map(([tipo,l])=>`<div class=\"amot\"><div><span class=\"pill ${tipo}\">${esc(AUS[tipo]||tipo)}</span> <b>${l.length}</b></div><div class=\"ans\">${l.map(chip).join('')}</div></div>`).join('')}</div></section>`).join('')}</div>`}
 // Desplegable para marcar varios motivos
 function filtroMot(tipos){const n=af.t.length,txt=!n?'Todos los motivos':n<3?af.t.map(k=>AUS[k]||k).join(' + '):n+' motivos marcados';
  return `<details class="multi" ${af.o?'open':''} ontoggle="af.o=this.open"><summary>${esc(txt)} ▾</summary><div>${tipos.map(k=>`<label><input type="checkbox" ${af.t.includes(k)?'checked':''} onchange="marcaMot('${k}',this.checked)">${esc(AUS[k]||k)}</label>`).join('')}<button onclick="af.t=[];draw()">Quitar filtro (ver todos)</button></div></details>`}
@@ -501,7 +512,6 @@ aus(){
   if(k!=g){g=k;filas+=`<tr><td class="gr" colspan="5"><span>${k}</span></td></tr>`}
   filas+=fila(x)});
  return cardDeudas()+`<div class="bar"><button class="on" onclick="faltaAlguien(HOY)">Apuntar ausencia</button><button onclick="abrirLote()">Añadir varias a la vez</button></div>
- <p class="ayuda">Pulsa el botón y te voy preguntando quién, por qué y cuántos días.</p>
  <div class="bar"><select aria-label="Trabajador" onchange="af.w=this.value;draw()">${opt('','Todos los trabajadores',af.w)}${[2,1,0,3].map(k=>{const q=S.w.filter(t=>t.cat==k).sort(porAnt);return q.length?`<optgroup label="${CATP[k]}">`+q.map(t=>opt(t.id,conMat(t),af.w)).join('')+'</optgroup>':''}).join('')}</select>
  ${filtroMot(tipos)}
  <button class="${af.dc?'on':''}" onclick="af.dc=!af.dc;draw()">${af.dc?'✓ ':''}Con descansos del calendario</button>
