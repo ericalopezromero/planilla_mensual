@@ -1672,8 +1672,8 @@ body.pulsa :is(.chip.mal,.estado.mal,td.falta:not(:empty),.row>.pill.F){animatio
  draw=function(){const r=pinta.apply(this,arguments);
   // El parpadeo rojo solo al entrar en una pestaña, no al apuntar cosas dentro de ella
   document.body.classList.toggle('pulsa',vista!==ultimaVista);ultimaVista=vista;
-  try{if(S)// En Servicio manda la hoja: completo cuando no queda ninguna casilla roja (cualquier fecha)
-   if(vista=='srv'){const n=main.querySelectorAll('.fs td.roja').length;if(hoja[dia]>0&&!n&&!cerr(dia))fiesta(dia);hoja[dia]=n;return r}
+  try{if(S)// En Servicio manda la hoja: completo cuando no queda nada en rojo, incluidos jefes y total (cualquier fecha)
+   if(vista=='srv'){const n=main.querySelectorAll('.fs td.roja,.fs td.tmal').length;if(hoja[dia]>0&&!n&&!cerr(dia))fiesta(dia);hoja[dia]=n;return r}
    new Set([HOY,dia,...dias()]).forEach(f=>{if((f<HOY&&f!=dia)||cerr(f))return;const i=inf(f),n=i.falt.length+i.dup.length;
    if(antes[f]>0&&!n)fiesta(f);antes[f]=n})}catch(e){}
   return r};
