@@ -1404,13 +1404,18 @@ function cambios(a,b){const o=[],nw=id=>conMat(b.w.find(t=>t.id==id)||a.w.find(t
  dif(a.fest,b.fest,x=>x,x=>fc(x),'Festivo añadido: ','Festivo quitado: ');
  dif(fv(a),fv(b),x=>x.f+x.w,x=>nw(x.w)+', '+fc(x.f),'Voluntario apuntado: ','Voluntario quitado: ');
  dif(a.w,b.w,x=>x.id,conMat,'Trabajador añadido: ','Trabajador quitado: ');
- b.w.forEach(t=>{const p=a.w.find(x=>x.id==t.id);if(p)[['nom','nombre'],['cat','categoría'],['activo','en plantilla'],['tipo','tipo de descanso'],['fase','día que libra'],['fija','ruta fija'],['mat','matrícula'],['contrato','tipo de contrato'],['cIni','inicio del contrato'],['cFin','fin del contrato']].forEach(([k,l])=>{if(String(p[k])!=String(t[k]))o.push(conMat(t)+': cambia '+l)})});
- const dm=[...new Set([...Object.keys(a.man||{}),...Object.keys(b.man||{})])].filter(f=>JSON.stringify((a.man||{})[f]||{})!=JSON.stringify((b.man||{})[f]||{})).sort();
- // Cambios a mano: quién, qué y qué días
- const grupos=new Map;dm.forEach(f=>{const x=(a.man||{})[f]||{},y=(b.man||{})[f]||{};new Set([...Object.keys(x),...Object.keys(y)]).forEach(w=>{if(x[w]===y[w])return;const k=w+'|'+(y[w]??'');(grupos.get(k)||grupos.set(k,{w,v:y[w],d:[]}).get(k)).d.push(f)})});
- const que=v=>!v?'vuelve a automático':v=='-'?'casilla vacía':v=='T'?'trabaja':AUS[v]||(v==LIST.id?LIST.nom:slots().find(q=>q.id==v)?.code)||'otra ruta';
- [...grupos.values()].slice(0,40).forEach(g=>o.push('A mano: '+nw(g.w)+', '+que(g.v)+', '+g.d.slice(0,6).map(fc).join(' · ')+(g.d.length>6?' y '+(g.d.length-6)+' días más':'')));
- if(grupos.size>40)o.push('A mano: y '+(grupos.size-40)+' cambios más');
+ const TIPOD={fijo:'siempre el mismo día',sem:'1 día cada semana',alt:'2 días, semanas alternas',rot:'sábado alterno + 1 día',no:'sin descansos'},
+  ficha=(q,k,v)=>k=='cat'?CAT[v]||'Listera':k=='activo'?(v===false?'no':'sí'):k=='tipo'?TIPOD[v]||v:k=='contrato'?CONTR[v]||'ninguno':k=='cIni'||k=='cFin'?(v?fcn(v):'sin fecha'):k=='fija'?(v?nomPuesto(q,v):'sin ruta fija'):v||'vacío';
+ b.w.forEach(t=>{const p=a.w.find(x=>x.id==t.id);if(p)[['nom','nombre'],['cat','categoría'],['activo','en plantilla'],['tipo','tipo de descanso'],['fase','día que libra'],['fija','ruta fija'],['mat','matrícula'],['contrato','tipo de contrato'],['cIni','inicio del contrato'],['cFin','fin del contrato']].forEach(([k,l])=>{if(String(p[k])!=String(t[k]))o.push(conMat(t)+': cambia '+l+(k=='fase'?'':' (antes '+ficha(a,k,p[k])+', ahora '+ficha(b,k,t[k])+')'))})});
+ // Turnos: qué tenía cada persona antes y qué tiene ahora, en los días tocados
+ const dif3=(k,f)=>JSON.stringify((a[k]||{})[f]||null)!==JSON.stringify((b[k]||{})[f]||null),
+  fechas=[...new Set(['man','keep','sinCub','colDia'].flatMap(k=>[...Object.keys(a[k]||{}),...Object.keys(b[k]||{})].filter(f=>dif3(k,f))))].sort().slice(0,62),
+  antes=fechas.map(f=>turnos(a,f)),ahora=fechas.map(f=>turnos(b,f)),grupos=new Map;
+ fechas.forEach((f,i)=>b.w.forEach(t=>{const x=antes[i][t.id],y=ahora[i][t.id],m=((a.man||{})[f]||{})[t.id],n=((b.man||{})[f]||{})[t.id];
+  if(x===undefined||y===undefined||(x==y&&m===n))return;
+  const txt=x!=y?'antes «'+x+'» → ahora «'+y+'»':'sigue en «'+y+'», '+(n===undefined?'ahora lo decide la web':'ahora fijado a mano'),k=t.id+'|'+txt;
+  (grupos.get(k)||grupos.set(k,{w:t.id,txt,d:[]}).get(k)).d.push(D(f).toLocaleDateString('es-ES',{weekday:'long',timeZone:'UTC'})+' '+fc(f))}));
+ grupos.forEach(g=>o.push('A mano: '+nw(g.w)+' · '+g.d.slice(0,6).join(', ')+(g.d.length>6?' y '+(g.d.length-6)+' días más':'')+': '+g.txt));
  const fd=q=>Object.entries(q.desp||{}).flatMap(([f,l])=>l.map(d=>({...d,f})));
  dif(fd(a),fd(b),x=>x.f+x.i,x=>x.n+', '+fc(x.f),'Desplazado añadido: ','Desplazado quitado: ');
  dif(a.veh||[],b.veh||[],x=>[x.k,x.v,x.de,x.a].join('|'),x=>x.k.split('|')[1]+' con '+x.v+', '+rg(x),'Vehículo de sustitución: ','Sustitución quitada: ');
@@ -1419,7 +1424,15 @@ function cambios(a,b){const o=[],nw=id=>conMat(b.w.find(t=>t.id==id)||a.w.find(t
  dif(a.ausJ||[],b.ausJ||[],x=>x.i,x=>x.j+', '+(AUS[x.t]||x.t)+', '+rg(x),'Ausencia de jefe añadida: ','Ausencia de jefe quitada: ');
  Object.keys(b.vehFijo||{}).forEach(k=>{if((a.vehFijo||{})[k]!==b.vehFijo[k])o.push('Vehículo fijo de '+k.split('|')[1]+': '+(b.vehFijo[k]||'ninguno'))});
  if((a.repAuto!==false)!=(b.repAuto!==false))o.push('Reparto '+(b.repAuto!==false?'automático':'manual'));
- return o.length>15?['Cambios múltiples ('+o.length+')']:o}
+ return o.length>60?[...o.slice(0,60),'A mano: y '+(o.length-60)+' cambios más']:o}
+// Nombre de un puesto o situación según los datos «q» (los de antes o los de ahora)
+function conDatos(q,fn){const n=S;S=q;cacheC={};try{return fn()}finally{S=n;cacheC={}}}
+function nomTurno(v){if(!v)return 'sin ruta asignada';if(v==LIST.id)return LIST.nom;if(v=='D')return 'domingo';if(v=='FE')return 'festivo';if(v=='T')return 'trabaja';
+ if(v.startsWith('H:')){const [sec,nom]=v.slice(2).split('|');return 'hoja de servicio: '+nom+(sec?' S-'+sec:'')}
+ if(v.includes(':')){const x=slots().find(x=>x.id==v);return x?'ruta '+x.nom:'una ruta que ya no existe'}
+ return AUS[v]||TT[v]||v}
+const nomPuesto=(q,v)=>conDatos(q,()=>nomTurno(v));
+function turnos(q,f){return conDatos(q,()=>{const r=calc(f),o={};S.w.forEach(t=>o[t.id]=nomTurno(vacAdj(t,f,r[t.id]||'')));return o})}
 // Registro de cambios: por días, con colores por tipo y buscador
 let logQ='',logT='';
 const LOGT={aus:['Ausencias','#2f7dc4','🌴'],mano:['A mano','#b7791f','✏️'],per:['Trabajadores','#6b4fa3','👤'],otro:['Rutas y otros','#2f6b2f','🚛']};
@@ -1680,28 +1693,30 @@ body.pulsa :is(.chip.mal,.estado.mal,td.falta:not(:empty),.row>.pill.F){animatio
 @media print{.pasabarredora{display:none}.chip.mal,.estado.mal,td.falta:not(:empty),.row>.pill.F{animation:none}}
 </style>
 <style>#mesprint{display:none;font-size:10px}
-#mesprint table{font-size:9px;line-height:1.2}#mesprint td,#mesprint th{padding:1px 2px;position:static;min-width:0;white-space:nowrap}#mesprint .mtr{line-height:1.2}#mesprint td.gr span{position:static}
-@media print{body.mesp main{display:none}body.mesp #mesprint{display:block}#mesprint table{width:100%;break-after:page}#mesprint table:last-of-type{break-after:auto}#mesprint thead{display:table-header-group}#mesprint .mpt th{font-size:12px;text-align:left;padding:4px 6px}}</style>
+#mesprint .mph{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #111;padding-bottom:6px;margin-bottom:8px}#mesprint .mph .lg{height:28px}#mesprint table{font-size:9px;line-height:1.2}#mesprint td,#mesprint th{padding:1px 2px;position:static;min-width:0;white-space:nowrap}#mesprint .mtr{line-height:1.2}#mesprint td.gr span{position:static}
+@media print{body.mesp main{display:none}body.mesp #mesprint{display:block}body.mesp #ph{display:none}#mesprint table{width:100%;margin-bottom:10px}#mesprint .mpag{break-after:page}#mesprint .mpag:last-child{break-after:auto}#mesprint thead{display:table-header-group}#mesprint .mpt th{font-size:12px;text-align:left;padding:4px 6px}}</style>
 <script>
-// Imprimir el mes: una categoría por hoja y los días de la semana repetidos arriba en todas
+// Imprimir el mes: conductores de 1ª y 2ª en una hoja y el resto en otra, con la cabecera en las dos
 (()=>{
  const quita=()=>{document.getElementById('mesprint')?.remove();document.body.classList.remove('mesp')};
+ const div=c=>{const d=document.createElement('div');d.className=c;return d};
  addEventListener('beforeprint',()=>{quita();
   const orig=document.querySelector('#main .wrap table');if(vista!='mes'||!orig||document.body.matches('.login,.hoja,.planop'))return;
-  const [cab,...filas]=orig.rows,caja=document.createElement('div');caja.id='mesprint';let cuerpo;
+  const [cab,...filas]=orig.rows,caja=div('');caja.id='mesprint';const hojas={};let cuerpo;
   filas.forEach(tr=>{const g=tr.querySelector('td.gr');
-   if(g){const t=document.createElement('table'),h=t.createTHead(),th=document.createElement('th'),tit=h.insertRow();
-    tit.className='mpt';th.colSpan=cab.cells.length;th.textContent=mesT(mes)+' · '+g.textContent;tit.append(th);
-    h.append(cab.cloneNode(true));cuerpo=t.createTBody();caja.append(t)}
-   else cuerpo?.append(tr.cloneNode(true))});
-  if(!cuerpo)return;
-  const ley=document.querySelector('#main .leyd');if(ley)caja.append(ley.cloneNode(true));
+   if(!g)return cuerpo?.append(tr.cloneNode(true));
+   const k=g.textContent.startsWith('Conductores')?'c':'p';
+   if(!hojas[k]){const pag=div('mpag'),h=div('mph');h.innerHTML=ph.innerHTML;pag.append(h,hojas[k]=div('mcu'));caja.append(pag)}
+   const t=document.createElement('table'),th=document.createElement('th'),head=t.createTHead(),tit=head.insertRow();
+   tit.className='mpt';th.colSpan=cab.cells.length;th.textContent=g.textContent;tit.append(th);
+   head.append(cab.cloneNode(true));cuerpo=t.createTBody();hojas[k].append(t)});
+  const cuerpos=[...caja.querySelectorAll('.mcu')];if(!cuerpos.length)return;
+  const ley=document.querySelector('#main .leyd');if(ley)cuerpos[cuerpos.length-1].append(ley.cloneNode(true));
   document.getElementById('main').after(caja);document.body.classList.add('mesp');
-  // A4 apaisado con márgenes de 8 mm: unos 1060 x 730 px. Cada categoría se encoge hasta caber entera.
+  // A4 apaisado con márgenes de 8 mm: unos 1060 x 730 px. Cada hoja se encoge hasta caber entera.
   caja.style.cssText='display:block;position:absolute;visibility:hidden;left:0;top:0;width:1060px';
-  const tablas=[...caja.querySelectorAll('table')],l=caja.querySelector('.leyd'),altoLey=l?l.offsetHeight:0;
-  const z=tablas.map((t,i)=>Math.min(1,(705-(i?0:55)-(i==tablas.length-1?altoLey:0))/(t.offsetHeight||1),1060/(t.offsetWidth||1)));
-  tablas.forEach((t,i)=>t.style.zoom=z[i]);caja.style.cssText=''});
+  const z=cuerpos.map(c=>Math.min(1,(705-c.previousSibling.offsetHeight-8)/(c.offsetHeight||1),1060/(c.scrollWidth||1)));
+  cuerpos.forEach((c,i)=>c.style.zoom=z[i]);caja.style.cssText=''});
  addEventListener('afterprint',quita);
 })();
 </script>
