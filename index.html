@@ -1759,4 +1759,21 @@ body.pulsa :is(.chip.mal,.estado.mal,td.falta:not(:empty),.row>.pill.F){animatio
 .hh{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:14px}.kpi{background:#fff;border:1px solid var(--line);border-top:5px solid #9aa093;padding:14px 18px}.kpi b{display:block;font-size:2.2em;line-height:1.1}.kpi small{font-size:.5em;color:var(--mute)}.kpi span{color:var(--mute)}.kpi.ok{border-top-color:var(--green)}.kpi.mal{border-top-color:#c62828;color:#8e1b14}.kpi.az{border-top-color:var(--blue)}
 .hoycols{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px;align-items:start}.lista{max-height:52vh;overflow:auto}.hueco{border-left:4px solid #c62828;background:#fdf6f5;border-radius:8px;padding:10px 14px;margin-bottom:8px}.hueco>b{display:block;margin-bottom:6px}.todo-ok{color:var(--green-d);font-weight:700}
 .pill.lg-aus{background:#cfe3f7}.pill.lg-mano{background:#fbe3b0}.pill.lg-per{background:#e2d9f3}.pill.lg-otro{background:#dcebd0}@media print{.card,.wrap{box-shadow:none}}</style>
+<script>
+// Una sola fecha para todas las pestañas: al cambiarla en una (día, semana, mes o año), las demás la siguen
+(()=>{
+ const pinta=draw;let ant={dia,sm,mes,ay};
+ draw=function(){
+  const cambia=dia!==ant.dia?'dia':sm!==ant.sm?'sm':mes!==ant.mes?'mes':ay!==ant.ay?'ay':'';
+  if(cambia){
+   if(cambia=='sm')dia=sm==lunesDe(HOY)?HOY:sm;
+   if(cambia=='mes')dia=mes==HOY.slice(0,7)?HOY:mes+'-01';
+   if(cambia=='ay'){const f=ay+dia.slice(4);dia=f.endsWith('02-29')&&iso(D(f))!=f?ay+'-02-28':f}
+   if(cambia!='sm')sm=lunesDe(dia);
+   if(cambia!='mes')mes=dia.slice(0,7);
+   if(cambia!='ay')ay=+dia.slice(0,4)}
+  ant={dia,sm,mes,ay};
+  return pinta.apply(this,arguments)};
+})();
+</script>
 </body></html>
