@@ -1686,7 +1686,7 @@ body.pulsa :is(.chip.mal,.estado.mal,td.falta:not(:empty),.row>.pill.F){animatio
  const NOMBRES={hoja:'Hoja de servicio cubierta',rutas:'Todos los puestos cubiertos',jefes:'Jefes de sector completos',total:'Plantilla cuadrada'};
  function estadoDia(f){if(cerr(f))return null;const r=calc(f),x=inf(f),t=totales(f,r);let hoja=0;
   HS.flat().forEach(g=>g.slice(1).forEach(q=>{const [sec,nom,,fr]=q.split('|'),k=sec+'|'+nom;if(sec&&!fueraT(nom,f))hoja+=sinPeon(k,rojas(f,r,srvRuta(sec,nom),fr)).length}));
-  return {hoja,rutas:x.falt.length+x.dup.length,jefes:jefes().some(j=>jKey(j))?Math.max(0,2-jefesServ(f).length):0,total:Math.abs(t.hay-t.suma)}}
+  return {p:jefesServ(f).map(jKey),a:ausJ(f).map(x=>x.j),hoja,rutas:x.falt.length+x.dup.length,jefes:jefes().some(j=>jKey(j))?Math.max(0,2-jefesServ(f).length):0,total:Math.abs(t.hay-t.suma)}}
  // Días que toca el cambio, además del que se está viendo y hoy
  function afectados(a,b){const l=new Set([dia,HOY]),igual=(x,y)=>JSON.stringify(x)===JSON.stringify(y);
   ['man','presJ','desp','colDia','vol'].forEach(k=>new Set([...Object.keys(a[k]||{}),...Object.keys(b[k]||{})]).forEach(f=>{if(!igual((a[k]||{})[f],(b[k]||{})[f]))l.add(f)}));
@@ -1705,7 +1705,9 @@ body.pulsa :is(.chip.mal,.estado.mal,td.falta:not(:empty),.row>.pill.F){animatio
    S=nuevo;cacheC={};
    for(let i=0;i<l.length;i++){const a=e0[i],b=estadoDia(l[i]);if(!a||!b)continue;
     const hecho=Object.keys(NOMBRES).find(k=>a[k]>0&&!b[k]);
-    if(hecho){fiesta(l[i],!b.hoja&&!b.jefes&&!b.total?'Servicio completo':NOMBRES[hecho]);break}}
+    // Un jefe que pasa de presente a ausente (o al revés) sin descuadrar la plantilla también la celebra
+    const cambiaJefe=!b.total&&(a.p.some(j=>b.a.includes(j))||a.a.some(j=>b.p.includes(j)));
+    if(hecho||cambiaJefe){fiesta(l[i],!b.hoja&&!b.jefes&&!b.total?'Servicio completo':NOMBRES[hecho||'total']);break}}
   }catch(e){console.error(e)}finally{S=nuevo;cacheC={}}
   return r};
  // El parpadeo rojo solo al entrar en una pestaña, no al apuntar cosas dentro de ella
