@@ -349,7 +349,15 @@ function renombraFilas(){const a=JSON.stringify(S),b=[['11|BL 11/1','11|BL1-11']
 function listeras(){const tiene=(t,a,b)=>{const n=String(t.nom).toLowerCase();return n.includes(a)&&n.includes(b)};
  S.w.forEach(t=>{if(t.cat==3){t.cat=0;if(t.lis==null)t.lis=1}});
  if(!S.lisV2){S.w.forEach(t=>{if(t.lis==1||tiene(t,'sandra','nieto')){t.fija=LIST.id;delete t.lis}else if(tiene(t,'cristina','mart'))t.lis=2});S.lisV2=1;if(!LECTOR)save(true)}}
-function calc(f){const r=calcBase(f),m=S.man[f];if(m)for(const w in m)if(m[w]=='-')delete r[w];return r}
+// La planilla empieza en diciembre de 2026: lo anterior se borra y no se puede consultar
+const INI='2026-12-01';
+function borraAntiguo(){const antes=JSON.stringify(S);
+ for(const k in S){const o=S[k];if(o&&typeof o=='object'&&!Array.isArray(o))for(const c in o){const f=c.split('|').pop();if(/^\d{4}-\d\d-\d\d$/.test(f)&&f<INI)delete o[c]}}
+ ['aus','ausJ','veh'].forEach(k=>{if(S[k])S[k]=S[k].filter(x=>x.a>=INI).map(x=>x.de<INI?{...x,de:INI}:x)});
+ ['fest','festAuto'].forEach(k=>{if(S[k])S[k]=S[k].filter(f=>f>=INI)});
+ if(S.start<INI)S.start=INI;
+ if(JSON.stringify(S)!==antes&&!LECTOR)save(true)}
+function calc(f){if(f<INI)return {};const r=calcBase(f),m=S.man[f];if(m)for(const w in m)if(m[w]=='-')delete r[w];return r}
 function calcBase(f){
  if(S.hist[f])return S.hist[f];
  const res={},sl=slots(f),used=new Set,man=S.man[f]||{},kf=(S.keep&&S.keep[f])||{},kp=t=>{const k=kf[t.id];return k&&sl.some(q=>q.id==k)?k:''};
@@ -591,7 +599,7 @@ function saldo(t,tot){const h=saldoBase(t,tot);if(ay<BASE)return h;
  const c=arrastre(t),qD=CUPO.DC+c.DC-tot.DC,qV=CUPO.V+c.V-tot.V;
  return h+(qD<0&&qV>0?`<p class="ayuda" style="text-align:center;margin-top:-4px">Faltan por poner ${qV} días de vacaciones. Cada semana de vacaciones que pongas quita su descanso (pasa a DCV), así que los descansos bajarán.</p>`:'')}
 function hoja(t){const rp=reparto(t),de=ay+'-01-01',w1=week(de),tot={DC:0,V:0,PFV:0},meses=[];let dp=0;
- for(let m=1;m<=12;m++){const pre=ay+'-'+String(m).padStart(2,'0'),sem={};
+ for(let m=1;m<=12;m++){const pre=ay+'-'+String(m).padStart(2,'0'),sem={};if(pre<INI.slice(0,7))continue;
   for(let f=pre+'-01';f.startsWith(pre);f=add(f,1)){
    const col=(D(f).getUTCDay()+6)%7,n=week(f)-w1+1,v=diaA(t,f,null,true);
    suma(tot,v);if(v=='DP')dp++;
@@ -892,7 +900,7 @@ function excelRes(){if(!window.ExcelJS)return alert('Hace falta internet');
   xtabla(wb,'Saldo','SALDO DEL AÑO '+R.y,['Trabajador','Descansos usados','Descansos total','Vacaciones usadas','Vacaciones total','Permisos frac. usados','Permisos frac. total','DD trabajados','DD dados','DD pendientes','DF trabajados','DF dados','DF pendientes'],f2,30,()=>null)}
  return xdescarga(wb,`resumen-${anual?R.y:mes}.xlsx`)}
 function copia(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));a.download=`copia-planilla-${HOY}.json`;a.click()}
-async function restaurar(f){if(!f)return;try{const x=JSON.parse(await f.text());if(!x.w||!x.rutas)throw 0;if(!confirm('Se sustituirán TODOS los datos actuales por los de esta copia. ¿Continuar?'))return;S=x;matriculas();renombraFilas();festivos();unePolivalentes();save();draw();alert('Copia recuperada')}catch(e){alert('Ese archivo no es una copia de la planilla')}}
+async function restaurar(f){if(!f)return;try{const x=JSON.parse(await f.text());if(!x.w||!x.rutas)throw 0;if(!confirm('Se sustituirán TODOS los datos actuales por los de esta copia. ¿Continuar?'))return;S=x;matriculas();renombraFilas();borraAntiguo();festivos();unePolivalentes();save();draw();alert('Copia recuperada')}catch(e){alert('Ese archivo no es una copia de la planilla')}}
 function vaciar(){fq(`<h2>Borrar todo</h2><p>Se borrarán trabajadores, rutas, ausencias y todo el historial. <b>No se puede deshacer.</b></p><p>Para confirmar, escribe <b>BORRAR</b>:</p><p><input id="bw" autocomplete="off" aria-label="Escribe BORRAR"></p><p><button id="bok" class="peligro" disabled>Borrar todo</button> <button onclick="dlg.close()">Cancelar</button></p>`);
  bw.oninput=()=>{bok.disabled=bw.value.trim().toUpperCase()!='BORRAR'};
  bok.onclick=()=>{S={start:HOY,rutas:[],w:[],aus:[],man:{},hist:{},fest:[]};save();dlg.close();draw()}}
@@ -1414,7 +1422,7 @@ function saldoAnio(ws,yn){const UA={};for(let yy=Math.min(BASE,yn);yy<=yn;yy++)U
  return ws.map(t=>{const o={t,u:UA[yn][t.id]};
   if(yn>=BASE){o.tot={};for(const q in CUPO){let c=+t['p'+q]||0;for(let yy=BASE;yy<yn;yy++)c+=CUPO[q]-UA[yy][t.id][q];o.tot[q]=CUPO[q]+c}}
   return o})}
-function selAnio(){const y=+mes.slice(0,4),hy=+HOY.slice(0,4),ys=[...new Set([hy-1,hy,hy+1,y])].sort();
+function selAnio(){const y=+mes.slice(0,4),hy=+HOY.slice(0,4),ys=[...new Set([hy-1,hy,hy+1,y])].filter(a=>a>=2026).sort();
  return `<button onclick="mes=(${y-1})+mes.slice(4);draw()" aria-label="Año anterior">‹</button><select aria-label="Año" onchange="mes=this.value+mes.slice(4);draw()">${ys.map(a=>opt(a,a,y)).join('')}</select><button onclick="mes=(${y+1})+mes.slice(4);draw()" aria-label="Año siguiente">›</button><button onclick="mes=HOY.slice(0,7);draw()">Este año</button>`}
 // Empareja cada DD / DF / DP puesto en el calendario con el domingo o festivo trabajado que compensa (el más antiguo primero).
 // El DP paga deudas de años anteriores.
@@ -1610,7 +1618,7 @@ function entrarOk(){hdl.innerHTML=LOGO+'<span class="sep"></span><div><b>Planill
 function inicio(){
  
  try{fs=+localStorage.getItem('fs')||18}catch(e){}document.documentElement.style.setProperty('--fs',fs+'px');
- if(!SB_URL){S=local()||ejemplo();matriculas();renombraFilas();listeras();festivos();congelar();baldeadoras();polivalentes();unePolivalentes();veraniegas();cubas();rutaBP5();return entrarOk()}
+ if(!SB_URL){S=local()||ejemplo();matriculas();renombraFilas();listeras();borraAntiguo();festivos();congelar();baldeadoras();polivalentes();unePolivalentes();veraniegas();cubas();rutaBP5();return entrarOk()}
  pw.onkeydown=e=>{if(e.key=='Enter')go.click()};pw.focus();
  go.onclick=async()=>{const p=pw.value;if(!p){err.textContent='Escribe la contraseña';return}
   err.textContent='';go.disabled=true;go.textContent='Entrando…';
@@ -1619,7 +1627,7 @@ function inicio(){
     cred={email:mail,password:p};
     try{await entrar()}catch(e){continue}
     LECTOR=lec;
-    try{await cargar();if(LECTOR)modoLector();matriculas();renombraFilas();listeras();festivos();congelar();baldeadoras();polivalentes();unePolivalentes();veraniegas();cubas();rutaBP5();entrarOk()}
+    try{await cargar();if(LECTOR)modoLector();matriculas();renombraFilas();listeras();borraAntiguo();festivos();congelar();baldeadoras();polivalentes();unePolivalentes();veraniegas();cubas();rutaBP5();entrarOk()}
     catch(e){err.textContent='Has entrado, pero no se pueden leer los datos. '+(typeof e=='string'?e:'')}
     return}
    err.textContent='Contraseña incorrecta (o no hay conexión).'
@@ -1858,7 +1866,9 @@ body.pulsa :is(.chip.mal,.estado.mal,td.falta:not(:empty),.row>.pill.F){animatio
 // Una sola fecha para todas las pestañas: al cambiarla en una (día, semana, mes o año), las demás la siguen
 (()=>{
  const pinta=draw;let ant={dia,sm,mes,ay};
+ const tope=()=>{if(dia<INI)dia=INI;if(sm<lunesDe(INI))sm=lunesDe(INI);if(mes<INI.slice(0,7))mes=INI.slice(0,7);if(ay<2026)ay=2026};
  draw=function(){
+  tope();
   const cambia=dia!==ant.dia?'dia':sm!==ant.sm?'sm':mes!==ant.mes?'mes':ay!==ant.ay?'ay':'';
   if(cambia){
    if(cambia=='sm')dia=sm==lunesDe(HOY)?HOY:sm;
@@ -1867,6 +1877,7 @@ body.pulsa :is(.chip.mal,.estado.mal,td.falta:not(:empty),.row>.pill.F){animatio
    if(cambia!='sm')sm=lunesDe(dia);
    if(cambia!='mes')mes=dia.slice(0,7);
    if(cambia!='ay')ay=+dia.slice(0,4)}
+  tope();
   ant={dia,sm,mes,ay};
   return pinta.apply(this,arguments)};
 })();
