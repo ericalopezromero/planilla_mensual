@@ -955,8 +955,8 @@ function tablaJefes(f,c){const l=c?[]:jefesServ(f),ed=!c&&!LECTOR;
  if(q.length)h+=`<tr class="no"><td colspan="2"><select class="jsel" aria-label="Añadir jefe de sector presente" onchange="presJAdd(this.value)"><option value="">Añadir jefe presente…</option>${q.map(j=>`<option value="${esc(jKey(j))}">${esc((j.m+' '+j.n).trim())}</option>`).join('')}</select></td></tr>`;
  return `<table><tr><th>Jefe de sector: matrícula</th><th>Nombre / nom</th></tr>${h}</table>`}
 // Totales de la hoja de Servicio: trabajadores y jefes de sector (sin desplazados)
-const jefesCuenta=()=>jefes().filter(j=>j.m&&!act().some(t=>String(t.mat||'').trim()==j.m));
-const totales=(f,r)=>{const js=cerr(f)?[]:jefesCuenta(),jp=js.filter(j=>jefesServ(f).some(x=>x.m==j.m)).length,ja=js.filter(j=>jAus(jKey(j),f)).length,serv=act().filter(t=>String(r[t.id]||'').includes(':')).length+jp,aus=act().filter(t=>AUS[motSrv(t,f,r)]).length+ja,hay=act().length+js.length;return {serv,aus,suma:serv+aus,hay,ok:serv+aus==hay}};
+const jefesCuenta=()=>jefes().filter(j=>jKey(j)&&!act().some(t=>String(t.mat||'').trim()==j.m));
+const totales=(f,r)=>{const js=cerr(f)?[]:jefesCuenta(),jp=js.filter(j=>jefesServ(f).some(x=>jKey(x)==jKey(j))).length,ja=js.filter(j=>jAus(jKey(j),f)).length,serv=act().filter(t=>String(r[t.id]||'').includes(':')).length+jp,aus=act().filter(t=>AUS[motSrv(t,f,r)]).length+ja,hay=act().length+js.length;return {serv,aus,suma:serv+aus,hay,ok:serv+aus==hay}};
 const motSrv=(t,f,r)=>{const v=vacAdj(t,f,r[t.id]||'');return v=='DCV'||v=='PFV'?'V':v=='DCE'||v=='DCA'?'DC':v};
 // En rojo: plus de conducción de 1ª (hace de conductor de 1ª sin serlo). Tiene preferencia sobre el verde.
 function conduce1(t,v,f){return t.cat!=2&&(colFila(t,v,f)<2||reqDe(v,f)==2)}
