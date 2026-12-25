@@ -64,7 +64,7 @@ body.lector td.c{cursor:default}
 .ley2{margin:0 0 14px;color:var(--mute);font-size:.8em}
 .leyd{margin:8px 0 14px}.leyd summary{cursor:pointer;font-weight:600;display:inline-block;padding:7px 14px;border:1px solid #b9beb3;border-radius:6px;background:#fff;list-style:none}.leyd summary::-webkit-details-marker{display:none}.leyd summary::after{content:' ▾'}.leyd[open] summary::after{content:' ▴'}
 @media print{.leyd summary{display:none}.leyd:not([open]){display:none}}
-.FC,.yr td.FC{background:#ff8a80;font-weight:800}.HS{background:#c5cae9}.PR{background:#f8bbd0}
+.FC,.yr td.FC{background:#ff8a80;font-weight:800}.BJ,.yr td.BJ{background:#bdbdbd;color:#444;font-weight:800}.HS{background:#c5cae9}.PR{background:#f8bbd0}
 .fs td.roja{background:#e53935;cursor:pointer}.fs td.roja:not(:empty){background:#ffcdd2;box-shadow:inset 0 0 0 2px #c62828}.fs .cond{color:#0a7d1c;font-weight:800}.fs td.vsub{background:#ffd9a8;font-weight:800}
 .ley{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 14px}
 .ley span{padding:6px 12px;border-radius:4px;font-size:.8em;border:1px solid #0002}
@@ -252,7 +252,7 @@ const TIPO={bg:['Barredora pesada',[2,0]],bp:['Barredora ligera',[1,0]],pa:['Ser
 // Tipos de ruta que no llevan plano
 const SIN_PLANO=['ba','po','cu'];
 const AUS={DC:'Descanso convenio',V:'Vacaciones',E:'Enfermo',A:'Accidente',F:'Falta',P:'Permiso',HS:'Horas sindicales',PR:'Permiso remunerado',PFV:'Permiso fraccionado de vacaciones',DF:'Descanso por festivo trabajado',DD:'Descanso por domingo trabajado',DP:'Deuda pendiente (de otro año)'},DN=['D','L','M','X','J','V','S'];
-const TT={...AUS,FC:'Final de contrato',VOL:'Trabaja (voluntario)',D:'Domingo',FE:'Festivo',sub:'Cubre un puesto de categoría superior',dup:'Ruta duplicada: hay otra persona en esta misma ruta',DCV:'Descanso que cae en vacaciones (cuenta como vacaciones)',DCE:'Enfermedad que cae en descanso (cuenta como descanso)',DCA:'Accidente que cae en descanso (cuenta como descanso)'};
+const TT={...AUS,FC:'Final de contrato',BJ:'Fuera de plantilla',VOL:'Trabaja (voluntario)',D:'Domingo',FE:'Festivo',sub:'Cubre un puesto de categoría superior',dup:'Ruta duplicada: hay otra persona en esta misma ruta',DCV:'Descanso que cae en vacaciones (cuenta como vacaciones)',DCE:'Enfermedad que cae en descanso (cuenta como descanso)',DCA:'Accidente que cae en descanso (cuenta como descanso)'};
 const NOMC={DC:'Descansos',V:'Vacaciones',PFV:'Permisos de vacaciones'},nomK=k=>`${NOMC[k]} (${k})`;
 const CATP=['Peones','Conductores de 2ª','Conductores de 1ª','Listeras'];
 const SH={anual:'Anual',log:'Cambios',copia:'Copia'};
@@ -358,7 +358,7 @@ function borraAntiguo(){const antes=JSON.stringify(S);
  if(S.start<INI)S.start=INI;
  if(JSON.stringify(S)!==antes&&!LECTOR)save(true)}
 function calc(f){if(f<INI)return {};const r={...calcBase(f)},m=S.man[f];if(m)for(const w in m)if(m[w]=='-')delete r[w];
- for(const w in r)if(r[w]=='FC')delete r[w];act(f).forEach(t=>{if(finC(t,f))r[t.id]='FC'});return r}
+ for(const w in r)if(r[w]=='FC'||r[w]=='BJ')delete r[w];act(f).forEach(t=>{if(finC(t,f))r[t.id]=codF(t,f)});return r}
 function calcBase(f){
  if(S.hist[f])return S.hist[f];
  const res={},sl=slots(f),used=new Set,man=S.man[f]||{},kf=(S.keep&&S.keep[f])||{},kp=t=>{const k=kf[t.id];return k&&sl.some(q=>q.id==k)?k:''};
@@ -427,9 +427,15 @@ const cmpPos=(a,b)=>a[0]-b[0]||a[1]-b[1]||a[2]-b[2];
 const slotsOrd=f=>slots(f).map(q=>{const [id,i]=q.id.split(':');return {q,p:q.req==3?[10,0,0]:posRuta(S.rutas.find(r=>r.id==id).c,i=='1')}}).sort((a,b)=>cmpPos(a.p,b.p)).map(x=>x.q);
 // Final de contrato: desde ese día sale FC y no se le puede poner ruta. Al quitarlo de plantilla desaparece a partir del mes siguiente.
 const mesSig=f=>{const d=D(f.slice(0,7)+'-01');d.setUTCMonth(d.getUTCMonth()+1);return iso(d)};
-const finC=(t,f)=>t.contrato=='temp'&&!!t.cFin&&f>=t.cFin;
+const finCto=(t,f)=>t.contrato=='temp'&&!!t.cFin&&f>=t.cFin;
+// t.bajas: periodos fuera de plantilla, {de: primer día fuera, a: día que vuelve (sin poner si no ha vuelto)}
+const enBaja=(t,f)=>(t.bajas||[]).some(p=>f>=p.de&&(!p.a||f<p.a));
+const finC=(t,f)=>finCto(t,f)||enBaja(t,f);
+const codF=(t,f)=>enBaja(t,f)?'BJ':'FC';
+// Meses enteros fuera (posteriores al de la baja): no se muestra
+const oculto=(t,f)=>(t.bajas||[]).some(p=>p.de<f.slice(0,7)+'-01'&&(!p.a||p.a>=mesSig(f)));
 const bajaDe=t=>t.activo!==false?'9999':t.baja||(t.contrato=='temp'&&t.cFin?mesSig(t.cFin):INI);
-const act=f=>S.w.filter(t=>f?f<bajaDe(t):t.activo!==false);
+const act=f=>S.w.filter(t=>f?f<bajaDe(t)&&!oculto(t,f):t.activo!==false);
 const vivos=f=>act(f).filter(t=>!finC(t,f));
 const porAnt=(a,b)=>b.cat-a.cat||b.dias-a.dias;
 const orden=f=>act(f).sort(porAnt);
@@ -612,11 +618,11 @@ function hoja(t){const rp=reparto(t),de=ay+'-01-01',w1=week(de),tot={DC:0,V:0,PF
   const nom=D(pre+'-01').toLocaleDateString('es-ES',{month:'long',timeZone:'UTC'}).toUpperCase();
   let h=`<table><tr><th></th><th class="mt" colspan="7">${nom}</th></tr><tr><th></th>${['lun','mar','mié','jue','vie','sáb','dom'].map((d,i)=>`<th class="${i==6?'dom':''}">${d}</th>`).join('')}</tr>`;
   for(const [n,c] of Object.entries(sem).sort((a,b)=>a[0]-b[0]))
-   h+=`<tr><td class="wk" rowspan="2">${n}</td>${c.map(x=>x?`<td class="${x.cls}">${+x.f.slice(8)}</td>`:'<td></td>').join('')}</tr><tr>${c.map(x=>x?`<td class="k ${finC(t,x.f)?'FC':x.v||x.cls}" title="${finC(t,x.f)?'Final de contrato':esc(porque(t,x.f,rp))}" onclick="editar('${t.id}','${x.f}')">${finC(t,x.f)?'FC':x.v}</td>`:'<td></td>').join('')}</tr>`;
+   h+=`<tr><td class="wk" rowspan="2">${n}</td>${c.map(x=>x?`<td class="${x.cls}">${+x.f.slice(8)}</td>`:'<td></td>').join('')}</tr><tr>${c.map(x=>x?`<td class="k ${finC(t,x.f)?codF(t,x.f):x.v||x.cls}" title="${finC(t,x.f)?TT[codF(t,x.f)]:esc(porque(t,x.f,rp))}" onclick="editar('${t.id}','${x.f}')">${finC(t,x.f)?codF(t,x.f):x.v}</td>`:'<td></td>').join('')}</tr>`;
   meses.push('<div>'+h+'</table></div>')}
  return `<section class="yr"><h3>${conMatH(t)}${contratoTxt(t)} ${ay}</h3>${saldo(t,tot)}${dp?`<p class="tot">Deuda pendiente (DP) dada en ${ay}: <b>${dp}</b></p>`:''}<div class="meses">${meses.join('')}</div></section>`}
-function moverTrab(n){const l=orden(ay+'-01-01'),i=l.findIndex(t=>t.id==tw);if(!l.length)return;tw=l[mod(Math.max(i,0)+n,l.length)].id;todos=false;draw()}
-V.anual=()=>{const l=orden(ay+'-01-01');if(!l.length)return '<div class="card">Añade primero un trabajador.</div>';
+function moverTrab(n){const l=S.w.filter(t=>ay+'-01-01'<bajaDe(t)).sort(porAnt),i=l.findIndex(t=>t.id==tw);if(!l.length)return;tw=l[mod(Math.max(i,0)+n,l.length)].id;todos=false;draw()}
+V.anual=()=>{const l=S.w.filter(t=>ay+'-01-01'<bajaDe(t)).sort(porAnt);if(!l.length)return '<div class="card">Añade primero un trabajador.</div>';
  const t=l.find(t=>t.id==tw)||l[0];tw=t.id;
  return `<div class="bar"><button onclick="moverTrab(-1)" aria-label="Trabajador anterior" title="Trabajador anterior">‹</button><select aria-label="Trabajador" onchange="tw=this.value;todos=false;draw()">${l.map(w=>opt(w.id,conMat(w),tw)).join('')}</select><button onclick="moverTrab(1)" aria-label="Trabajador siguiente" title="Trabajador siguiente">›</button><select aria-label="Año" onchange="ay=+this.value;draw()">${[ay-1,ay,ay+1].map(a=>opt(a,a,ay)).join('')}</select><button onclick="todos=!todos;draw()">${todos?'Ver solo uno':'Ver todos'}</button><button class="on" onclick="print()">Imprimir / PDF</button></div>
  <p class="ayuda">${LECTOR?'':'Pulsa la casilla de debajo de un día para cambiarlo. '} Las vacaciones cuentan días naturales. Lo que no se disfruta pasa al año siguiente.</p>${leyenda()}${(todos?l:[t]).map(hoja).join('')}`};
@@ -679,6 +685,7 @@ function borrarCasilla(w,f){cacheC={};const t=S.w.find(t=>t.id==w),v=vacAdj(t,f,
  else if(antes&&!libra(t,f))(S.man[f]=S.man[f]||{})[w]='DC';
  if(S.eraDC&&S.eraDC[f])delete S.eraDC[f][w];cacheC={}}
 function editar(w,f){const t=S.w.find(t=>t.id==w);
+ if(enBaja(t,f))return alert('Está fuera de plantilla ese día. Si se ha reincorporado, márcalo en Trabajadores.');
  if(finC(t,f))return alert('Contrato finalizado: no se le puede poner nada desde ese día. Si se le renueva, cambia la fecha final en Trabajadores.');
  dlg.innerHTML=`<p><b>${esc(conMat(t))}</b><br>${esc(fl(f))}</p>${(x=>x?`<p class="card" style="white-space:pre-line">${esc(x)}</p>`:'')(porque(t,f,reparto(t)))}<select id="sel">${opt('','Automático (lo decide la web)')}${opt('-','Vacía (borrar la casilla)')}${opt('T','Trabaja (quitar el descanso de este día)')}${Object.entries(AUS).map(([k,l])=>opt(k,l)).join('')}${opt(LIST.id,'Listera')}${rutasOpc()}</select><label style="display:block;margin-top:10px">Nota para DD, DF o DP (por qué se le debe)<input id="nd" style="display:block;width:100%" autocomplete="off" value="${esc(notaDe(w,f))}"></label><h3>Poner también estos días</h3>${siguientes(f).map(x=>`<label style="font-weight:400;display:block;margin:6px 0"><input type="checkbox" class="rpm" value="${x}"> ${esc(fl(x))}</label>`).join('')}<p><button type="button" onclick="dlg.querySelectorAll('.rpm').forEach(c=>c.checked=true)">Marcar todos</button></p><button id="ok" class="on">Guardar</button> <button class="peligro" onclick="sel.value='-';ok.click()">Borrar casilla</button> <button onclick="dlg.close()">Cancelar</button>`;
  ok.onclick=()=>{const v=sel.value;const r=calc(f);
@@ -714,7 +721,7 @@ function deshacer(){if(LECTOR||!pila.length)return;const a=JSON.stringify(S);try
 function rehacer(){if(LECTOR||!rpila.length)return;const a=JSON.stringify(S);try{S=JSON.parse(rpila.pop())}catch(e){return}pila.push(a);save(true);draw()}
 addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey)||LECTOR||document.body.classList.contains('login'))return;const k=e.key.toLowerCase();if(/^(INPUT|TEXTAREA|SELECT)$/.test((e.target&&e.target.tagName)||'')||document.querySelector('dialog[open],#vp'))return;if(k=='z'&&!e.shiftKey){e.preventDefault();deshacer()}else if(k=='y'||(k=='z'&&e.shiftKey)){e.preventDefault();rehacer()}});
 // Quien libra no se ofrece nunca para cubrir un puesto
-const librando=v=>['FC','DC','DD','DF','DP','DCE','DCA'].includes(v);
+const librando=v=>['FC','BJ','DC','DD','DF','DP','DCE','DCA'].includes(v);
 function sugerir(f,s,rep=''){if(LECTOR||cerr(f))return '';
  const r=calc(f),ord=(a,b)=>b.cat-a.cat||b.dias-a.dias,ok=vivos(f).filter(t=>t.cat<=s.req),
   libres=ok.filter(t=>!r[t.id]).sort(ord),
@@ -739,9 +746,16 @@ function huecos(f){const t=S.w.find(t=>t.id==fa.w),sl=slots(f),c=cerr(f),falt=c?
   (c?'<p>Ese día es domingo o festivo: no hay servicio.</p>':falt.length?`<h3>Quedan puestos sin cubrir ese día (${falt.length})</h3>${falt.map(s=>`<div class="row" style="flex-wrap:wrap"><b>${esc(s.nom)}</b><div style="flex-basis:100%">${sugerir(f,s,"huecos('"+f+"')")}</div></div>`).join('')}`:'<p>✔ Todos los puestos de ese día siguen cubiertos.</p>')+
   (fa.a>fa.de?'<p class="ayuda">Los demás días de la ausencia los verás en la vista Día.</p>':'')+
   '<p><button class="on" onclick="dlg.close()">Cerrar</button> <button onclick="deshacer();dlg.close()">↶ Deshacer lo último</button></p>')}
-function ed(id,k,v){if(k=='mat')v=corta(v);
+function pideFecha(txt){const x=prompt(txt+' (dd/mm/aaaa)',HOY.split('-').reverse().join('/'));if(x===null)return '';
+ const m=x.trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/),f=m?m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0'):'';
+ if(!f||isNaN(D(f))||iso(D(f))!=f){alert('Fecha no válida');return ''}return f}
+function marcaPlantilla(t,dentro,f){const l=t.bajas=t.bajas||[];
+ if(!dentro){l.push({de:f});t.baja=mesSig(f);return}
+ let p=l.find(p=>!p.a);if(!p&&t.baja)l.push(p={de:t.baja});
+ if(p){if(f>p.de)p.a=f;else l.splice(l.indexOf(p),1)}delete t.baja}
+function ed(id,k,v){let fp='';if(k=='activo'){fp=pideFecha(v?'¿Qué día se reincorpora?':'¿Primer día fuera de plantilla?');if(!fp)return draw()}if(k=='mat')v=corta(v);
  if(k=='tipo'||k=='fase'){const t=S.w.find(t=>t.id==id);if(!confirm('Vas a cambiar '+(k=='tipo'?'el tipo de descanso':'el día que libra')+' de '+conMat(t)+'. Cambiará su calendario desde hoy. ¿Seguro?'))return draw()}
- marca={w:id};cambio(()=>{const t=S.w.find(t=>t.id==id);if(k=='tipo'&&v=='fijo'&&t.tipo!='fijo')t.fase=mod(t.fase+week(HOY),6);t[k]=v;if(k=='activo'){if(v)delete t.baja;else t.baja=mesSig(t.contrato=='temp'&&t.cFin?t.cFin:HOY)}if(k=='cat'&&v==3){t.fija='';t.mat=''}})}
+ marca={w:id};cambio(()=>{const t=S.w.find(t=>t.id==id);if(k=='tipo'&&v=='fijo'&&t.tipo!='fijo')t.fase=mod(t.fase+week(HOY),6);t[k]=v;if(k=='activo')marcaPlantilla(t,v,fp);if(k=='cat'&&v==3){t.fija='';t.mat=''}})}
 function borrar(l,id){if(confirm('¿Seguro que quieres quitarlo?'))cambio(()=>S[l]=S[l].filter(x=>x.id!=id))}
 function limpiar(de,a){for(let f in S.hist)if(f>=de&&f<=a)delete S.hist[f]}
 function quitarAus(i){const a=S.aus[i];if(!a)return;const t=S.w.find(w=>w.id==a.w);
@@ -806,7 +820,7 @@ function vaciarMes(){if(!confirm('Se quitarán todas las rutas del mes, desde ho
  congelar();S.vacio=S.vacio||{};dias().forEach(f=>{if(f>=HOY){quitaRutas(f);S.vacio[f]=1;if(S.soloTit)delete S.soloTit[f]}});save();draw()}
 function rellenarTitulares(){if(!confirm('Cada titular se pondrá en su ruta fija los días que trabaje, desde hoy en adelante. Los correturnos y las rutas sin titular quedarán en blanco para ponerlos a mano. Se perderán los cambios de ruta hechos a mano en esos días. Los días ya pasados no se tocan. ¿Continuar?'))return;
  congelar();S.soloTit=S.soloTit||{};dias().forEach(f=>{if(f>=HOY){quitaRutas(f);if(S.vacio)delete S.vacio[f];S.soloTit[f]=1}});save();draw()}
-const XC={DC:'92d050',V:'00b0f0',DCV:'00b0f0',DCE:'92d050',DCA:'92d050',E:'f3dcb4',A:'f3dcb4',F:'efb9b4',P:'dadde8',HS:'c5cae9',PR:'f8bbd0',PFV:'c9c9c9',DF:'b2dfdb',DD:'cfe3f7',DP:'ffb366',D:'ecd4f4',FE:'ecd4f4',VOL:'ffe08a',FC:'ff8a80',sub:'F2C301',dup:'f6d3d0'};
+const XC={DC:'92d050',V:'00b0f0',DCV:'00b0f0',DCE:'92d050',DCA:'92d050',E:'f3dcb4',A:'f3dcb4',F:'efb9b4',P:'dadde8',HS:'c5cae9',PR:'f8bbd0',PFV:'c9c9c9',DF:'b2dfdb',DD:'cfe3f7',DP:'ffb366',D:'ecd4f4',FE:'ecd4f4',VOL:'ffe08a',FC:'ff8a80',BJ:'bdbdbd',sub:'F2C301',dup:'f6d3d0'};
 const xf=h=>({type:'pattern',pattern:'solid',fgColor:{argb:'FF'+h}}),xl={style:'thin',color:{argb:'FF9AA093'}},xbord={top:xl,left:xl,bottom:xl,right:xl};
 function xs(c,o={}){if(o.bg)c.fill=xf(o.bg);c.border=xbord;c.font={name:'Calibri',size:o.size||10,bold:!!o.bold,color:{argb:'FF'+(o.color||'111111')}};c.alignment={horizontal:o.al||'center',vertical:'middle',wrapText:!!o.wrap,shrinkToFit:!!o.shrink}}
 function xdescarga(wb,nombre){return wb.xlsx.writeBuffer().then(buf=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));a.download=nombre;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}).catch(()=>alert('No se ha podido crear el Excel.'))}
@@ -851,7 +865,7 @@ function excel(){if(!window.ExcelJS)return alert('Para descargar el Excel hace f
     x.value=v;xs(x,{bg:q==2?(v<0?XC.dup:'cfe3f7'):'e8ece3',bold:q==2,size:9,color:q==2&&v<0?'b3261e':'111111'})});r++})});
  // Leyenda
  r++;ws.getCell(r,1).value='LEYENDA';ws.getCell(r,1).font={name:'Calibri',size:10,bold:true};r++;
- const ley=[...Object.entries(AUS).map(([k,l])=>[k,l,XC[k]]),['T','Trabaja domingo o festivo (voluntario)',XC.VOL],['▲','Cubre un puesto de categoría superior',XC.sub],['FC','Final de contrato',XC.FC],['','Domingo o festivo',XC.D],['','Ruta duplicada: hay otra persona en la misma ruta',XC.dup],['·s','Soplado (segundo puesto de la ruta)',null]];
+ const ley=[...Object.entries(AUS).map(([k,l])=>[k,l,XC[k]]),['T','Trabaja domingo o festivo (voluntario)',XC.VOL],['▲','Cubre un puesto de categoría superior',XC.sub],['FC','Final de contrato',XC.FC],['BJ','Fuera de plantilla',XC.BJ],['','Domingo o festivo',XC.D],['','Ruta duplicada: hay otra persona en la misma ruta',XC.dup],['·s','Soplado (segundo puesto de la ruta)',null]];
  ley.forEach(([k,l,bg])=>{const a=ws.getCell(r,2);a.value=k;xs(a,{bg,bold:1});ws.mergeCells(r,3,r,9);const d=ws.getCell(r,3);d.value=l;d.alignment={horizontal:'left',vertical:'middle',indent:1};d.font={name:'Calibri',size:10};r++});
  ws.pageSetup.printTitlesRow='1:3';
  return xdescarga(wb,`planilla-${mes}.xlsx`)}
@@ -912,7 +926,7 @@ function vaciar(){fq(`<h2>Borrar todo</h2><p>Se borrarán trabajadores, rutas, a
  bok.onclick=()=>{S={start:HOY,rutas:[],w:[],aus:[],man:{},hist:{},fest:[]};save();dlg.close();draw()}}
 let leyOn=true;try{leyOn=localStorage.getItem('leyenda')!='0'}catch(e){}
 function verLey(v){leyOn=v;try{localStorage.setItem('leyenda',v?'1':'0')}catch(e){}}
-function leyenda(){return `<details class="leyd" ${leyOn?'open':''} ontoggle="verLey(this.open)"><summary>Leyenda</summary><div class="ley">`+Object.entries(AUS).map(([k,l])=>`<span class="${k}"><b>${k}</b>${l}</span>`).join('')+'<span class="DCV"><b>DCV</b>Descanso que cae en vacaciones (cuenta como vacaciones)</span><span class="DCE"><b>DCE</b>Enfermedad que cae en descanso (cuenta como descanso)</span><span class="DCA"><b>DCA</b>Accidente que cae en descanso (cuenta como descanso)</span><span class="FC"><b>FC</b>Final de contrato</span><span class="VOL"><b>T</b>Trabaja domingo o festivo (voluntario)</span><span class="sub"><b>▲</b>Cubre un puesto superior</span><span class="D"><b>Morado</b>Domingo o festivo</span><span class="dup"><b>Rojo</b>Ruta duplicada</span><span><b>·s</b>Soplado</span></div></details>'}
+function leyenda(){return `<details class="leyd" ${leyOn?'open':''} ontoggle="verLey(this.open)"><summary>Leyenda</summary><div class="ley">`+Object.entries(AUS).map(([k,l])=>`<span class="${k}"><b>${k}</b>${l}</span>`).join('')+'<span class="DCV"><b>DCV</b>Descanso que cae en vacaciones (cuenta como vacaciones)</span><span class="DCE"><b>DCE</b>Enfermedad que cae en descanso (cuenta como descanso)</span><span class="DCA"><b>DCA</b>Accidente que cae en descanso (cuenta como descanso)</span><span class="FC"><b>FC</b>Final de contrato</span><span class="BJ"><b>BJ</b>Fuera de plantilla</span><span class="VOL"><b>T</b>Trabaja domingo o festivo (voluntario)</span><span class="sub"><b>▲</b>Cubre un puesto superior</span><span class="D"><b>Morado</b>Domingo o festivo</span><span class="dup"><b>Rojo</b>Ruta duplicada</span><span><b>·s</b>Soplado</span></div></details>'}
 const plano=r=>r&&/^https:\/\//.test(r.url||'')?`<button onclick="window.open(S.rutas.find(x=>x.id=='${r.id}').url)">Mi mapa</button>`:'';
 const CALLES={'12B1':{d:"Can Pastilla, Bartomeu Riutort, Virgili, Salmo, Nansès, Pius IX",i:"Volanti, Cala Estància, Sant Antoni de la Platja, Horaci, Llevant",p:"Sertori, Claudi, Octavi, August, Torre Redona, Plini, Central, Tramuntana"},'12B2':{d:"Xaloc, Singladura, Padua, Dofí, Xabec, Tramuntana, Bartomeu Riutort, Bellamar, Tit Livi (?), Ovidi, Cèsar, Ciceró, Palangres, Pius IX (?)",i:"",p:""},'12B3':{d:"Trasimè, Rafael Ramis i Togores, Joaquim Verdaguer, Germà Bianor, Diego Zaforteza, Gaspar Rul·lan, Canonge Mateu Rotger, Canonge Cànnes (?), Bartomeu Calafell, Antas de Ulla, Tamarell (?), Amèrica",i:"",p:""},'12B4':{d:"Toquio, Trasimè, Quarter, Guillem (?), Cirerol, Amílcar, Asdrúbal, Berlín, Lisboa, Milà, Fita, Cànnes, Militar, Maria Ignàsia (?), Cortes (?)",i:"",p:""},'12B5':{d:"Militar, Enric Vaquer, Beat Bonet (?), Canonge Mateu Rotger, Serra, Pare Rafael Serra, Bartomeu Calafell, Amílcar, Asdrúbal, Berlín, Lisboa, Milà, Fita, Zama, Dido",i:"",p:""},R1:{d:'Cid',i:'Vell de Sineu (este), Duc de Rubí, Rocinante, Jaume Bujosa, Garbell (este), Plató (este), Sor Patrocini, Blatera, Marqués de Tenerife, Muntanya',p:'Vell de Sineu (oeste), Civada, Ordi, Xeixa, Margalida Monlau, Segadors, Garbell (oeste), Plató (oeste), Batre, Andorra'},R2:{"d": "Cid, plaza Prevere Bartomeu Font", "i": "Civada, Ordi, Era, Babieca, Felanitx, Andorra, Margalida Monlau, Maria Anna Bonafé, Escola Nacional (oeste), Lleó XIII (oeste), Sant Joan de la Creu (oeste), Llorenç Frau (oeste)", "p": "Escola Nacional (este), Lleó XIII (este), Sant Joan de la Creu (este), Llorenç Frau (este), Blatera, Marqués de Tenerife, Muntanya"},R3:{"d": "Cid", "i": "Oeste: Faust Bonafé, Esperanto, Bartomeu Oliver, Manacor, Era, Babieca, Felanitx, Andorra, Margalida Monlau, Maria Anna Bonafé, Terol (en Manacor hay una papelera de solo vaciar)", "p": "Este: Faust Bonafé, Esperanto, Bartomeu Oliver de Can Tunis, Soldado Moll Corro, Miquel Salvà Duran, Cabot Hércules, Blatera, Marqués de Tenerife, Muntanya, Manacor"},R4:{"d": "", "i": "Milana, Muntanya, Pinsà, Tord, Agró, Cadernera, Terrola, Puput, Tudó, Rupit, Andreu Bibiloni, Son Majoral, Cid, Vell de Sineu, Diamant, Topazi, Maragda, Safir, Hospital Son Llàtzer", "p": "Puig Major, Puig de la Mola, Puig del Romaní, Puig de Son Ametler, Puig Gros, Puig de l’Ofre, Puig de la Cova Negra, Can Burell, Puig de l’Àguila, Puig de les Bruixes, Puig Tomir, Puig de na Franquesa"},R5:{"d": "Castillejos, Guasp, Siurell, Rafael Moger, Son Fondo, Lepanto, San Marino, Gandía, Covadonga, plaza de Joan Daurer", "i": "", "p": ""},R6:{"d": "Ma-30 (junto a Levante), Gavella, Cardenal Rossell y la isleta", "i": "", "p": ""},BP1:{"d": "Joan Maragall, Portitxol, Bartomeu Barceló i Mir, Vicari Joaquim Fuster, Born del Molinar, Sirena y calles cortas de al lado", "i": "Erwin Hubert, Sant Marçal, Estanislao de Kostka Aguiló, Josep Maria Camps i Palau, Son Orpí, Cal Saul, Llucmajor (este), Joan Nicolau i Barceló, Son Fleixes, Cardenal Cerdà, Manuel Bordoy, Sant Tomàs d’Aquino, Església del Remei, Aurora Picornell, Palmera, Gràcia, Cortecera, Romaguer, Timó, Ventada, Santueri", "p": "Quito, Cuba, Ciutat de la Plata, Guayaquil, Medellín, Cali, Francesc Femenias, Antoni Picornell, Llucmajor (oeste)"},BP2:{"d": "Vicari Joaquim Fuster, Jaume Pomar Fuster, Miquel Fullana", "i": "Llucmajor (este), Cardenal Rossell, Illa de Rodes, Gruta, Cala, Golf de Biscaia, Golf d’Alacant, Golf de Cadis, Golf de Lleó, Golf d’Almeria, Ciutadella (este)", "p": "Llucmajor (oeste), Mateu de Malferit, Alga, Bilbao, Can Xado, Viver, Segura, Moragues, Josep Amengual, Adobería, Llorenç Campins, Bernat Visca, Ciutadella (oeste), Albarrasí, Sor Isabel Cifre, Sor Damià Reixach, Rector Jaume Vallès, Mariscal Bartomeu Gayman, calle 218"},BP3:{"d": "Cardenal Rossell, Josep Tarongí, Illes Pitiüses, Illa de Malta (norte), Bernat Rigo (tramo)", "i": "Illa de Rodes, Francesc Villalonga, Lluís Ripoll, Nadal Batle, Illa de Xipre, Illa de Còrsega, Xesc Forteza, Illa de Sicília, Illa del Malgrat, Illa de Malta, Jacob Sureda, José Vargas Ponce", "p": "Bernat Rigo, Miquel Forteza i Pinya, Vicente Tofiño, Francesc Frontera, Pare Guillem Caselles, Joan Daurer, José Vargas Ponce, Son Rossinyol, Xiprer"},BL1:{"d": "Illa d’Elba, Cala Gamba, Cardenal Rossell (tramo)", "i": "Trafalgar, Illa de Corfú, Can Fonoll, Minguela, Cristina Valls, Josep Mascaró i Passarius, Josep Marqués i Talet, Illa de Samos, Arapiles, Església, Malberti, puerto de Cala Gamba", "p": "Cardenal Rossell, Can Pastilla, Darwin, Son Fangos, Moisés, Salomó, Ester, Rut, Judit, Can Caimari, Can Cabrer, Sant Joan de Déu, Bailén, Cantabric"}};
 const clave=c=>{const u=String(c).toUpperCase().replace(/[\s_.\/-]/g,'');if(u.includes('12B'))return '12B'+u.replace('12B','').replace(/^RUTA/,'').replace(/^R(?=\d)/,'');const k=c.toUpperCase().replace(/S?-?12A|RUTA|[\s\/-]/g,'');return /^\d$/.test(k)?'R'+k:k};
