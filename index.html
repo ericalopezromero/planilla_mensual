@@ -1104,7 +1104,45 @@ async function guardaFiel(bytes,wb,nombre,retoques){
  const l=document.createElement('a');l.href=URL.createObjectURL(blob);l.download=nombre;document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(l.href),6e4)}
 // x.text de ExcelJS falla en las celdas combinadas vacías
 const texto=x=>{try{return x.text||''}catch(e){return ''}};
+// El Excel se construye a partir de la hoja que se ve en pantalla: mismos datos, colores y orden
 async function excelSrv(){if(!window.ExcelJS)return alert('Hace falta internet. Recarga la página.');
+ if(vista!='srv')return;draw();
+ const hoja=main.querySelector('.fs'),[izq,der]=hoja.querySelector('.fsc').children;
+ const wb=new ExcelJS.Workbook(),ws=wb.addWorksheet('Servicio',{pageSetup:{...XPAG,margins:{left:.2,right:.2,top:.2,bottom:.2,header:0,footer:0}},views:[{showGridLines:false}]});
+ [8,13,10,17,10,10,9,9,8,8,2,8,13,8,17,10,10,8,8,8,8,8].forEach((w,i)=>ws.getColumn(i+1).width=w);
+ const argb=s=>{const m=String(s).match(/[\d.]+/g);return !m||m[3]==='0'?null:'FF'+m.slice(0,3).map(v=>(+v).toString(16).padStart(2,'0')).join('').toUpperCase()};
+ const limpio=el=>{const c=el.cloneNode(true);c.querySelectorAll('.no').forEach(x=>x.remove());c.querySelectorAll('br').forEach(x=>x.replaceWith('\n'));return c.textContent.trim()};
+ const fuente=(el,size)=>{const e=getComputedStyle(el);return {name:'Arial',size,bold:+e.fontWeight>=600,color:{argb:argb(e.color)||'FF111111'}}};
+ const pon=(el,fila,col,ancho)=>{const e=getComputedStyle(el),x=ws.getCell(fila,col),txt=limpio(el);
+  const bg=el.querySelector('.otra')?'FFD9B3FF':argb(e.backgroundColor);
+  const spans=[...el.children].filter(n=>n.tagName=='SPAN');
+  if(spans.length){const rt=[];el.childNodes.forEach(n=>{if(n.nodeName=='BR')return rt.push({text:'\n',font:fuente(el,9)});
+     if(n.classList?.contains('no'))return;const t=n.textContent;if(t)rt.push({text:t,font:n.nodeType==1?fuente(n,n.matches('.cond,.cond1')?11:9):fuente(el,9)})});x.value={richText:rt}}
+  else x.value=/^[1-9]\d*$/.test(txt)?+txt:txt||null;
+  const grueso=parseFloat(e.borderTopWidth)>=2,fino={style:'thin',color:{argb:'FF777777'}};
+  for(let k=col;k<col+ancho;k++){const y=ws.getCell(fila,k);
+   y.border={top:grueso?{style:'thick',color:{argb:'FF000000'}}:fino,left:fino,right:fino,bottom:fino};
+   if(bg)y.fill={type:'pattern',pattern:'solid',fgColor:{argb:bg}}}
+  if(!spans.length)x.font=fuente(el,9);
+  const lineas=txt.split('\n').length;
+  x.alignment={horizontal:'center',vertical:'middle',wrapText:lineas>1,shrinkToFit:lineas==1};
+  if(ancho>1)ws.mergeCells(fila,col,fila,col+ancho-1);
+  const alto=Math.max(15,lineas*12+3);if(!(ws.getRow(fila).height>=alto))ws.getRow(fila).height=alto};
+ // anchos: columnas de Excel que ocupa cada casilla (si no se indica, su colspan)
+ const tabla=(t,fila,col,anchos)=>{for(const tr of t.rows){if(tr.classList.contains('no'))continue;let c=col;
+   [...tr.cells].forEach((el,i)=>{const a=anchos?anchos[i]:el.colSpan;pon(el,fila,c,a);c+=a});fila++}return fila};
+ // Cabecera
+ const cab=hoja.querySelector('.fsh').children;
+ [[cab[0],1,4],[cab[1],5,10],[cab[2],19,4]].forEach(([el,c,a])=>pon(el,1,c,a));
+ for(let k=1;k<=22;k++)ws.getCell(1,k).border={};
+ [1,5,19].forEach(c=>ws.getCell(1,c).font={name:'Arial',size:12,bold:c!=19});ws.getRow(1).height=22;
+ const finIzq=tabla(izq,2,1);let finDer=2;
+ [...der.children].forEach((t,i)=>{finDer=tabla(t,finDer,12,i==1?[2,9]:i==2?[6,5]:null)+(i<2?1:0)});
+ // Absentismo y permisos, en una segunda página
+ const abs=[...hoja.children].find(x=>x.tagName=='TABLE');
+ if(abs){const ini=Math.max(finIzq,finDer)+1;ws.getRow(ini-1).addPageBreak();tabla(abs,ini,1,[2,1,1,1,1,1,1,1,2,1,1,1])}
+ return xdescarga(wb,`servicio_${dia.split('-').reverse().join('-')}.xlsx`)}
+async function excelSrvPlantilla(){if(!window.ExcelJS)return alert('Hace falta internet. Recarga la página.');
  const wb=new ExcelJS.Workbook(),sinCol=new Set;let bytes;
  try{if(!window.PLANTILLA)await carga('plantilla.js');bytes=Uint8Array.from(atob(PLANTILLA),x=>x.charCodeAt(0));await wb.xlsx.load(bytes)}catch(e){return alert('No se ha podido abrir la plantilla. Sube plantilla.js junto a la web.')}
  const f=dia,c=cerr(f),r=c?{}:calc(f),ws=wb.worksheets[0],num=x=>/^\d+$/.test(String(x).trim())?+x:x,val=t=>t.mat?num(t.mat):t.nom;
