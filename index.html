@@ -26,6 +26,13 @@ nav button:hover{background:#e9ece4;border-color:transparent}
 nav button.on{background:var(--ink);color:#fff}
 @media(min-width:761px){#nav .ng{flex:1 0 auto}#nav .ngb button{flex:1 0 auto}#nav.dos{flex-wrap:wrap}#nav.dos .ngb{flex-wrap:wrap}#nav.dos .ng{flex-shrink:1}}
 main{padding:16px 24px 70px}
+.fe-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:14px;align-items:start;margin-top:14px}
+.fe-grid .card{margin:0;padding:14px 16px 6px}.fe-grid h3{margin:0 0 4px;padding-bottom:8px;border-bottom:3px solid var(--ink)}
+.fe-dia{display:flex;align-items:center;gap:12px;padding:8px 0}.fe-dia+.fe-dia{border-top:1px solid var(--line)}
+.fe-dia>b{font-size:1.6em;min-width:2ch;text-align:right;font-variant-numeric:tabular-nums}.fe-dia>span{flex:1}
+.fe-dia small{display:inline-block;margin-left:8px;background:var(--yellow);border-radius:4px;padding:1px 7px;font-weight:700}
+.fe-dia button{font-size:.8em;padding:5px 10px}
+.fe-pas{margin-top:18px}.fe-pas summary{cursor:pointer;font-weight:600}
 .ayuda{margin:0 0 12px;color:var(--mute);font-size:.9em}
 .wrap{overflow:auto;max-height:75vh;background:#fff;border:1px solid var(--line);border-radius:8px}
 table{border-collapse:collapse;background:#fff;font-size:calc(var(--fs) - 2px)}
@@ -1448,8 +1455,11 @@ V.log=()=>{const l=(S.log||[]).slice().reverse(),dias=new Map,hoy=new Date().toD
  setTimeout(logFiltra);
  return `<h2>Registro de cambios</h2><p class="ayuda">Los últimos cambios hechos en la web. No guarda quién los hizo, porque todos entran con la misma contraseña.</p>`+(l.length?`<div class="bar"><input id="lg-q" placeholder="Buscar nombre, matrícula o fecha…" aria-label="Buscar en los cambios" value="${esc(logQ).replace(/"/g,'&quot;')}" oninput="logQ=this.value;logFiltra()" style="min-width:280px">${[['','Todo'],...Object.entries(LOGT).map(([k,v])=>[k,v[0]])].map(([k,n])=>`<button data-f="${k}" onclick="logT='${k}';logFiltra()">${n}</button>`).join('')}</div><p id="lg-nada" class="card" hidden>No hay cambios que coincidan.</p><div class="wrap libre"><table style="width:100%"><tr><th>Hora</th><th>Tipo</th><th>Cambio</th></tr>${[...dias].map(([k,x])=>`<tbody class="lg-d"><tr><td class="gr" colspan="3"><span>${k==hoy?'Hoy':k==ayer?'Ayer':new Date(x[0].t).toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'})}</span></td></tr>${x.map(item).join('')}</tbody>`).join('')}</table></div>`:'<div class="card">Todavía no hay cambios registrados.</div>')};
 // Festivos editables
-V.fest=()=>{const l=[...S.fest].sort();
- return `<h2>Festivos</h2><p class="ayuda">Días sin servicio de diario. Al añadir o quitar uno se recalculan los descansos de esa semana. Los días ya pasados no cambian.</p><div class="bar"><input type="date" id="nf" aria-label="Fecha del festivo"><button class="on" onclick="festAdd(nf.value)">Añadir festivo</button></div>`+(l.length?`<div class="wrap libre"><table>${l.map(f=>`<tr><td style="text-align:left">${esc(fl(f))}</td><td>${f<HOY?'<span class="mute">Pasado</span>':''}</td><td><button onclick="festQuitar('${f}')">Quitar</button></td></tr>`).join('')}</table></div>`:'<div class="card">No hay festivos.</div>')};
+V.fest=()=>{const l=[...S.fest].sort(),prox=l.find(f=>f>=HOY);
+ const txt=(f,o)=>D(f).toLocaleDateString('es-ES',{...o,timeZone:'UTC'}).replace(/^./,c=>c.toUpperCase());
+ const meses=fs=>{const m={};fs.forEach(f=>(m[f.slice(0,7)]=m[f.slice(0,7)]||[]).push(f));return '<div class="fe-grid">'+Object.values(m).map(x=>`<section class="card"><h3>${txt(x[0],{month:'long'})} ${x[0].slice(0,4)}</h3>${x.map(f=>`<div class="fe-dia${f==prox?' prox':''}"><b>${+f.slice(8)}</b><span>${txt(f,{weekday:'long'})}${f==prox?`<small>${f==HOY?'Hoy':'Próximo'}</small>`:''}</span><button onclick="festQuitar('${f}')" aria-label="Quitar el festivo del ${fc(f)}">Quitar</button></div>`).join('')}</section>`).join('')+'</div>'};
+ const fut=l.filter(f=>f>=HOY),pas=l.filter(f=>f<HOY);
+ return `<h2>Festivos</h2><p class="ayuda">Días sin servicio de diario. Al añadir o quitar uno se recalculan los descansos de esa semana. Los días ya pasados no cambian.</p><div class="bar"><input type="date" id="nf" aria-label="Fecha del festivo"><button class="on" onclick="festAdd(nf.value)">Añadir festivo</button></div>`+(fut.length?meses(fut):'<div class="card">No hay festivos próximos. Elige una fecha y pulsa «Añadir festivo».</div>')+(pas.length?`<details class="fe-pas"><summary>Festivos pasados (${pas.length})</summary>${meses(pas)}</details>`:'')};
 function festAdd(f){if(!f)return alert('Elige una fecha.');if(S.fest.includes(f))return alert('Ese día ya es festivo.');cambio(()=>{S.fest.push(f);if(f>=HOY)delete S.hist[f]})}
 function festQuitar(f){if(!confirm('¿Quitar el festivo del '+fc(f)+'?'))return;cambio(()=>{S.fest=S.fest.filter(x=>x!=f);if(f>=HOY)delete S.hist[f]})}
 // Vista semanal
