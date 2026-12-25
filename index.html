@@ -1672,21 +1672,36 @@ body.pulsa :is(.chip.mal,.estado.mal,td.falta:not(:empty),.row>.pill.F){animatio
 @media print{.pasabarredora{display:none}.chip.mal,.estado.mal,td.falta:not(:empty),.row>.pill.F{animation:none}}
 </style>
 <script>
-// Cuando un día que tenía puestos sin cubrir queda completo, pasa la barredora
+// Al guardar un cambio se compara cada día afectado antes y después: si algo pendiente queda a cero, pasa la barredora
 (()=>{
- const antes={},hoja={},pinta=draw;let ultimaVista;
- function fiesta(f){if(document.querySelector('.pasabarredora'))return;
+ const guarda=save,pinta=draw;let ultimaVista;
+ const NOMBRES={hoja:'Hoja de servicio cubierta',rutas:'Todos los puestos cubiertos',jefes:'Jefes de sector completos',total:'Plantilla cuadrada'};
+ function estadoDia(f){if(cerr(f))return null;const r=calc(f),x=inf(f),t=totales(f,r);let hoja=0;
+  HS.flat().forEach(g=>g.slice(1).forEach(q=>{const [sec,nom,,fr]=q.split('|'),k=sec+'|'+nom;if(sec&&!fueraT(nom,f))hoja+=sinPeon(k,rojas(f,r,srvRuta(sec,nom),fr)).length}));
+  return {hoja,rutas:x.falt.length+x.dup.length,jefes:jefes().some(j=>jKey(j))?Math.max(0,2-jefesServ(f).length):0,total:Math.abs(t.hay-t.suma)}}
+ // Días que toca el cambio, además del que se está viendo y hoy
+ function afectados(a,b){const l=new Set([dia,HOY]),igual=(x,y)=>JSON.stringify(x)===JSON.stringify(y);
+  ['man','presJ','desp','colDia','vol'].forEach(k=>new Set([...Object.keys(a[k]||{}),...Object.keys(b[k]||{})]).forEach(f=>{if(!igual((a[k]||{})[f],(b[k]||{})[f]))l.add(f)}));
+  ['aus','ausJ'].forEach(k=>{const A=(a[k]||[]).map(x=>JSON.stringify(x)),B=(b[k]||[]).map(x=>JSON.stringify(x));
+   [...A.filter(x=>!B.includes(x)),...B.filter(x=>!A.includes(x))].forEach(t=>{const x=JSON.parse(t);for(let f=x.de,n=0;f<=x.a&&n<31;f=add(f,1),n++)l.add(f)})});
+  return [...l].slice(0,45)}
+ function fiesta(f,titulo){if(document.querySelector('.pasabarredora'))return;
   const d=document.createElement('div');d.className='pasabarredora';d.setAttribute('role','status');d.popover='manual';
-  d.innerHTML=`<i aria-hidden="true">✓</i><div><b>Servicio completo</b><span>${esc(fl(f))}</span></div><div class="pista" aria-hidden="true"><svg width="104" height="60" viewBox="0 0 104 60"><g fill="#b9b3a0"><circle cx="99" cy="52" r="3"/><circle cx="94" cy="44" r="2"/></g><path d="M8 40V20q0-9 12-9h24q8 0 8 9v20z" fill="#4d7f33"/><path d="M14 20h28M14 27h28" stroke="#7fb063" stroke-width="3"/><path d="M52 40V9h19q9 0 11 12l2 19z" fill="#73AA4F"/><path d="M57 14h14q5 0 6 11H57z" fill="#cfe8f7"/><rect x="60" y="3" width="8" height="6" rx="2" fill="#f28c00"/><path d="M76 38l10 8" stroke="#555" stroke-width="3"/><circle cx="20" cy="44" r="8" fill="#222"/><circle cx="56" cy="44" r="8" fill="#222"/><circle cx="20" cy="44" r="3" fill="#ccc"/><circle cx="56" cy="44" r="3" fill="#ccc"/><g class="cepillo"><circle cx="84" cy="47" r="11" fill="none" stroke="#e0a800" stroke-width="5" stroke-dasharray="2 2.3"/><circle cx="84" cy="47" r="7" fill="#F2C301"/><path d="M78 47h12M84 41v12" stroke="#7a5c00" stroke-width="2"/></g></svg><svg class="escoba" width="34" height="60" viewBox="0 0 34 60"><path d="M26 2L15 36" stroke="#8a5a2b" stroke-width="4" stroke-linecap="round"/><path d="M9 34l13 4 1 6-18-6z" fill="#c62828"/><path d="M5 38l18 6-3 14-3-5-2 6-3-7-3 4-1-7-6 2z" fill="#d9a441"/></svg></div>`;
+  d.innerHTML=`<i aria-hidden="true">✓</i><div><b>${titulo}</b><span>${esc(fl(f))}</span></div><div class="pista" aria-hidden="true"><svg width="104" height="60" viewBox="0 0 104 60"><g fill="#b9b3a0"><circle cx="99" cy="52" r="3"/><circle cx="94" cy="44" r="2"/></g><path d="M8 40V20q0-9 12-9h24q8 0 8 9v20z" fill="#4d7f33"/><path d="M14 20h28M14 27h28" stroke="#7fb063" stroke-width="3"/><path d="M52 40V9h19q9 0 11 12l2 19z" fill="#73AA4F"/><path d="M57 14h14q5 0 6 11H57z" fill="#cfe8f7"/><rect x="60" y="3" width="8" height="6" rx="2" fill="#f28c00"/><path d="M76 38l10 8" stroke="#555" stroke-width="3"/><circle cx="20" cy="44" r="8" fill="#222"/><circle cx="56" cy="44" r="8" fill="#222"/><circle cx="20" cy="44" r="3" fill="#ccc"/><circle cx="56" cy="44" r="3" fill="#ccc"/><g class="cepillo"><circle cx="84" cy="47" r="11" fill="none" stroke="#e0a800" stroke-width="5" stroke-dasharray="2 2.3"/><circle cx="84" cy="47" r="7" fill="#F2C301"/><path d="M78 47h12M84 41v12" stroke="#7a5c00" stroke-width="2"/></g></svg><svg class="escoba" width="34" height="60" viewBox="0 0 34 60"><path d="M26 2L15 36" stroke="#8a5a2b" stroke-width="4" stroke-linecap="round"/><path d="M9 34l13 4 1 6-18-6z" fill="#c62828"/><path d="M5 38l18 6-3 14-3-5-2 6-3-7-3 4-1-7-6 2z" fill="#d9a441"/></svg></div>`;
   document.body.append(d);setTimeout(()=>{try{d.showPopover()}catch(e){}},60);setTimeout(()=>d.remove(),3400)}
- draw=function(){const r=pinta.apply(this,arguments);
-  // El parpadeo rojo solo al entrar en una pestaña, no al apuntar cosas dentro de ella
-  document.body.classList.toggle('pulsa',vista!==ultimaVista);ultimaVista=vista;
-  try{if(S)// En Servicio manda la hoja: completo cuando no queda nada en rojo, incluidos jefes y total (cualquier fecha)
-   if(vista=='srv'){const n=main.querySelectorAll('.fs td.roja,.fs td.tmal').length;if(hoja[dia]>0&&!n&&!cerr(dia))fiesta(dia);hoja[dia]=n;return r}
-   new Set([HOY,dia,...dias()]).forEach(f=>{if((f<HOY&&f!=dia)||cerr(f))return;const i=inf(f),n=i.falt.length+i.dup.length;
-   if(antes[f]>0&&!n)fiesta(f);antes[f]=n})}catch(e){}
+ save=function(sinPila){const viejo=ultimo,r=guarda.apply(this,arguments);
+  if(sinPila||LECTOR||!viejo||document.body.classList.contains('login'))return r;
+  const nuevo=S;
+  try{const antes=JSON.parse(viejo),l=afectados(antes,nuevo);
+   S=antes;cacheC={};const e0=l.map(estadoDia);
+   S=nuevo;cacheC={};
+   for(let i=0;i<l.length;i++){const a=e0[i],b=estadoDia(l[i]);if(!a||!b)continue;
+    const hecho=Object.keys(NOMBRES).find(k=>a[k]>0&&!b[k]);
+    if(hecho){fiesta(l[i],!b.hoja&&!b.jefes&&!b.total?'Servicio completo':NOMBRES[hecho]);break}}
+  }catch(e){console.error(e)}finally{S=nuevo;cacheC={}}
   return r};
+ // El parpadeo rojo solo al entrar en una pestaña, no al apuntar cosas dentro de ella
+ draw=function(){const r=pinta.apply(this,arguments);document.body.classList.toggle('pulsa',vista!==ultimaVista);ultimaVista=vista;return r};
 })();
 </script>
 <style>.card,.wrap,.estado,.kpi{box-shadow:0 2px 4px #0000000d,0 8px 20px #00000012;border-radius:12px}.hero{box-shadow:0 10px 24px #0003;border-radius:12px}main button:not(:disabled),main select,main input{box-shadow:0 2px 0 #0000001f}main button:active:not(:disabled){transform:translateY(2px);box-shadow:none}th{box-shadow:inset 0 -2px 0 #c5cbbd}nav button.on{box-shadow:0 4px 10px #0004}
