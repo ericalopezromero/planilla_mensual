@@ -227,6 +227,18 @@ td.sel{box-shadow:inset 0 0 0 2px #111,inset 0 0 0 99px #3F96CB66!important}
 .amot+.amot{margin-top:14px}.amot b{color:var(--mute);font-size:.85em;margin-left:4px}.ans{display:grid;grid-template-columns:repeat(auto-fill,minmax(15em,1fr));gap:6px;margin-top:8px}
 .aq{display:flex;min-width:0;border:1px solid var(--line);border-radius:6px;font-size:.9em}.aq>span,.aq button{border:0;background:none;box-shadow:none;padding:6px 8px;font:inherit}.aq>:first-child{flex:1;text-align:left;min-width:0}.aq small{color:var(--mute);margin-left:8px}.aq .x{color:var(--mute)}.aq:hover{background:#eef2e8}.aq .x:hover{color:#b3261e}
 @media(max-width:760px){.adias section{grid-template-columns:1fr;gap:6px}}
+main .ttrab td,main .ttrab th{border:0;border-bottom:1px solid #e6e9e2;text-align:left;vertical-align:middle;padding:4px 8px}
+main .ttrab th{background:#fff;color:var(--mute);font-size:.85em;font-weight:600;border-bottom:2px solid var(--ink)}
+main .ttrab td.gr{background:#e8ece3;color:var(--ink);border-left:4px solid var(--yellow);padding:6px 12px}
+main .ttrab tr:hover td:not(.gr){background:#f1f4ec}
+main .ttrab input:not([type=checkbox]),main .ttrab select{border:1px solid transparent;background-color:transparent;box-shadow:none}
+main .ttrab td:first-child input{font-weight:600}
+main .ttrab select{appearance:none;-webkit-appearance:none;cursor:pointer}
+main .ttrab tr:hover input:not([type=checkbox]),main .ttrab tr:hover select:not(:disabled){border-color:var(--line);background-color:#fff}
+main .ttrab input:focus,main .ttrab select:focus{border-color:var(--ink);background-color:#fff}
+main .ttrab input[type=checkbox]{accent-color:var(--green-d);width:1.1em;height:1.1em}
+main .ttrab td button{border-color:transparent;background:transparent;box-shadow:none;color:var(--mute)}
+main .ttrab td button:hover{border-color:var(--line);background:#fff;color:var(--ink)}
 </style></head><body class="login">
 <section id="lg"><div class="lgc"><div id="lgl"></div><h1>Planilla mensual</h1><p>Escribe la contraseña para entrar</p><input id="pw" type="password" placeholder="Contraseña" autocomplete="off" aria-label="Contraseña"><button id="go">Entrar</button><div id="err" role="alert"></div><small>Acceso privado</small></div></section>
 <header id="hd"><div class="brand" id="hdl"></div><div class="hd-r"><input id="bq" list="bql" placeholder="Buscar trabajador…" aria-label="Buscar trabajador" onfocus="listaBusca()" onchange="buscar(this.value)" style="padding:6px 10px;width:220px"><datalist id="bql"></datalist><span id="est" class="est" role="status" aria-live="polite"></span><button id="und" onclick="deshacer()" disabled title="Deshacer (Ctrl+Z)" aria-label="Deshacer">↶</button><button id="rdo" onclick="rehacer()" disabled title="Rehacer (Ctrl+Y)" aria-label="Rehacer">↷</button><button onclick="window.open('https://www.google.com/maps')" title="Abrir Google Maps">Google Maps</button><button onclick="letra(-1)" title="Letra más pequeña">A−</button><button onclick="letra(1)" title="Letra más grande">A+</button><button onclick="salir()">Salir</button></div></header>
@@ -983,12 +995,12 @@ const fcn=f=>f.split('-').reverse().join('/');
 function contratoTxt(t){const n=CONTR[t.contrato];if(!n)return '';
  if(t.contrato!='temp')return ` (${n})`;
  return ` (${n}${t.cIni?' del '+fcn(t.cIni):''}${t.cFin?' al '+fcn(t.cFin):''})`}
-function celContrato(t){const fecha=(k,l)=>`<label style="display:block">${l} <input type="date" style="width:9.5em;font-size:1em" value="${t[k]||''}" onchange="edContrato('${t.id}','${k}',this.value)"></label>`;
+function celContrato(t){const fecha=(k,l)=>`<label style="display:inline-block;margin-left:10px;color:var(--mute);font-size:.85em">${l} <input type="date" style="width:9.5em;font-size:1em" value="${t[k]||''}" onchange="edContrato('${t.id}','${k}',this.value)"></label>`;
  return `<select aria-label="Tipo de contrato" onchange="ed('${t.id}','contrato',this.value)">${opt('','—',t.contrato||'')}${Object.entries(CONTR).map(([k,v])=>opt(k,v,t.contrato)).join('')}</select>${t.contrato=='temp'?fecha('cIni','Inicio')+fecha('cFin','Final'):''}`}
 function edContrato(id,k,v){const t=S.w.find(t=>t.id==id),a=k=='cIni'?v:t.cIni,b=k=='cFin'?v:t.cFin;
  if(a&&b&&b<a){alert('La fecha final no puede ser anterior a la de inicio.');return draw()}
  ed(id,k,v)}
-function filasJefes(){const l=jefes();return `<tr><td class="gr" colspan="11"><span>Jefes de sector (${l.length})</span></td></tr>`+l.map((j,i)=>`<tr><td><input aria-label="Nombre" value="${esc(j.n)}" onchange="edJefe(${i},'n',this.value)"></td><td>Jefe de sector</td><td><input size="7" aria-label="Matrícula" value="${esc(j.m)}" onchange="edJefe(${i},'m',this.value)"></td>${'<td>—</td>'.repeat(7)}<td><button onclick="quitarJefe(${i})">Quitar</button></td></tr>`).join('')}
+function filasJefes(){const l=jefes();return `<tr><td class="gr" colspan="11"><span>Jefes de sector (${l.length})</span></td></tr>`+l.map((j,i)=>`<tr><td><input aria-label="Nombre" value="${esc(j.n)}" onchange="edJefe(${i},'n',this.value)"></td><td>Jefe de sector</td><td><input size="7" aria-label="Matrícula" value="${esc(j.m)}" onchange="edJefe(${i},'m',this.value)"></td>${'<td></td>'.repeat(7)}<td><button onclick="quitarJefe(${i})">Quitar</button></td></tr>`).join('')}
 const jKey=j=>j.m||j.n,jAus=(k,f)=>ausJ(f).some(x=>x.j==k);
 // Presentes: solo los jefes elegidos ese día con el desplegable
 const jefesServ=f=>jefes().filter(j=>jKey(j)&&((S.presJ&&S.presJ[f])||[]).includes(jKey(j))&&!jAus(jKey(j),f));
