@@ -958,14 +958,17 @@ function filasJefes(){const l=jefes();return `<tr><td class="gr" colspan="11"><s
 const jKey=j=>j.m||j.n,jAus=(k,f)=>ausJ(f).some(x=>x.j==k);
 // Presentes: solo los jefes elegidos ese día con el desplegable
 const jefesServ=f=>jefes().filter(j=>jKey(j)&&((S.presJ&&S.presJ[f])||[]).includes(jKey(j))&&!jAus(jKey(j),f));
-function presJAdd(k){if(LECTOR||!k)return;const f=dia;cambio(()=>{S.presJ=S.presJ||{};S.presJ[f]=[...new Set([...(S.presJ[f]||[]),k])]})}
+function presJAdd(k){if(LECTOR||!k)return;const f=dia,x=ausJ(f).filter(x=>x.j==k);
+ if(x.length&&!confirm(k+' está ausente el '+fc(f)+' ('+AUS[x[0].t].toLowerCase()+').\n\n¿Quieres pasarlo a presente?'))return draw();
+ cambio(()=>{if(x.length)S.ausJ=S.ausJ.flatMap(a=>!x.includes(a)?[a]:[...(a.de<f?[{...a,i:uid(),a:add(f,-1)}]:[]),...(a.a>f?[{...a,i:uid(),de:add(f,1)}]:[])]);
+  S.presJ=S.presJ||{};S.presJ[f]=[...new Set([...(S.presJ[f]||[]),k])]})}
 function presJQuitar(i){if(LECTOR)return;const f=dia,k=jKey(jefesServ(f)[i]);cambio(()=>{S.presJ[f]=S.presJ[f].filter(x=>x!=k)})}
 function tablaJefes(f,c){const l=c?[]:jefesServ(f),ed=!c&&!LECTOR;
  let h=l.map((j,i)=>`<tr><td>${esc(j.m)||'&nbsp;'}</td><td>${esc(j.n)}${ed?` <button class="no jx" onclick="presJQuitar(${i})" title="Quitar de presentes" aria-label="Quitar ${esc(jKey(j))} de presentes">×</button>`:''}</td></tr>`).join('');
  // Mínimo 2 presentes: las filas que falten salen en rojo
  for(let i=l.length;i<2;i++){const k=c?'':' class="tmal" title="Falta un jefe de sector"';h+=`<tr><td${k}>&nbsp;</td><td${k}>&nbsp;</td></tr>`}
- const q=ed?jefes().filter(j=>jKey(j)&&!l.some(x=>jKey(x)==jKey(j))&&!jAus(jKey(j),f)):[];
- if(q.length)h+=`<tr class="no"><td colspan="2"><select class="jsel" aria-label="Añadir jefe de sector presente" onchange="presJAdd(this.value)"><option value="">Añadir jefe presente…</option>${q.map(j=>`<option value="${esc(jKey(j))}">${esc((j.m+' '+j.n).trim())}</option>`).join('')}</select></td></tr>`;
+ const q=ed?jefes().filter(j=>jKey(j)&&!l.some(x=>jKey(x)==jKey(j))):[];
+ if(q.length)h+=`<tr class="no"><td colspan="2"><select class="jsel" aria-label="Añadir jefe de sector presente" onchange="presJAdd(this.value)"><option value="">Añadir jefe presente…</option>${q.map(j=>`<option value="${esc(jKey(j))}">${esc((j.m+' '+j.n).trim())}${(a=>a?' — ausente: '+esc(AUS[a.t].toLowerCase()):'')(ausJ(f).find(a=>a.j==jKey(j)))}</option>`).join('')}</select></td></tr>`;
  return `<table><tr><th>Jefe de sector: matrícula</th><th>Nombre / nom</th></tr>${h}</table>`}
 // Totales de la hoja de Servicio: trabajadores y jefes de sector (sin desplazados)
 const jefesCuenta=()=>jefes().filter(j=>jKey(j)&&!act().some(t=>String(t.mat||'').trim()==j.m));
@@ -1200,6 +1203,9 @@ function srvAusJ(m){if(LECTOR)return;const aqui=ausJ(dia).filter(x=>x.t==m);
 function guardarAusJ(m){if(LECTOR)return;const j=gid('aj_j').value,de=gid('aj_d').value,a=gid('aj_h').value;
  if(!j)return alert('Elige el jefe de sector.');if(!de||!a||a<de)return alert('Revisa las fechas.');
  const ya=(S.ausJ||[]).find(x=>x.j==j&&x.de<=a&&de<=x.a);if(ya)return alert(j+' ya está apuntado ('+AUS[ya.t].toLowerCase()+') en esas fechas. Quítalo primero.');
+ const pres=Object.keys(S.presJ||{}).filter(f=>f>=de&&f<=a&&S.presJ[f].includes(j)).sort();
+ if(pres.length&&!confirm(j+' está presente el '+pres.slice(0,5).map(fc).join(', ')+(pres.length>5?'…':'')+'.\n\n¿Quieres pasarlo a ausente ('+AUS[m].toLowerCase()+')?'))return;
+ pres.forEach(f=>S.presJ[f]=S.presJ[f].filter(x=>x!=j));
  (S.ausJ=S.ausJ||[]).push({i:uid(),j,t:m,de,a});save();dlg.close();draw()}
 function quitarAusJ(i){if(LECTOR)return;const x=(S.ausJ||[]).find(x=>x.i==i);if(!x||(x.a>x.de&&!confirm('Se quitará del '+fc(x.de)+' al '+fc(x.a)+'. ¿Continuar?')))return;
  S.ausJ=S.ausJ.filter(y=>y!==x);save();dlg.close();draw()}
