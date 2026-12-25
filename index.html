@@ -428,21 +428,22 @@ const slotsOrd=f=>slots(f).map(q=>{const [id,i]=q.id.split(':');return {q,p:q.re
 // Final de contrato: desde ese día sale FC y no se le puede poner ruta. Al quitarlo de plantilla desaparece a partir del mes siguiente.
 const mesSig=f=>{const d=D(f.slice(0,7)+'-01');d.setUTCMonth(d.getUTCMonth()+1);return iso(d)};
 // Contratos: los anteriores en t.ctos [{de,a}] y el actual en t.cIni/t.cFin. El día final todavía se trabaja.
-const ctos=t=>[...(t.ctos||[]),t.contrato=='temp'?{de:t.cIni,a:t.cFin}:{de:t.fijoDe}];
-const conCtos=t=>t.contrato=='temp'||!!t.fijoDe;
+const conFechas=v=>v=='temp'||v=='disc';
+const ctos=t=>[...(t.ctos||[]),conFechas(t.contrato)?{de:t.cIni,a:t.cFin}:{de:t.fijoDe}];
+const conCtos=t=>conFechas(t.contrato)||!!t.fijoDe;
 // Paso de contrato a fijo (o vuelta) el día f: lo anterior a f se guarda tal cual
-function cambiaTipo(t,v,f){const ant=add(f,-1),temp=t.contrato=='temp',de=temp?t.cIni:t.fijoDe,a=temp&&t.cFin&&t.cFin<ant?t.cFin:ant;
+function cambiaTipo(t,v,f){const ant=add(f,-1),temp=conFechas(t.contrato),de=temp?t.cIni:t.fijoDe,a=temp&&t.cFin&&t.cFin<ant?t.cFin:ant;
  t.ctos=(t.ctos||[]).filter(c=>!c.de||c.de<f).map(c=>c.a<f?c:{...c,a:ant});if(!de||de<f)t.ctos.push({de,a});
  if(v=='fijo'){t.fijoDe=f;t.cIni=t.cFin=''}else{delete t.fijoDe;t.cIni=f;t.cFin=''}}
 const finCto=(t,f)=>conCtos(t)&&ctos(t).some(c=>c.a&&c.a<f)&&!ctos(t).some(c=>(!c.de||c.de<=f)&&(!c.a||f<=c.a));
 // Meses sin ningún día de contrato, después de haber terminado uno: no se muestra
 const sinCto=(t,f)=>{const m=f.slice(0,7)+'-01',s=mesSig(f);return conCtos(t)&&ctos(t).some(c=>c.a&&c.a<m)&&!ctos(t).some(c=>(!c.de||c.de<s)&&(!c.a||c.a>=m))};
-// Antigüedad: t.dias vale hasta el día t.diasF; desde el siguiente suma 1 por día en plantilla y con contrato (fijos discontinuos: de momento no)
+// Antigüedad: t.dias vale hasta el día t.diasF; desde el siguiente suma 1 por día en plantilla y con contrato (los fijos discontinuos también suman fuera de temporada)
 const DIAS_BASE='2026-12-25';
 const nDia=f=>Math.round(Date.parse(f)/864e5);
-function antig(t){const base=+t.dias||0;if(t.contrato=='disc'||(t.activo===false&&!(t.bajas||[]).length))return base;
+function antig(t){const base=+t.dias||0;if((t.activo===false&&!(t.bajas||[]).length))return base;
  const d0=nDia(t.diasF||DIAS_BASE)+1,d1=nDia(HOY),solape=(a,b,c,d)=>Math.max(0,Math.min(b,d)-Math.max(a,c)+1);
- let n=0;for(const c of conCtos(t)?ctos(t):[{}]){const a=Math.max(d0,c.de?nDia(c.de):d0),b=Math.min(d1,c.a?nDia(c.a):d1);if(b<a)continue;
+ let n=0;for(const c of conCtos(t)&&t.contrato!='disc'?ctos(t):[{}]){const a=Math.max(d0,c.de?nDia(c.de):d0),b=Math.min(d1,c.a?nDia(c.a):d1);if(b<a)continue;
   n+=b-a+1;for(const p of t.bajas||[])n-=solape(a,b,nDia(p.de),p.a?nDia(p.a)-1:d1)}
  return base+n}
 // t.bajas: periodos fuera de plantilla, {de: primer día fuera, a: día que vuelve (sin poner si no ha vuelto)}
@@ -772,10 +773,10 @@ function marcaPlantilla(t,dentro,f){const l=t.bajas=t.bajas||[];
  if(!l.some(p=>!p.a)&&t.baja)l.push({de:t.baja});
  t.bajas=l.filter(p=>p.de<f).map(p=>!p.a||p.a>f?{...p,a:f}:p);delete t.baja}
 function ed(id,k,v){let fp='';if(k=='activo'){fp=pideFecha(v?'¿Qué día se reincorpora?':'¿Primer día fuera de plantilla?');if(!fp)return draw()}if(k=='mat')v=corta(v);
- let fc='';if(k=='contrato'){const t=S.w.find(t=>t.id==id),aFijo=t.contrato=='temp'&&v=='fijo',aTemp=!!t.fijoDe&&v=='temp';
-  if(aFijo||aTemp){fc=pideFecha(aFijo?'¿Desde qué día es fijo?':'¿Desde qué día vuelve a ser de contrato?');if(!fc)return draw()}}
+ let fc='';if(k=='contrato'){const t=S.w.find(t=>t.id==id);
+  if(v!=t.contrato&&(v=='fijo'||conFechas(v))&&(conFechas(t.contrato)||t.fijoDe)){fc=pideFecha('¿Desde qué día es '+CONTR[v].toLowerCase()+'?');if(!fc)return draw()}}
  if(k=='tipo'||k=='fase'){const t=S.w.find(t=>t.id==id);if(!confirm('Vas a cambiar '+(k=='tipo'?'el tipo de descanso':'el día que libra')+' de '+conMat(t)+'. Cambiará su calendario desde hoy. ¿Seguro?'))return draw()}
- marca={w:id};cambio(()=>{const t=S.w.find(t=>t.id==id);if(k=='tipo'&&v=='fijo'&&t.tipo!='fijo')t.fase=mod(t.fase+week(HOY),6);const paso=k=='contrato'&&fc;if(paso)cambiaTipo(t,v,fc);else if(k=='contrato'){t.dias=antig(t);t.diasF=HOY}if(k=='dias')t.diasF=HOY;t[k]=v;if(k=='activo')marcaPlantilla(t,v,fp);if(k=='cat'&&v==3){t.fija='';t.mat=''}})}
+ marca={w:id};cambio(()=>{const t=S.w.find(t=>t.id==id);if(k=='tipo'&&v=='fijo'&&t.tipo!='fijo')t.fase=mod(t.fase+week(HOY),6);const paso=k=='contrato'&&fc;if(k=='contrato'&&!(paso&&v!='disc'&&t.contrato!='disc')){t.dias=antig(t);t.diasF=HOY}if(paso)cambiaTipo(t,v,fc);if(k=='dias')t.diasF=HOY;t[k]=v;if(k=='activo')marcaPlantilla(t,v,fp);if(k=='cat'&&v==3){t.fija='';t.mat=''}})}
 function borrar(l,id){if(confirm('¿Seguro que quieres quitarlo?'))cambio(()=>S[l]=S[l].filter(x=>x.id!=id))}
 function limpiar(de,a){for(let f in S.hist)if(f>=de&&f<=a)delete S.hist[f]}
 function quitarAus(i){const a=S.aus[i];if(!a)return;const t=S.w.find(w=>w.id==a.w);
@@ -1044,8 +1045,8 @@ function contratoTxt(t){const n=CONTR[t.contrato];if(!n)return '';
  if(t.contrato!='temp')return ` (${n})`;
  return ` (${n}${t.cIni?' del '+fcn(t.cIni):''}${t.cFin?' al '+fcn(t.cFin):''})`}
 function celContrato(t){const fecha=(k,l)=>`<label style="display:inline-block;margin-left:10px;color:var(--mute);font-size:.85em">${l} <input type="date" style="width:9.5em;font-size:1em" value="${t[k]||''}" onchange="edContrato('${t.id}','${k}',this.value)"></label>`;
- return `<select aria-label="Tipo de contrato" onchange="ed('${t.id}','contrato',this.value)">${opt('','—',t.contrato||'')}${Object.entries(CONTR).map(([k,v])=>opt(k,v,t.contrato)).join('')}</select>${t.contrato=='temp'?fecha('cIni','Inicio')+fecha('cFin','Final')+(t.cFin?` <button onclick="nuevoContrato('${t.id}')">Nuevo contrato</button>`:''):''}${(t.ctos||[]).map(c=>`<small style="display:block;color:var(--mute)">Anterior: ${c.de?fcn(c.de):'?'} al ${fcn(c.a)}</small>`).join('')}`}
-function nuevoContrato(id){const t=S.w.find(t=>t.id==id);fq(`<h2>Nuevo contrato: ${esc(t.nom)}</h2><p>El anterior terminó o termina el ${fcn(t.cFin)}.</p><label>Inicio<input type="date" id="ci" class="campo" min="${add(t.cFin,1)}"></label><label>Final<input type="date" id="cf" class="campo"></label><p><button class="on" onclick="guardarContrato('${id}')">Guardar</button> <button onclick="dlg.close()">Cancelar</button></p>`)}
+ return `<select aria-label="Tipo de contrato" onchange="ed('${t.id}','contrato',this.value)">${opt('','—',t.contrato||'')}${Object.entries(CONTR).map(([k,v])=>opt(k,v,t.contrato)).join('')}</select>${conFechas(t.contrato)?fecha('cIni','Inicio')+fecha('cFin','Final')+(t.cFin?` <button onclick="nuevoContrato('${t.id}')">${t.contrato=='disc'?'Nueva temporada':'Nuevo contrato'}</button>`:''):''}${(t.ctos||[]).map(c=>`<small style="display:block;color:var(--mute)">Anterior: ${c.de?fcn(c.de):'?'} al ${fcn(c.a)}</small>`).join('')}`}
+function nuevoContrato(id){const t=S.w.find(t=>t.id==id);fq(`<h2>${t.contrato=='disc'?'Nueva temporada':'Nuevo contrato'}: ${esc(t.nom)}</h2><p>El anterior terminó o termina el ${fcn(t.cFin)}.</p><label>Inicio<input type="date" id="ci" class="campo" min="${add(t.cFin,1)}"></label><label>Final<input type="date" id="cf" class="campo"></label><p><button class="on" onclick="guardarContrato('${id}')">Guardar</button> <button onclick="dlg.close()">Cancelar</button></p>`)}
 function guardarContrato(id){const t=S.w.find(t=>t.id==id),a=ci.value,b=cf.value;
  if(!a||a<=t.cFin)return alert('El inicio tiene que ser posterior al final del contrato anterior.');
  if(b&&b<a)return alert('La fecha final no puede ser anterior a la de inicio.');
