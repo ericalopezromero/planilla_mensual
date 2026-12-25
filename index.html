@@ -374,7 +374,7 @@ function calcBase(f){
  const pon=(t,s)=>{res[t.id]=s.id;used.add(s.id)};
  vivos(f).forEach(t=>{const s=sl.find(s=>s.id==t.fija);if(s&&!res[t.id])pon(t,s)});
  if(auto()&&!(S.soloTit&&S.soloTit[f]))slotsOrd(f).filter(s=>s.req<3).sort((a,b)=>b.req-a.req).forEach(s=>{if(used.has(s.id)||(S.sinCub&&S.sinCub[f]&&S.sinCub[f].includes(s.id)))return;
-  const t=vivos(f).filter(t=>!res[t.id]&&t.cat<=s.req).sort((a,b)=>b.cat-a.cat||b.dias-a.dias)[0];
+  const t=vivos(f).filter(t=>!res[t.id]&&t.cat<=s.req).sort((a,b)=>b.cat-a.cat||antig(b)-antig(a))[0];
   if(t)pon(t,s)});
  return res;
 }
@@ -427,7 +427,24 @@ const cmpPos=(a,b)=>a[0]-b[0]||a[1]-b[1]||a[2]-b[2];
 const slotsOrd=f=>slots(f).map(q=>{const [id,i]=q.id.split(':');return {q,p:q.req==3?[10,0,0]:posRuta(S.rutas.find(r=>r.id==id).c,i=='1')}}).sort((a,b)=>cmpPos(a.p,b.p)).map(x=>x.q);
 // Final de contrato: desde ese día sale FC y no se le puede poner ruta. Al quitarlo de plantilla desaparece a partir del mes siguiente.
 const mesSig=f=>{const d=D(f.slice(0,7)+'-01');d.setUTCMonth(d.getUTCMonth()+1);return iso(d)};
-const finCto=(t,f)=>t.contrato=='temp'&&!!t.cFin&&f>=t.cFin;
+// Contratos: los anteriores en t.ctos [{de,a}] y el actual en t.cIni/t.cFin. El día final todavía se trabaja.
+const ctos=t=>[...(t.ctos||[]),t.contrato=='temp'?{de:t.cIni,a:t.cFin}:{de:t.fijoDe}];
+const conCtos=t=>t.contrato=='temp'||!!t.fijoDe;
+// Paso de contrato a fijo (o vuelta) el día f: lo anterior a f se guarda tal cual
+function cambiaTipo(t,v,f){const ant=add(f,-1),temp=t.contrato=='temp',de=temp?t.cIni:t.fijoDe,a=temp&&t.cFin&&t.cFin<ant?t.cFin:ant;
+ t.ctos=(t.ctos||[]).filter(c=>!c.de||c.de<f).map(c=>c.a<f?c:{...c,a:ant});if(!de||de<f)t.ctos.push({de,a});
+ if(v=='fijo'){t.fijoDe=f;t.cIni=t.cFin=''}else{delete t.fijoDe;t.cIni=f;t.cFin=''}}
+const finCto=(t,f)=>conCtos(t)&&ctos(t).some(c=>c.a&&c.a<f)&&!ctos(t).some(c=>(!c.de||c.de<=f)&&(!c.a||f<=c.a));
+// Meses sin ningún día de contrato, después de haber terminado uno: no se muestra
+const sinCto=(t,f)=>{const m=f.slice(0,7)+'-01',s=mesSig(f);return conCtos(t)&&ctos(t).some(c=>c.a&&c.a<m)&&!ctos(t).some(c=>(!c.de||c.de<s)&&(!c.a||c.a>=m))};
+// Antigüedad: t.dias vale hasta el día t.diasF; desde el siguiente suma 1 por día en plantilla y con contrato (fijos discontinuos: de momento no)
+const DIAS_BASE='2026-12-25';
+const nDia=f=>Math.round(Date.parse(f)/864e5);
+function antig(t){const base=+t.dias||0;if(t.contrato=='disc'||(t.activo===false&&!(t.bajas||[]).length))return base;
+ const d0=nDia(t.diasF||DIAS_BASE)+1,d1=nDia(HOY),solape=(a,b,c,d)=>Math.max(0,Math.min(b,d)-Math.max(a,c)+1);
+ let n=0;for(const c of conCtos(t)?ctos(t):[{}]){const a=Math.max(d0,c.de?nDia(c.de):d0),b=Math.min(d1,c.a?nDia(c.a):d1);if(b<a)continue;
+  n+=b-a+1;for(const p of t.bajas||[])n-=solape(a,b,nDia(p.de),p.a?nDia(p.a)-1:d1)}
+ return base+n}
 // t.bajas: periodos fuera de plantilla, {de: primer día fuera, a: día que vuelve (sin poner si no ha vuelto)}
 const enBaja=(t,f)=>(t.bajas||[]).some(p=>f>=p.de&&(!p.a||f<p.a));
 const finC=(t,f)=>finCto(t,f)||enBaja(t,f);
@@ -435,9 +452,9 @@ const codF=(t,f)=>enBaja(t,f)?'BJ':'FC';
 // Meses enteros fuera (posteriores al de la baja): no se muestra
 const oculto=(t,f)=>(t.bajas||[]).some(p=>p.de<f.slice(0,7)+'-01'&&(!p.a||p.a>=mesSig(f)));
 const bajaDe=t=>t.activo!==false?'9999':t.baja||(t.contrato=='temp'&&t.cFin?mesSig(t.cFin):INI);
-const act=f=>S.w.filter(t=>f?f<bajaDe(t)&&!oculto(t,f):t.activo!==false);
+const act=f=>S.w.filter(t=>f?f<bajaDe(t)&&!oculto(t,f)&&!sinCto(t,f):t.activo!==false);
 const vivos=f=>act(f).filter(t=>!finC(t,f));
-const porAnt=(a,b)=>b.cat-a.cat||b.dias-a.dias;
+const porAnt=(a,b)=>b.cat-a.cat||antig(b)-antig(a);
 const orden=f=>act(f).sort(porAnt);
 const despDia=f=>(S.desp&&S.desp[f])||[],despEn=(f,sid)=>despDia(f).filter(d=>d.s==sid),despTxt=l=>l.map(d=>esc(d.n)+' (desplazado)').join(' + ');
 const faltan=(r,sl,f)=>sl.filter(s=>s.req<3&&!Object.values(r).includes(s.id)&&!despEn(f,s.id).length&&(s.req==3||slots(f).some(q=>q.id==s.id)));
@@ -511,8 +528,8 @@ dia(){const sl=slotsOrd(dia),r=calc(dia),adm=!LECTOR;
 trab(){const sl=slots(),w=week(HOY);
  const L=['lunes','martes','miércoles','jueves','viernes'];
  const fases=t=>t.tipo=='no'?['—']:t.tipo=='rot'?Array.from({length:10},(_,p)=>p%2?L[(p-1)/2]:'sábado (próx. '+L[p/2%5]+')'):t.tipo=='sem'||t.tipo=='fijo'?['lunes','martes','miércoles','jueves','viernes','sábado']:['lunes y martes','nada (próx. mié-jue)','miércoles y jueves','nada (próx. vie-sáb)','viernes y sábado','nada (próx. lun-mar)'];
- return `<div class="bar"><button class="on" onclick="cambio(()=>S.w.push({id:uid(),nom:'Nuevo',cat:0,dias:0,mat:'',tipo:'sem',fase:0,fija:''}))">Añadir trabajador</button><button onclick="nuevoJefe()">Añadir jefe de sector</button></div><div class="wrap ttrab"><table><tr><th>Nombre</th><th>Categoría</th><th>Matrícula</th><th>Tipo de contrato</th><th>Antigüedad (días SAP)</th><th>En plantilla</th><th>Descanso</th><th>Día que libra</th><th>Ruta fija</th><th>Suplente listera</th><th></th></tr>
- ${filasJefes()}${[2,1,0,3].map(c=>{const g=S.w.filter(t=>t.cat==c).sort(porAnt);return g.length?`<tr><td class="gr" colspan="11"><span>${CATP[c]} (${g.length})</span></td></tr>`+g.map(t=>{const e=(k,x='this.value')=>`onchange="ed('${t.id}','${k}',${x})"`;return `<tr data-row="${t.id}"><td><input value="${esc(t.nom)}" ${e('nom')}></td><td><select ${e('cat','+this.value')}>${CAT.map((c,i)=>opt(i,c,t.cat)).join('')}</select></td><td>${t.cat==3?'—':`<input size="7" value="${esc(t.mat||'')}" ${e('mat')}>`}</td><td>${celContrato(t)}</td><td><input type="number" style="width:90px" value="${t.dias}" ${e('dias','+this.value')}></td><td><input type="checkbox" ${t.activo!==false?'checked':''} ${e('activo','this.checked')}></td>
+ return `<div class="bar"><button class="on" onclick="cambio(()=>S.w.push({id:uid(),nom:'Nuevo',cat:0,dias:0,diasF:HOY,mat:'',tipo:'sem',fase:0,fija:''}))">Añadir trabajador</button><button onclick="nuevoJefe()">Añadir jefe de sector</button></div><div class="wrap ttrab"><table><tr><th>Nombre</th><th>Categoría</th><th>Matrícula</th><th>Tipo de contrato</th><th>Antigüedad (días SAP)</th><th>En plantilla</th><th>Descanso</th><th>Día que libra</th><th>Ruta fija</th><th>Suplente listera</th><th></th></tr>
+ ${filasJefes()}${[2,1,0,3].map(c=>{const g=S.w.filter(t=>t.cat==c).sort(porAnt);return g.length?`<tr><td class="gr" colspan="11"><span>${CATP[c]} (${g.length})</span></td></tr>`+g.map(t=>{const e=(k,x='this.value')=>`onchange="ed('${t.id}','${k}',${x})"`;return `<tr data-row="${t.id}"><td><input value="${esc(t.nom)}" ${e('nom')}></td><td><select ${e('cat','+this.value')}>${CAT.map((c,i)=>opt(i,c,t.cat)).join('')}</select></td><td>${t.cat==3?'—':`<input size="7" value="${esc(t.mat||'')}" ${e('mat')}>`}</td><td>${celContrato(t)}</td><td><input type="number" style="width:90px" value="${antig(t)}" ${e('dias','+this.value')}></td><td><input type="checkbox" ${t.activo!==false?'checked':''} ${e('activo','this.checked')}></td>
  <td><select ${e('tipo')}>${opt('fijo','Siempre el mismo día',t.tipo)}${opt('sem','1 día cada semana (rotativo)',t.tipo)}${opt('alt','2 días, semanas alternas',t.tipo)}${opt('rot','Sábado alterno + 1 día rotativo',t.tipo)}${opt('no','En blanco (sin descansos)',t.tipo)}</select></td><td><select ${t.tipo=='no'?'disabled':''} ${e('fase',`mod(+this.value-${t.tipo=='fijo'?0:w},${t.tipo=='rot'?10:6})`)}>${fases(t).map((l,i)=>opt(i,l,mod(t.fase+(t.tipo=='fijo'?0:w),t.tipo=='rot'?10:6))).join('')}</select></td>
  <td>${t.cat==3?'—':`<select ${e('fija')}>${opt('','Sin ruta fija (correturnos)',t.fija)}${opt(LIST.id,'Listera',t.fija)}${sl.map(s=>opt(s.id,s.nom,t.fija)).join('')}</select>`}</td><td><select aria-label="Orden de suplente de listera" ${e('lis','+this.value')}>${[0,2,3,4,5].map(v=>opt(v,v?v-1+'º':'—',t.lis>=2?t.lis:0)).join('')}</select></td><td><button onclick="verAnual('${t.id}')">Calendario</button> <button onclick="borrar('w','${t.id}')">Quitar</button></td></tr>`}).join(''):''}).join('')}</table></div>`},
 rutas(){const res=calc(HOY),sl=slots(),cer=cerr(HOY),impar=D(HOY).getUTCDay()%2;
@@ -723,7 +740,7 @@ addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey)||LECTOR||document.body
 // Quien libra no se ofrece nunca para cubrir un puesto
 const librando=v=>['FC','BJ','DC','DD','DF','DP','DCE','DCA'].includes(v);
 function sugerir(f,s,rep=''){if(LECTOR||cerr(f))return '';
- const r=calc(f),ord=(a,b)=>b.cat-a.cat||b.dias-a.dias,ok=vivos(f).filter(t=>t.cat<=s.req),
+ const r=calc(f),ord=(a,b)=>b.cat-a.cat||antig(b)-antig(a),ok=vivos(f).filter(t=>t.cat<=s.req),
   libres=ok.filter(t=>!r[t.id]).sort(ord),
   b=t=>`<button onclick="asignarF('${f}','${s.id}','${t.id}');${rep}">${conMatH(t)}${sup(t,s)?' ▲':''}</button>`,
   l=libres.map(b).slice(0,8);
@@ -751,11 +768,14 @@ function pideFecha(txt){const x=prompt(txt+' (dd/mm/aaaa)',HOY.split('-').revers
  if(!f||isNaN(D(f))||iso(D(f))!=f){alert('Fecha no válida');return ''}return f}
 function marcaPlantilla(t,dentro,f){const l=t.bajas=t.bajas||[];
  if(!dentro){l.push({de:f});t.baja=mesSig(f);return}
- let p=l.find(p=>!p.a);if(!p&&t.baja)l.push(p={de:t.baja});
- if(p){if(f>p.de)p.a=f;else l.splice(l.indexOf(p),1)}delete t.baja}
+ // Desde el día que se reincorpora está dentro: se corrigen TODOS los periodos, también los de altas anteriores mal puestas
+ if(!l.some(p=>!p.a)&&t.baja)l.push({de:t.baja});
+ t.bajas=l.filter(p=>p.de<f).map(p=>!p.a||p.a>f?{...p,a:f}:p);delete t.baja}
 function ed(id,k,v){let fp='';if(k=='activo'){fp=pideFecha(v?'¿Qué día se reincorpora?':'¿Primer día fuera de plantilla?');if(!fp)return draw()}if(k=='mat')v=corta(v);
+ let fc='';if(k=='contrato'){const t=S.w.find(t=>t.id==id),aFijo=t.contrato=='temp'&&v=='fijo',aTemp=!!t.fijoDe&&v=='temp';
+  if(aFijo||aTemp){fc=pideFecha(aFijo?'¿Desde qué día es fijo?':'¿Desde qué día vuelve a ser de contrato?');if(!fc)return draw()}}
  if(k=='tipo'||k=='fase'){const t=S.w.find(t=>t.id==id);if(!confirm('Vas a cambiar '+(k=='tipo'?'el tipo de descanso':'el día que libra')+' de '+conMat(t)+'. Cambiará su calendario desde hoy. ¿Seguro?'))return draw()}
- marca={w:id};cambio(()=>{const t=S.w.find(t=>t.id==id);if(k=='tipo'&&v=='fijo'&&t.tipo!='fijo')t.fase=mod(t.fase+week(HOY),6);t[k]=v;if(k=='activo')marcaPlantilla(t,v,fp);if(k=='cat'&&v==3){t.fija='';t.mat=''}})}
+ marca={w:id};cambio(()=>{const t=S.w.find(t=>t.id==id);if(k=='tipo'&&v=='fijo'&&t.tipo!='fijo')t.fase=mod(t.fase+week(HOY),6);const paso=k=='contrato'&&fc;if(paso)cambiaTipo(t,v,fc);else if(k=='contrato'){t.dias=antig(t);t.diasF=HOY}if(k=='dias')t.diasF=HOY;t[k]=v;if(k=='activo')marcaPlantilla(t,v,fp);if(k=='cat'&&v==3){t.fija='';t.mat=''}})}
 function borrar(l,id){if(confirm('¿Seguro que quieres quitarlo?'))cambio(()=>S[l]=S[l].filter(x=>x.id!=id))}
 function limpiar(de,a){for(let f in S.hist)if(f>=de&&f<=a)delete S.hist[f]}
 function quitarAus(i){const a=S.aus[i];if(!a)return;const t=S.w.find(w=>w.id==a.w);
@@ -1024,9 +1044,15 @@ function contratoTxt(t){const n=CONTR[t.contrato];if(!n)return '';
  if(t.contrato!='temp')return ` (${n})`;
  return ` (${n}${t.cIni?' del '+fcn(t.cIni):''}${t.cFin?' al '+fcn(t.cFin):''})`}
 function celContrato(t){const fecha=(k,l)=>`<label style="display:inline-block;margin-left:10px;color:var(--mute);font-size:.85em">${l} <input type="date" style="width:9.5em;font-size:1em" value="${t[k]||''}" onchange="edContrato('${t.id}','${k}',this.value)"></label>`;
- return `<select aria-label="Tipo de contrato" onchange="ed('${t.id}','contrato',this.value)">${opt('','—',t.contrato||'')}${Object.entries(CONTR).map(([k,v])=>opt(k,v,t.contrato)).join('')}</select>${t.contrato=='temp'?fecha('cIni','Inicio')+fecha('cFin','Final'):''}`}
+ return `<select aria-label="Tipo de contrato" onchange="ed('${t.id}','contrato',this.value)">${opt('','—',t.contrato||'')}${Object.entries(CONTR).map(([k,v])=>opt(k,v,t.contrato)).join('')}</select>${t.contrato=='temp'?fecha('cIni','Inicio')+fecha('cFin','Final')+(t.cFin?` <button onclick="nuevoContrato('${t.id}')">Nuevo contrato</button>`:''):''}${(t.ctos||[]).map(c=>`<small style="display:block;color:var(--mute)">Anterior: ${c.de?fcn(c.de):'?'} al ${fcn(c.a)}</small>`).join('')}`}
+function nuevoContrato(id){const t=S.w.find(t=>t.id==id);fq(`<h2>Nuevo contrato: ${esc(t.nom)}</h2><p>El anterior terminó o termina el ${fcn(t.cFin)}.</p><label>Inicio<input type="date" id="ci" class="campo" min="${add(t.cFin,1)}"></label><label>Final<input type="date" id="cf" class="campo"></label><p><button class="on" onclick="guardarContrato('${id}')">Guardar</button> <button onclick="dlg.close()">Cancelar</button></p>`)}
+function guardarContrato(id){const t=S.w.find(t=>t.id==id),a=ci.value,b=cf.value;
+ if(!a||a<=t.cFin)return alert('El inicio tiene que ser posterior al final del contrato anterior.');
+ if(b&&b<a)return alert('La fecha final no puede ser anterior a la de inicio.');
+ dlg.close();marca={w:id};cambio(()=>{const t=S.w.find(t=>t.id==id);t.ctos=[...(t.ctos||[]),{de:t.cIni,a:t.cFin}];t.cIni=a;t.cFin=b})}
 function edContrato(id,k,v){const t=S.w.find(t=>t.id==id),a=k=='cIni'?v:t.cIni,b=k=='cFin'?v:t.cFin;
  if(a&&b&&b<a){alert('La fecha final no puede ser anterior a la de inicio.');return draw()}
+ const u=(t.ctos||[]).at(-1);if(u&&v&&v<=u.a){alert('Tiene que ser posterior al contrato anterior.');return draw()}
  ed(id,k,v)}
 function filasJefes(){const l=jefes();return `<tr><td class="gr" colspan="11"><span>Jefes de sector (${l.length})</span></td></tr>`+l.map((j,i)=>`<tr><td><input aria-label="Nombre" value="${esc(j.n)}" onchange="edJefe(${i},'n',this.value)"></td><td>Jefe de sector</td><td><input size="7" aria-label="Matrícula" value="${esc(j.m)}" onchange="edJefe(${i},'m',this.value)"></td>${'<td></td>'.repeat(7)}<td><button onclick="quitarJefe(${i})">Quitar</button></td></tr>`).join('')}
 const jKey=j=>j.m||j.n,jAus=(k,f)=>ausJ(f).some(x=>x.j==k);
@@ -1632,7 +1658,7 @@ function diasMin(){const l=[];for(let i=0;i<14;i++){const f=add(HOY,i),m=faltaPe
 function cardMin(){const l=diasMin();return l.length?`<div class="card dupc"><h3>Falta personal en los próximos 14 días</h3>${l.map(([f,m])=>`<div class="row"><span><b>${esc(fc(f))}</b>: no hay suficientes ${m}</span>${LECTOR?'':`<button onclick="dia='${f}';ir('dia')">Ver</button>`}</div>`).join('')}<p class="ayuda" style="margin:8px 0 0">Se cuenta a quien no está de descanso, vacaciones o ausente frente a los puestos de las rutas.</p></div>`:''}
 function modoLector(){
  window.editar=()=>{};
- ['asignar','asignarF','ed','borrar','editarRuta','guardarRuta','quitarRuta','cargarS12','quitarAus','editarAus','guardarAus','editarOrigen','guardarOrigen','quitarOrigen','abrirLote','guardarLote','festivo','restaurar','importarMes','vaciar','guardarNotas','quitarNota','cambio','copia','rellenarMes','rellenarTitulares','vaciarMes','faltaAlguien','finAus','deshacer','rehacer','quitarDeRuta','toggleAuto','volAdd','volQuitar','srvCelda','srvGuardar','srvQuitar','srvQuitarD','srvVeh','guardarVeh','quitarVeh','srvJefes','presJAdd','presJQuitar','edContrato','guardarJefes','srvAusJ','guardarAusJ','quitarAusJ','darDescanso','festAdd','festQuitar'].forEach(n=>window[n]=()=>{alert('Solo lectura: no puedes hacer cambios.');draw()});
+ ['asignar','asignarF','ed','borrar','editarRuta','guardarRuta','quitarRuta','cargarS12','quitarAus','editarAus','guardarAus','editarOrigen','guardarOrigen','quitarOrigen','abrirLote','guardarLote','festivo','restaurar','importarMes','vaciar','guardarNotas','quitarNota','cambio','copia','rellenarMes','rellenarTitulares','vaciarMes','faltaAlguien','finAus','deshacer','rehacer','quitarDeRuta','toggleAuto','volAdd','volQuitar','srvCelda','srvGuardar','srvQuitar','srvQuitarD','srvVeh','guardarVeh','quitarVeh','srvJefes','presJAdd','presJQuitar','edContrato','nuevoContrato','guardarContrato','guardarJefes','srvAusJ','guardarAusJ','quitarAusJ','darDescanso','festAdd','festQuitar'].forEach(n=>window[n]=()=>{alert('Solo lectura: no puedes hacer cambios.');draw()});
  document.body.classList.add('lector')}
 function entrarOk(){hdl.innerHTML=LOGO+'<span class="sep"></span><div><b>Planilla mensual</b></div>';document.querySelector('link[rel=icon]').href=ICONO;document.body.classList.remove('login');vista='hoy';draw()}
 function inicio(){
