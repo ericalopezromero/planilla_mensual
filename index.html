@@ -214,6 +214,14 @@ td.sel{box-shadow:inset 0 0 0 2px #111,inset 0 0 0 99px #3F96CB66!important}
 .dtab .sug small{flex-basis:100%}.dtab .sug button{flex:1 1 170px;justify-content:center;display:flex;align-items:center;margin:0;padding:8px 10px;text-align:left;white-space:normal;line-height:1.2}
 .dtab .sug .mtr{flex:none}}
 @media(min-width:761px){.ttrab table{width:auto;font-size:calc(var(--fs) - 2px)}.ttrab td,.ttrab th{padding:3px 4px}.ttrab input:not([type=checkbox]),.ttrab select{padding:3px 6px;font-size:1em;width:auto;field-sizing:content}.ttrab input:not([type=checkbox]){min-width:4em}.ttrab button{padding:3px 8px;font-size:1em}.ttrab td:last-child{white-space:nowrap}}
+.rsum{display:flex;flex-wrap:wrap;gap:6px 32px;padding:10px 0;border-block:1px solid var(--line);color:var(--mute)}.rsum b{font-size:1.35em;color:var(--ink);font-variant-numeric:tabular-nums}.rsum .mal,.rsum .mal b{color:#b3261e}
+.rpie{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin:10px 0;color:var(--mute);font-size:.85em}
+.wrap.rs table{font-size:calc(var(--fs) - 2px);font-variant-numeric:tabular-nums}
+.rs th,.rs td{border:0;border-bottom:1px solid #e6e9e2;padding:5px 8px}.rs th{position:static;background:#fff;font-size:.82em;font-weight:600;color:var(--mute);vertical-align:bottom;line-height:1.2;border-bottom:2px solid var(--ink)}
+.rs th.nt{text-align:left}.rs th.g{color:var(--ink);font-size:.9em;border-bottom:4px solid #b9beb3}.rs th.gt{border-bottom-color:var(--green)}.rs th.gl{border-bottom-color:var(--blue)}.rs th.ga{border-bottom-color:var(--yellow)}
+.rs .ini,.rs th.g{border-left:1px solid #c5cabe}.rs td.z{color:#c3c8bd}.rs tbody tr:hover td:not(.gr){background:#eef2e8}
+.rs td.gr{background:#e8ece3;color:var(--ink)}.rs .tot td{font-weight:700;border-top:2px solid var(--ink)}
+@media screen and (min-width:761px){.rs thead{position:sticky;top:calc(var(--fs)*3.5);z-index:3}}
 </style></head><body class="login">
 <section id="lg"><div class="lgc"><div id="lgl"></div><h1>Planilla mensual</h1><p>Escribe la contraseña para entrar</p><input id="pw" type="password" placeholder="Contraseña" autocomplete="off" aria-label="Contraseña"><button id="go">Entrar</button><div id="err" role="alert"></div><small>Acceso privado</small></div></section>
 <header id="hd"><div class="brand" id="hdl"></div><div class="hd-r"><input id="bq" list="bql" placeholder="Buscar trabajador…" aria-label="Buscar trabajador" onfocus="listaBusca()" onchange="buscar(this.value)" style="padding:6px 10px;width:220px"><datalist id="bql"></datalist><span id="est" class="est" role="status" aria-live="polite"></span><button id="und" onclick="deshacer()" disabled title="Deshacer (Ctrl+Z)" aria-label="Deshacer">↶</button><button id="rdo" onclick="rehacer()" disabled title="Rehacer (Ctrl+Y)" aria-label="Rehacer">↷</button><button onclick="window.open('https://www.google.com/maps')" title="Abrir Google Maps">Google Maps</button><button onclick="letra(-1)" title="Letra más pequeña">A−</button><button onclick="letra(1)" title="Letra más grande">A+</button><button onclick="salir()">Salir</button></div></header>
@@ -507,12 +515,21 @@ res(){const R=resumen(),y=R.y,k=R.keys,c=R.c,span=k.length+1,
  if(R.desde>R.hasta)h+=`<div class="card">Este periodo todavía no ha empezado: el resumen cuenta hasta hoy.</div>`;
  else{
   const ausT=['E','A','F','P','PR','HS'].reduce((a,q)=>a+R.tot[q],0);
-  h+=`<p class="ayuda">Cuenta del ${fc(R.desde)} al ${fc(R.hasta)} (hasta hoy). Las vacaciones cuentan días naturales, igual que en el Calendario anual. Pulsa un nombre para ver su calendario.</p>
-  <div class="stats"><div class="st"><b>${R.st.serv}</b><span>Días de servicio contados</span></div><div class="st ${R.st.falt?'mal':'ok'}"><b>${R.st.falt}</b><span>Puestos sin cubrir${R.st.dfalt?' (en '+R.st.dfalt+' días)':''}</span></div><div class="st"><b>${ausT}</b><span>Días de enfermedad, accidente, falta, permisos u horas sindicales</span></div><div class="st"><b>${R.tot.sup}</b><span>Días cubriendo un puesto superior</span></div></div>
-  <div class="wrap libre"><table><tr><th>Trabajador</th>${k.map(q=>`<th title="${esc(RCAB[q][1])}">${RCAB[q][0]}</th>`).join('')}</tr>
-  ${R.grupos.map(g=>`<tr><td class="gr" colspan="${span}"><span>${g.nom} (${g.ws.length})</span></td></tr>`+g.ws.map(t=>`<tr>${nom(t)}${k.map(q=>cel(c[t.id][q],q)).join('')}</tr>`).join('')).join('')}
-  <tr class="tot"><td class="n">Total</td>${k.map(q=>`<td>${R.tot[q]}</td>`).join('')}</tr></table></div>
-  <p class="ayuda" style="margin-top:8px"><b>Trabajados</b>: días con ruta asignada. <b>Puesto superior ▲</b>: días que ha cubierto un puesto de categoría superior (ya incluidos en Trabajados). <b>Sin ruta</b>: días de servicio sin ruta ni ausencia.</p>`}
+  const G=[['t','Trabajo',[['tr','Días'],['sup','Superior ▲'],['vol','Dom./fest.']]],
+   ['l','Descansos y vacaciones',[['DC','Descanso'],['V','Vacac.'],['DF','Comp. festivo'],['DD','Comp. domingo'],['DP','Deuda pend.'],['PFV','Frac. vac.']]],
+   ['a','Ausencias',[['E','Enfermo'],['A','Accid.'],['F','Falta'],['P','Permiso'],['PR','Perm. remun.'],['HS','Horas sind.']]],
+   ['s','',[['sin','Sin ruta']]]],
+   vis=G.map(([id,n,cs])=>[id,n,cs.filter(([q])=>rtodo||R.tot[q]||['tr','DC','sin'].includes(q))]).filter(g=>g[2].length),
+   cols=vis.flatMap(g=>g[2].map(([q,n],i)=>({q,n,s:i?'':'ini'}))),ancho=cols.length+1,
+   td=(v,{q,s})=>`<td class=\"${s} ${v?(['E','A','F','P','PR','HS'].includes(q)?q:''):'z'}\">${v||'·'}</td>`,
+   dato=(v,txt,cl='')=>`<span class=\"${cl}\"><b>${v}</b> ${txt}</span>`;
+  h+=`<div class=\"rsum\">${dato(R.st.serv,'días de servicio')}${dato(R.st.falt,'puestos sin cubrir'+(R.st.dfalt?' en '+R.st.dfalt+' días':''),R.st.falt?'mal':'')}${dato(ausT,'días de ausencia')}${dato(R.tot.sup,'días en puesto superior')}</div>
+  <div class=\"rpie\"><span>Del ${fc(R.desde)} al ${fc(R.hasta)}. Pulsa un nombre para ver su calendario.</span><button onclick=\"rtodo=!rtodo;draw()\">${rtodo?'Ocultar columnas vacías':'Ver todas las columnas'}</button></div>
+  <div class=\"wrap libre rs\"><table><thead><tr><th rowspan=\"2\" class=\"nt\">Trabajador</th>${vis.map(([id,n,cs])=>`<th class=\"g g${id}\" colspan=\"${cs.length}\">${n}</th>`).join('')}</tr>
+  <tr>${cols.map(({q,n,s})=>`<th class=\"${s}\" title=\"${esc(RCAB[q][1])}\">${n}</th>`).join('')}</tr></thead>
+  <tbody>${R.grupos.map(g=>`<tr><td class=\"gr\" colspan=\"${ancho}\"><span>${g.nom} (${g.ws.length})</span></td></tr>`+g.ws.map(t=>`<tr>${nom(t)}${cols.map(x=>td(c[t.id][x.q],x)).join('')}</tr>`).join('')).join('')}
+  <tr class=\"tot\"><td class=\"n\">Total</td>${cols.map(x=>td(R.tot[x.q],x)).join('')}</tr></tbody></table></div>
+  <details class=\"ayuda\" style=\"margin-top:8px\"><summary>Cómo se cuenta</summary>Cuenta hasta hoy. <b>Días</b>: días con ruta asignada. <b>Superior ▲</b>: días en un puesto de categoría superior (ya incluidos en Días). <b>Sin ruta</b>: días de servicio sin ruta ni ausencia. Las vacaciones son días naturales, como en el Calendario anual.</details>`}
  if(anual){const yn=+y,SA=saldoAnio(orden(),yn),cs=['DC','V','PFV'];
   const celS=(o,q)=>o.tot?`<td><b>${o.u[q]}</b> de ${o.tot[q]}<br><small class="${o.tot[q]-o.u[q]<0?'falta':'mute'}">${o.tot[q]-o.u[q]<0?'se pasa en '+(o.u[q]-o.tot[q]):'quedan '+(o.tot[q]-o.u[q])}</small></td>`:`<td class="${o.u[q]?'nz':'z'}">${o.u[q]||'·'}</td>`;
   h+=`<h3 style="margin-top:24px">Saldo del año ${y}</h3><p class="ayuda">${yn>=BASE?'Cuenta el año entero, incluido lo ya planificado, y suma lo que se arrastra de años anteriores. Es el mismo cálculo del Calendario anual. Si aún faltan vacaciones por poner, los descansos pueden salir pasados: cada semana de vacaciones que pongas quita su descanso.':'Días usados en el año, incluido lo ya planificado. El saldo con cupos empieza en '+BASE+'.'}</p>
@@ -1309,6 +1326,7 @@ async function verPlano(id,fe,pv){const r=S.rutas.find(r=>r.id==id),k0=clave(r.c
   else centro(a=='mas'?1.4:1/1.4)};
  fit();pinta()}
 const RCAB={tr:['Trabajados','Días con ruta asignada'],sup:['Puesto superior ▲','Días que ha cubierto un puesto de categoría superior'],DC:['Descansos',AUS.DC],V:['Vacaciones',AUS.V],E:['Enfermo',AUS.E],A:['Accidente',AUS.A],F:['Falta',AUS.F],P:['Permiso',AUS.P],HS:['Horas sind.',AUS.HS],PR:['Perm. remun.',AUS.PR],PFV:['Perm. frac. vac.',AUS.PFV],DF:['Desc. festivo',AUS.DF],DD:['Desc. domingo',AUS.DD],DP:['Deuda pendiente',AUS.DP],vol:['Dom./fest. trabajados','Domingos o festivos trabajados (voluntarios)'],sin:['Sin ruta','Días de servicio sin ruta ni ausencia']};
+let rtodo=false;
 function resumen(){
  const y=mes.slice(0,4),de=anual?y+'-01-01':mes+'-01',fin=anual?y+'-12-31':mes+'-31',
   desde=de>S.start?de:S.start,hasta=fin<HOY?fin:HOY,ws=orden(),sl=slots(),
