@@ -1012,18 +1012,23 @@ const motSrv=(t,f,r)=>{const v=vacAdj(t,f,r[t.id]||'');return v=='DCV'||v=='PFV'
 function conduce1(t,v,f){return t.cat!=2&&(colFila(t,v,f)<2||reqDe(v,f)==2)}
 // La persona está en una columna que no es la de su categoría
 const otraCat=(t,col)=>(t.cat==3?0:t.cat)!=[2,2,1,1,0,0][col];
+// PEL P tiene dos casillas: cada uno va en la que se eligió; los que no se han elegido a mano rellenan la más vacía
+let ladoSel=0;
+function dosLados(l,ids,f){const o=[[],[]],L=S.lado?.[f]||{},resto=[];l.forEach((x,i)=>{const n=L[ids[i]];n==null?resto.push(x):o[n].push(x)});
+ resto.forEach(x=>o[o[0].length<=o[1].length?0:1].push(x));return o}
 function vServicio(){const f=dia,c=cerr(f),res=c?{}:calc(f),usados=new Set;
  const quien=t=>esc(t.mat||t.nom);
- const fila=(x,dos,sep)=>{const [sec,nom,veh,fr]=x.split('|'),k=sec+'|'+nom,ru=sec?srvRuta(sec,nom):null,cel=[[],[],[],[],[],[]],ed=!c&&!LECTOR,ft=fueraT(nom,f);
-  enFila(f,res,k,nom,ru).forEach(t=>{const v=res[t.id],col=colFila(t,v,f),otra=otraCat(t,col);usados.add(t.id);cel[col].push(`<span class="${conduce1(t,v,f)?'cond1':conduce(t,v,f)?'cond':''}${otra&&!conduce(t,v,f)&&!conduce1(t,v,f)?' otra':''}" title="${esc(t.nom)}${otra?' · Su categoría es '+(CAT[t.cat]||'Listera'):''}">${quien(t)}</span>`)});
-  despDia(f).filter(d=>d.k==k).forEach(d=>{if(!c)cel[d.col].push(esc(d.n))});
+ const fila=(x,dos,sep)=>{const [sec,nom,veh,fr]=x.split('|'),k=sec+'|'+nom,ru=sec?srvRuta(sec,nom):null,cel=[[],[],[],[],[],[]],ids5=[],ed=!c&&!LECTOR,ft=fueraT(nom,f);
+  enFila(f,res,k,nom,ru).forEach(t=>{const v=res[t.id],col=colFila(t,v,f),otra=otraCat(t,col);usados.add(t.id);if(col==5)ids5.push(t.id);cel[col].push(`<span class="${conduce1(t,v,f)?'cond1':conduce(t,v,f)?'cond':''}${otra&&!conduce(t,v,f)&&!conduce1(t,v,f)?' otra':''}" title="${esc(t.nom)}${otra?' · Su categoría es '+(CAT[t.cat]||'Listera'):''}">${quien(t)}</span>`)});
+  despDia(f).filter(d=>d.k==k).forEach(d=>{if(!c){if(d.col==5)ids5.push(d.i);cel[d.col].push(esc(d.n))}});
+  const lados=dosLados(cel[5],ids5,f);
   const rj=ft?[]:sinPeon(k,rojas(f,res,ru,fr)),sb=vehSub(k,f);
   const vinc=sec&&!esCuba(nom)&&!LECTOR&&(!ru||S.srvMap?.[k]!=null)?`<select class="no" aria-label="Ruta de la web para ${nom}" onchange="srvVincular('${k}',this.value)">${opt('','Vincular ruta…',ru?.id)}${S.rutas.map(q=>opt(q.id,q.c,ru?.id)).join('')}</select>`:'';
-  const td=(v,n)=>`<td class="${rj.includes(n)?'roja':n%2?'':'d'}"${ed?` style="cursor:pointer" onclick="srvCelda('${k}',${n})"`:''}>${v.join('<br>')}</td>`;
+  const td=(v,n)=>`<td class="${rj.includes(n)?'roja':n%2?'':'d'}" style="${ed?'cursor:pointer':''}${dos&&n==5?';width:11%':''}"${ed?` onclick="ladoSel=0;srvCelda('${k}',${n})"`:''}>${v.join('<br>')}</td>`;
    // En la tabla derecha PEL P se reparte en dos casillas; el rojo queda solo en la primera si falta alguien
-   const pel2=`<td${ed?` style="cursor:pointer" onclick="srvCelda('${k}',5)"`:''}>${cel[5].filter((v,i)=>i%2).join('<br>')}</td>`;
+   const pel2=`<td style="width:11%${ed?';cursor:pointer':''}"${ed?` onclick="ladoSel=1;srvCelda('${k}',5)"`:''}>${lados[1].join('<br>')}</td>`;
    const cls=[ft?'ft':'',sep?'sep':''].join(' ').trim();
-   return `<tr${cls?` class="${cls}"`:''}>${sec?`<td>S-${sec}</td>`:''}<td class="ru"${sec?'':' colspan="2"'}>${nom}${vinc}</td><td class="${sb?'vsub':''}"${LECTOR||!sec?'':` style="cursor:pointer" onclick="srvVeh('${k}','${veh||''}')"`}${sb?` title="Sustituye a ${esc(vehFijo(k,veh)||'—')}"`:''}>${esc(sb?sb.v:vehFijo(k,veh))}</td><td>${ft?'Fuera de temporada':sec||nom=='Listero'?fr||'L/M/X/J/V/S':''}</td>${cel.map((v,n)=>td(dos&&n==5?v.filter((x,i)=>!(i%2)):v,n)).join('')}${dos?pel2:''}</tr>`};
+   return `<tr${cls?` class="${cls}"`:''}>${sec?`<td>S-${sec}</td>`:''}<td class="ru"${sec?'':' colspan="2"'}>${nom}${vinc}</td><td class="${sb?'vsub':''}"${LECTOR||!sec?'':` style="cursor:pointer" onclick="srvVeh('${k}','${veh||''}')"`}${sb?` title="Sustituye a ${esc(vehFijo(k,veh)||'—')}"`:''}>${esc(sb?sb.v:vehFijo(k,veh))}</td><td>${ft?'Fuera de temporada':sec||nom=='Listero'?fr||'L/M/X/J/V/S':''}</td>${cel.map((v,n)=>td(dos&&n==5?lados[0]:v,n)).join('')}${dos?pel2:''}</tr>`};
  const HUECOS={'12/A|R-4':1,'12/B|R-9':2},hueco='<tr>'+'<td>&nbsp;</td>'.repeat(4)+[0,1,2,3,4,5,6].map(n=>`<td class="${n%2||n==6?'':'d'}"></td>`).join('')+'</tr>';
   const cab=dos=>'<tr><th>Sector</th><th>Ruta</th><th>Veh.</th><th>Frecuencia</th>'+['C.1/CR1ª D','C.1ª/C.R.1ª P','CR2ª D','CR2ª P','PEL D','PEL P'].map(h=>`<th${dos&&h=='PEL P'?' colspan="2" style="width:22%"':''}>${h}</th>`).join('')+'</tr>';
   const cols=HS.map((col,h)=>`<table>${cab(h)}${col.map(([t,...fs])=>`<tr><th class="sec" colspan="${h?11:10}">${t}</th></tr>`+fs.map((x,i)=>{const [sec,nom]=x.split('|');return fila(x,h,i&&sec!=fs[i-1].split('|')[0])+(h?hueco.repeat(HUECOS[sec+'|'+nom.split(' ')[0]]||0):'')}).join('')).join('')}</table>`);
@@ -1110,11 +1115,12 @@ async function excelSrv(){if(!window.ExcelJS)return alert('Hace falta internet. 
    if(!h)[...(fila<=12?[['A','S-'+sec]]:[]),['B',nom]].forEach(([L,v])=>{const y=ws.getCell(L+fila);if(y.master===y)y.value=v});
    const en=enFila(f,r,k,nom,ru),dp=c?[]:despDia(f).filter(d=>d.k==k),rj=fueraT(nom,f)?[]:sinPeon(k,rojas(f,r,ru,fr)),sb=vehSub(k,f);
    letras.forEach((L,p)=>{const q=en.filter(t=>colFila(t,r[t.id],f)==p);
-    let v=[...q.map(val),...dp.filter(d=>d.col==p).map(d=>num(d.n))];
-    if(h&&p==5){const w=v.filter((x,i)=>i%2);v=v.filter((x,i)=>!(i%2));pon('W'+fila,w);
-     pinta('W'+fila,q.some((t,i)=>i%2&&conduce(t,r[t.id],f)),false,fondo('W',h),w.length,q.some((t,i)=>i%2&&otraCat(t,p)),q.some((t,i)=>i%2&&conduce1(t,r[t.id],f)))}
+    const it=[...q.map(t=>({v:val(t),t,id:t.id})),...dp.filter(d=>d.col==p).map(d=>({v:num(d.n),id:d.i}))];
+    let v=it.map(x=>x.v),qi=q;
+    if(h&&p==5){const [iz,de]=dosLados(it,it.map(x=>x.id),f),qd=de.flatMap(x=>x.t||[]);qi=iz.flatMap(x=>x.t||[]);v=iz.map(x=>x.v);pon('W'+fila,de.map(x=>x.v));
+     pinta('W'+fila,qd.some(t=>conduce(t,r[t.id],f)),false,fondo('W',h),de.length,qd.some(t=>otraCat(t,p)),qd.some(t=>conduce1(t,r[t.id],f)))}
     pon(L+fila,v);
-    pinta(L+fila,q.some(t=>conduce(t,r[t.id],f)),rj.includes(p),bases[p],ws.getCell(L+fila).value!=null,q.some((t,i)=>!(h&&p==5&&i%2)&&otraCat(t,p)),q.some(t=>conduce1(t,r[t.id],f)))});
+    pinta(L+fila,qi.some(t=>conduce(t,r[t.id],f)),rj.includes(p),bases[p],ws.getCell(L+fila).value!=null,qi.some(t=>otraCat(t,p)),qi.some(t=>conduce1(t,r[t.id],f)))});
    const ve=sb?sb.v:vehFijo(k,veh);if(sec&&(ve||S.vehFijo&&k in S.vehFijo))ws.getCell((h?'O':'C')+fila).value=ve?num(ve):null;
     // La plantilla trae los días antiguos de trastos
     if(nom.startsWith('TRASTOS'))ws.getCell((h?'P':'D')+fila).value=fr;
@@ -1206,13 +1212,14 @@ function srvGuardar(k,n){if(LECTOR)return;const w=gid('sv_w').value,d=corta(gid(
  if(t){const ya=srvDonde(w,f);
   if(ya&&!(ya.k==k&&ya.col==n)&&!confirm(conMat(t)+' ya está en otro servicio:\n\n'+ya.txt+'\n\nSi continúas, se quitará de ahí y pasará a:\n\n'+srvTxt(k,n)+'\n\n¿Continuar?'))return}
  congelar();
- if(!t){const s=ru?srvPuesto(ru,n,calc(f),'',f):null;S.desp=S.desp||{};(S.desp[f]=S.desp[f]||[]).push({i:uid(),k,col:n,n:d,s:s?s.id:''});delete S.hist[f]}
+ if(!t){const s=ru?srvPuesto(ru,n,calc(f),'',f):null;S.desp=S.desp||{};const i=uid();(S.desp[f]=S.desp[f]||[]).push({i,k,col:n,n:d,s:s?s.id:''});if(n==5){S.lado=S.lado||{};(S.lado[f]=S.lado[f]||{})[i]=ladoSel}delete S.hist[f]}
  else{let v='H:'+k;
   if(nom=='Listero'){v=LIST.id;ponerEn(f,v,w)}
   else if(ru&&srvPuesto(ru,n,calc(f),w,f)){v=srvPuesto(ru,n,calc(f),w,f).id;ponerEn(f,v,w)}
   else fijar(f,w,v);
   if(S.colDia&&S.colDia[f])delete S.colDia[f][w];
-  if(colFila(t,v,f)!=n){S.colDia=S.colDia||{};(S.colDia[f]=S.colDia[f]||{})[w]=[v,n]}}
+  if(colFila(t,v,f)!=n){S.colDia=S.colDia||{};(S.colDia[f]=S.colDia[f]||{})[w]=[v,n]}
+  if(S.lado&&S.lado[f])delete S.lado[f][w];if(n==5){S.lado=S.lado||{};(S.lado[f]=S.lado[f]||{})[w]=ladoSel}}
  save();dlg.close();draw()}
 function srvQuitar(w){if(LECTOR)return;const v=calc(dia)[w]||'';congelar();
  if(v.startsWith('H:'))fijar(dia,w,'');else ponerEn(dia,v,'');if(S.colDia&&S.colDia[dia])delete S.colDia[dia][w];save();dlg.close();draw()}
@@ -1444,7 +1451,7 @@ function cambios(a,b){const o=[],nw=id=>conMat(b.w.find(t=>t.id==id)||a.w.find(t
  b.w.forEach(t=>{const p=a.w.find(x=>x.id==t.id);if(p)[['nom','nombre'],['cat','categoría'],['activo','en plantilla'],['tipo','tipo de descanso'],['fase','día que libra'],['fija','ruta fija'],['mat','matrícula'],['contrato','tipo de contrato'],['cIni','inicio del contrato'],['cFin','fin del contrato']].forEach(([k,l])=>{if(String(p[k])!=String(t[k]))o.push(conMat(t)+': cambia '+l+(k=='fase'?'':' (antes '+ficha(a,k,p[k])+', ahora '+ficha(b,k,t[k])+')'))})});
  // Turnos: qué tenía cada persona antes y qué tiene ahora, en los días tocados
  const dif3=(k,f)=>JSON.stringify((a[k]||{})[f]||null)!==JSON.stringify((b[k]||{})[f]||null),
-  fechas=[...new Set(['man','keep','sinCub','colDia'].flatMap(k=>[...Object.keys(a[k]||{}),...Object.keys(b[k]||{})].filter(f=>dif3(k,f))))].sort().slice(0,62),
+  fechas=[...new Set(['man','keep','sinCub','colDia','lado'].flatMap(k=>[...Object.keys(a[k]||{}),...Object.keys(b[k]||{})].filter(f=>dif3(k,f))))].sort().slice(0,62),
   antes=fechas.map(f=>turnos(a,f)),ahora=fechas.map(f=>turnos(b,f)),grupos=new Map;
  fechas.forEach((f,i)=>b.w.forEach(t=>{const x=antes[i][t.id],y=ahora[i][t.id],m=((a.man||{})[f]||{})[t.id],n=((b.man||{})[f]||{})[t.id];
   if(x===undefined||y===undefined||(x==y&&m===n))return;
@@ -1768,7 +1775,7 @@ body.pulsa :is(.chip.mal,.estado.mal,td.falta:not(:empty),.row>.pill.F){animatio
   return {p:jefesServ(f).map(jKey),a:ausJ(f).map(x=>x.j),hoja,rutas:x.falt.length+x.dup.length,jefes:jefes().some(j=>jKey(j))?Math.max(0,2-jefesServ(f).length):0,total:Math.abs(t.hay-t.suma)}}
  // Días que toca el cambio, además del que se está viendo y hoy
  function afectados(a,b){const l=new Set([dia,HOY]),igual=(x,y)=>JSON.stringify(x)===JSON.stringify(y);
-  ['man','presJ','desp','colDia','vol'].forEach(k=>new Set([...Object.keys(a[k]||{}),...Object.keys(b[k]||{})]).forEach(f=>{if(!igual((a[k]||{})[f],(b[k]||{})[f]))l.add(f)}));
+  ['man','presJ','desp','colDia','lado','vol'].forEach(k=>new Set([...Object.keys(a[k]||{}),...Object.keys(b[k]||{})]).forEach(f=>{if(!igual((a[k]||{})[f],(b[k]||{})[f]))l.add(f)}));
   ['aus','ausJ'].forEach(k=>{const A=(a[k]||[]).map(x=>JSON.stringify(x)),B=(b[k]||[]).map(x=>JSON.stringify(x));
    [...A.filter(x=>!B.includes(x)),...B.filter(x=>!A.includes(x))].forEach(t=>{const x=JSON.parse(t);for(let f=x.de,n=0;f<=x.a&&n<31;f=add(f,1),n++)l.add(f)})});
   return [...l].slice(0,45)}
