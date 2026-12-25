@@ -587,7 +587,7 @@ function draw(){sQuitar();if(vista!='mes')sModo=false;const igual=vista===vistaA
  tab.innerHTML=b.map(k=>`<button class="${k==vista?'on':''}" onclick="ir('${k}')"><span>${NAV[k][0]}</span>${k=='anual'?'Anual':NAV[k][1]}</button>`).join('')+(resto.length?`<button class="${b.includes(vista)?'':'on'}" onclick="mas()"><span>⋯</span>Más</button>`:'');
  ajustarNav();
  const tt=vista=='mes'?mesT(mes):vista=='dia'?fl(dia):vista=='res'?'Resumen '+(anual?mes.slice(0,4):mesT(mes)):NAV[vista][1];
- ph.innerHTML=`<div class="phl">${LOGO}<div><b>Planilla mensual</b></div></div><div class="phr">${esc(tt)}<br><small>Impreso el ${new Date().toLocaleDateString('es-ES')}</small></div>`;
+ ph.innerHTML=`<div class="phl">${LOGO}<div><b>Planilla mensual</b></div></div><div class="phr">${esc(tt)}</div>`;
  document.body.classList.toggle('vanual',vista=='anual');document.body.classList.toggle('vsrv',vista=='srv');document.body.classList.remove('hoja');
  main.innerHTML=V[vista]();und.style.display=rdo.style.display=LECTOR?'none':'';und.disabled=!pila.length;rdo.disabled=!rpila.length;if(vista=='rutas')marcarPlanos();
  if(igual){main.querySelectorAll('.wrap').forEach((e,i)=>{if(cajas[i]){e.scrollTop=cajas[i][0];e.scrollLeft=cajas[i][1]}});scrollTo(px,py)}
@@ -1679,6 +1679,32 @@ body.pulsa :is(.chip.mal,.estado.mal,td.falta:not(:empty),.row>.pill.F){animatio
 @media (prefers-reduced-motion:reduce){.chip.mal,.estado.mal,td.falta:not(:empty),.row>.pill.F,.pasabarredora,.pista svg,.cepillo{animation:none!important}.pista>svg:first-child{left:30%}}
 @media print{.pasabarredora{display:none}.chip.mal,.estado.mal,td.falta:not(:empty),.row>.pill.F{animation:none}}
 </style>
+<style>#mesprint{display:none;font-size:10px}
+#mesprint table{font-size:9px;line-height:1.2}#mesprint td,#mesprint th{padding:1px 2px;position:static;min-width:0;white-space:nowrap}#mesprint .mtr{line-height:1.2}#mesprint td.gr span{position:static}
+@media print{body.mesp main{display:none}body.mesp #mesprint{display:block}#mesprint table{width:100%;break-after:page}#mesprint table:last-of-type{break-after:auto}#mesprint thead{display:table-header-group}#mesprint .mpt th{font-size:12px;text-align:left;padding:4px 6px}}</style>
+<script>
+// Imprimir el mes: una categoría por hoja y los días de la semana repetidos arriba en todas
+(()=>{
+ const quita=()=>{document.getElementById('mesprint')?.remove();document.body.classList.remove('mesp')};
+ addEventListener('beforeprint',()=>{quita();
+  const orig=document.querySelector('#main .wrap table');if(vista!='mes'||!orig||document.body.matches('.login,.hoja,.planop'))return;
+  const [cab,...filas]=orig.rows,caja=document.createElement('div');caja.id='mesprint';let cuerpo;
+  filas.forEach(tr=>{const g=tr.querySelector('td.gr');
+   if(g){const t=document.createElement('table'),h=t.createTHead(),th=document.createElement('th'),tit=h.insertRow();
+    tit.className='mpt';th.colSpan=cab.cells.length;th.textContent=mesT(mes)+' · '+g.textContent;tit.append(th);
+    h.append(cab.cloneNode(true));cuerpo=t.createTBody();caja.append(t)}
+   else cuerpo?.append(tr.cloneNode(true))});
+  if(!cuerpo)return;
+  const ley=document.querySelector('#main .leyd');if(ley)caja.append(ley.cloneNode(true));
+  document.getElementById('main').after(caja);document.body.classList.add('mesp');
+  // A4 apaisado con márgenes de 8 mm: unos 1060 x 730 px. Cada categoría se encoge hasta caber entera.
+  caja.style.cssText='display:block;position:absolute;visibility:hidden;left:0;top:0;width:1060px';
+  const tablas=[...caja.querySelectorAll('table')],l=caja.querySelector('.leyd'),altoLey=l?l.offsetHeight:0;
+  const z=tablas.map((t,i)=>Math.min(1,(705-(i?0:55)-(i==tablas.length-1?altoLey:0))/(t.offsetHeight||1),1060/(t.offsetWidth||1)));
+  tablas.forEach((t,i)=>t.style.zoom=z[i]);caja.style.cssText=''});
+ addEventListener('afterprint',quita);
+})();
+</script>
 <script>
 // Al guardar un cambio se compara cada día afectado antes y después: si algo pendiente queda a cero, pasa la barredora
 (()=>{
