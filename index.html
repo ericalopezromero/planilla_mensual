@@ -2312,7 +2312,15 @@ addEventListener('afterprint',quitaAjuste);
   }catch(e){console.error(e)}finally{S=nuevo;cacheC={}}
   return r};
  // El parpadeo rojo solo al entrar en una pestaña, no al apuntar cosas dentro de ella
- draw=function(){const r=pinta.apply(this,arguments);document.body.classList.toggle('pulsa',vista!==ultimaVista);ultimaVista=vista;return r};
+  // Recordatorio fijo en pantalla de los dos logros del día que se está viendo
+ function logros(){let d=document.getElementById('logros');
+  if(!d){d=document.createElement('div');d.id='logros';d.setAttribute('role','status');document.body.append(d)}
+  const f=vista=='hoy'?HOY:dia;let e=null;
+  if(['hoy','srv','dia'].includes(vista)&&!document.body.classList.contains('login'))try{e=estadoDia(f)}catch(x){console.error(x)}
+  if(!e){d.innerHTML='';return}
+  const rutas=e.hoja+e.jefes,chip=(ok,si,no)=>`<span class="${ok?'si':''}">${ok?'✅ '+si:'⬜ '+no}</span>`;
+  d.innerHTML=`<small>${esc(fc(f))}</small>`+chip(!rutas,'Servicio completo','Servicio: '+(rutas==1?'falta 1 puesto':'faltan '+rutas+' puestos'))+chip(!e.sin,'Todos colocados','Personal: '+(e.sin==1?'falta 1':'faltan '+e.sin)+' por colocar')}
+ draw=function(){const r=pinta.apply(this,arguments);document.body.classList.toggle('pulsa',vista!==ultimaVista);ultimaVista=vista;logros();return r};
 })();
 </script>
 <style>.card,.wrap,.estado,.kpi{box-shadow:0 2px 4px #0000000d,0 8px 20px #00000012;border-radius:12px}.hero{box-shadow:0 10px 24px #0003;border-radius:12px}main button:not(:disabled),main select,main input{box-shadow:0 2px 0 #0000001f}main button:active:not(:disabled){transform:translateY(2px);box-shadow:none}th{box-shadow:inset 0 -2px 0 #c5cbbd}nav button.on{box-shadow:0 4px 10px #0004}
@@ -2339,7 +2347,7 @@ addEventListener('afterprint',quitaAjuste);
   return pinta.apply(this,arguments)};
 })();
 </script>
-<style>.nozona{display:none!important}.fs .p2.sola{break-before:auto!important}.impsrv .fs{padding:0}@media print{.rpie button{display:none}}
+<style>#logros{position:fixed;left:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:8;display:flex;flex-direction:column;gap:4px;font-size:13px;pointer-events:none}#logros:empty{display:none}#logros span,#logros small{background:#fff;border:1px solid #b9beb3;border-radius:20px;padding:4px 12px;box-shadow:0 3px 10px #0003;width:max-content}#logros small{font-weight:700}#logros span.si{background:#2e7d32;border-color:#2e7d32;color:#fff;font-weight:700}body:has(#logros:not(:empty)) main{padding-bottom:120px}body.login #logros{display:none}@media(max-width:760px){#logros{bottom:calc(72px + env(safe-area-inset-bottom,0px));font-size:11px}}@media print{#logros{display:none!important}}.nozona{display:none!important}.fs .p2.sola{break-before:auto!important}.impsrv .fs{padding:0}@media print{.rpie button{display:none}}
 .zonas label{display:flex;gap:10px;align-items:center;padding:5px 2px;cursor:pointer}.zonas input{width:1.2em;height:1.2em;margin:0;flex:none}.zonas{max-height:50vh;overflow:auto;margin:6px 0 10px}</style>
 <script>
 // Imprimir o descargar PDF eligiendo qué zonas de la pestaña salen
