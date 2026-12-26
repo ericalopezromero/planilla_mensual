@@ -1580,7 +1580,7 @@ function srvAusAviso(w,m,de,a){const l=[];diasDe(de,a).forEach(f=>{const v=calc(
 // Si la ausencia dura varios días se avisa, porque se quita entera
 function srvAusRango(w,f){const x=S.aus.find(a=>a.w==w&&a.de<=f&&f<=a.a);return x&&x.a>x.de?` <small class="mute">(del ${fc(x.de)} al ${fc(x.a)}, se quita entera)</small>`:''}
 // Marca o desmarca a quién quitar; no se quita nada hasta pulsar Guardar
-function srvAusMarcar(b){const si=b.toggleAttribute('data-si');b.textContent=si?'Deshacer':'Quitar';b.previousElementSibling.style.cssText=si?'text-decoration:line-through;opacity:.5':''}
+function srvAusMarcar(b){const si=b.toggleAttribute('data-si');b.textContent=si?'Deshacer':'Quitar';[...b.parentElement.children].forEach(c=>{if(c!=b)c.style.cssText=si?'text-decoration:line-through;opacity:.5':''})}
 function srvAusBorra(w,m){const i=S.aus.findIndex(a=>a.w==w&&a.de<=dia&&dia<=a.a);
  if(i>=0){const a=S.aus[i];limpiar(a.de,a.a);S.aus.splice(i,1);return}
  const t=S.w.find(t=>t.id==w);fijar(dia,w,'');cacheC={};if(motSrv(t,dia,calc(dia))==m)fijar(dia,w,'T')}
@@ -1589,11 +1589,11 @@ function srvCelda(k,n){if(LECTOR)return;const [sec,nom]=k.split('|'),f=dia,r=cal
  // Lista para buscar: primero los que están sin colocar; los que libran salen al final y no se pueden elegir
  svL=orden(f).filter(t=>!finC(t,f)).map(t=>{const v=r[t.id]||'',lib=librando(v),d=lib?null:srvDonde(t.id,f);
   return {t,lib,est:lib||AUS[v]?AUS[v]||'Libra':d?'En '+d.txt:'Sin colocar',p:lib?2:d||AUS[v]?1:0,q:sinAc(t.nom+' '+(t.mat||''))}}).sort((a,b)=>a.p-b.p);
- fq(`<h2>${esc(nom)}</h2><p>${esc(fl(f))} · ${['C.1 D','C.1 P','CR2 D','CR2 P','PEL D','PEL P'][n]}</p>${aqui.map(t=>`<div class="row"><b>${conMatH(t)}</b><button onclick="srvQuitar('${t.id}')">Quitar</button></div>`).join('')}${dp.map(d=>`<div class="row"><b>${esc(d.n)} (desplazado)</b><button onclick="srvQuitarD('${d.i}')">Quitar</button></div>`).join('')}
+ fq(`<h2>${esc(nom)}</h2><p>${esc(fl(f))} · ${['C.1 D','C.1 P','CR2 D','CR2 P','PEL D','PEL P'][n]}</p>${aqui.map(t=>`<div class="row"><b>${conMatH(t)}</b><button type="button" data-q="${t.id}" onclick="srvAusMarcar(this)">Quitar</button></div>`).join('')}${dp.map(d=>`<div class="row"><b>${esc(d.n)} (desplazado)</b><button type="button" data-qd="${d.i}" onclick="srvAusMarcar(this)">Quitar</button></div>`).join('')}
  ${esD?`<label>Desplazado de otro sector (matrícula o nombre)<input id="sv_d" class="campo" autocomplete="off" onkeydown="if(event.key=='Enter'){event.preventDefault();srvGuardar('${k}',${n})}"></label><p><button class="on" onclick="srvGuardar('${k}',${n})">Guardar desplazado</button></p>`:''}
  <label>${esD?'O poner a uno de los míos':'Poner a'}: escribe el nombre o la matrícula<input id="sv_q" class="campo" autocomplete="off" placeholder="Ej. 4677 o Amigo" oninput="srvBusca('${k}',${n})" onkeydown="if(event.key=='Enter'){event.preventDefault();srvEnter()}"></label>
  <input type="hidden" id="sv_w"><div id="sv_l" class="svl"></div>
- <p><button onclick="dlg.close()">Cancelar</button></p>`);
+ <p>${aqui.length||dp.length?`<button class="on" onclick="srvGuardar('${k}',${n})">Guardar</button> `:''}<button onclick="dlg.close()">Cancelar</button></p>`);
  srvBusca(k,n);gid('sv_q').focus()}
 let svL=[];
 function srvBusca(k,n){const q=sinAc(gid('sv_q').value).trim(),pal=q.split(/\s+/);
@@ -1614,13 +1614,16 @@ function srvDonde(w,f){const r=calc(f),v=r[w]||'';if(!v.includes(':'))return nul
  for(const x of hs().flatMap(c=>c.flatMap(g=>g.slice(1)))){const [sec,nom]=x.split('|'),k=sec+'|'+nom;
   if(enFila(f,r,k,nom,sec?srvRuta(sec,nom):null).some(o=>o.id==w)){const col=colFila(t,v,f);return {k,col,txt:srvTxt(k,col)}}}
  const q=slots(f).find(q=>q.id==v);return q?{txt:q.nom}:null}
-function srvGuardar(k,n){if(LECTOR)return;const w=gid('sv_w').value,d=corta(gid('sv_d')?.value),t=S.w.find(t=>t.id==w);if(!t&&!d)return alert('Elige a alguien.');
+function srvGuardar(k,n){if(LECTOR)return;const w=gid('sv_w').value,d=corta(gid('sv_d')?.value),t=S.w.find(t=>t.id==w),
+ q=[...dlg.querySelectorAll('[data-q][data-si]')].map(b=>b.dataset.q),qd=[...dlg.querySelectorAll('[data-qd][data-si]')].map(b=>b.dataset.qd);
+ if(!t&&!d&&!q.length&&!qd.length)return alert('Elige a alguien o marca a quién quitar.');
  const [sec,nom]=k.split('|'),ru=sec?srvRuta(sec,nom):null,f=dia;
  if(t){const ya=srvDonde(w,f);
   if(ya&&!(ya.k==k&&ya.col==n)&&!confirm(conMat(t)+' ya está en otro servicio:\n\n'+ya.txt+'\n\nSi continúas, se quitará de ahí y pasará a:\n\n'+srvTxt(k,n)+'\n\n¿Continuar?'))return}
  congelar();
- if(!t){const s=ru?srvPuesto(ru,n,calc(f),'',f):null;S.desp=S.desp||{};const i=uid();(S.desp[f]=S.desp[f]||[]).push({i,k,col:n,n:d,s:s?s.id:''});if(n==5){S.lado=S.lado||{};(S.lado[f]=S.lado[f]||{})[i]=ladoSel}delete S.hist[f]}
- else{let v='H:'+k;
+ q.forEach(srvBorra);qd.forEach(srvBorraD);cacheC={};
+ if(!t&&d){const s=ru?srvPuesto(ru,n,calc(f),'',f):null;S.desp=S.desp||{};const i=uid();(S.desp[f]=S.desp[f]||[]).push({i,k,col:n,n:d,s:s?s.id:''});if(n==5){S.lado=S.lado||{};(S.lado[f]=S.lado[f]||{})[i]=ladoSel}delete S.hist[f]}
+ else if(t){let v='H:'+k;
   if(nom=='Listero'){v=LIST.id;ponerEn(f,v,w)}
   else if(ru&&srvPuesto(ru,n,calc(f),w,f)){v=srvPuesto(ru,n,calc(f),w,f).id;ponerEn(f,v,w)}
   else fijar(f,w,v);
@@ -1628,11 +1631,12 @@ function srvGuardar(k,n){if(LECTOR)return;const w=gid('sv_w').value,d=corta(gid(
   if(colFila(t,v,f)!=n){S.colDia=S.colDia||{};(S.colDia[f]=S.colDia[f]||{})[w]=[v,n]}
   if(S.lado&&S.lado[f])delete S.lado[f][w];if(n==5){S.lado=S.lado||{};(S.lado[f]=S.lado[f]||{})[w]=ladoSel}}
  save();dlg.close();draw()}
-function srvQuitar(w){if(LECTOR)return;const v=calc(dia)[w]||'';congelar();
+// Quitan sin guardar ni cerrar: lo hace srvGuardar una sola vez con todos los marcados
+function srvBorra(w){cacheC={};const v=calc(dia)[w]||'';
  // Si en la ruta queda alguien más (apoyo), solo se quita a la persona elegida y los demás se quedan
   const otros=v.includes(':')?S.w.filter(t=>t.id!=w&&calc(dia)[t.id]==v):[];
-  if(v.startsWith('H:')||otros.length){otros.forEach(t=>{if(origen(dia,t,v)=='auto')fijar(dia,t.id,v)});if(S.keep&&S.keep[dia])delete S.keep[dia][w];fijar(dia,w,'');dejarSin(dia,w)}else ponerEn(dia,v,'');if(S.colDia&&S.colDia[dia])delete S.colDia[dia][w];save();dlg.close();draw()}
-function srvQuitarD(i){if(LECTOR)return;congelar();S.desp[dia]=despDia(dia).filter(d=>d.i!=i);delete S.hist[dia];save();dlg.close();draw()}
+  if(v.startsWith('H:')||otros.length){otros.forEach(t=>{if(origen(dia,t,v)=='auto')fijar(dia,t.id,v)});if(S.keep&&S.keep[dia])delete S.keep[dia][w];fijar(dia,w,'');dejarSin(dia,w)}else ponerEn(dia,v,'');if(S.colDia&&S.colDia[dia])delete S.colDia[dia][w]}
+function srvBorraD(i){S.desp[dia]=despDia(dia).filter(d=>d.i!=i);delete S.hist[dia]}
 function srvVeh(k,def){if(LECTOR)return;const sb=vehSub(k,dia);
  fq(`<h2>${esc(vehNom(k))}: vehículo</h2>${k=='TRASTOS'?'<p class="ayuda" style="margin-top:-8px">Es el mismo camión para las dos filas de Trastos (12/A y 12/B): el cambio se aplica a las dos.</p>':''}
  <label>Vehículo fijo<input id="vf" class="campo" autocomplete="off" value="${esc(vehFijo(k,def))}"></label>
@@ -1646,19 +1650,19 @@ function guardarVeh(k,def){if(LECTOR)return;const fijo=gid('vf').value.trim(),v=
 function quitarVeh(k){if(LECTOR)return;const sb=vehSub(k,dia);S.veh=(S.veh||[]).filter(x=>x!==sb);save();dlg.close();draw()}
 const ausJ=f=>(S.ausJ||[]).filter(x=>x.de<=f&&f<=x.a);
 function srvAusJ(m){if(LECTOR)return;const aqui=ausJ(dia).filter(x=>x.t==m);
- fq(`<h2>Jefes de sector: ${esc(AUS[m].toLowerCase())}</h2><p>${esc(fl(dia))}</p>${aqui.map(x=>`<div class="row"><b>${esc(x.j)}</b><span>${fc(x.de)}${x.a>x.de?' al '+fc(x.a):''}</span><button onclick="quitarAusJ('${x.i}')">Quitar</button></div>`).join('')}
+ fq(`<h2>Jefes de sector: ${esc(AUS[m].toLowerCase())}</h2><p>${esc(fl(dia))}</p>${aqui.map(x=>`<div class="row"><b>${esc(x.j)}</b><span>${fc(x.de)}${x.a>x.de?' al '+fc(x.a)+' (se quita entera)':''}</span><button type="button" data-q="${x.i}" onclick="srvAusMarcar(this)">Quitar</button></div>`).join('')}
  <label>Jefe de sector<select id="aj_j" class="campo"><option value="">Elige…</option>${jefes().map(j=>j.m||j.n).filter(Boolean).map((v,i)=>opt(esc(v),v+(jefes().find(j=>(j.m||j.n)==v).n&&jefes().find(j=>(j.m||j.n)==v).m?' '+jefes().find(j=>(j.m||j.n)==v).n:''))).join('')}</select></label>
  <label>Desde<input type="date" id="aj_d" class="campo" value="${dia}"></label><label>Hasta<input type="date" id="aj_h" class="campo" value="${dia}"></label>
  <p><button class="on" onclick="guardarAusJ('${m}')">Guardar</button> <button onclick="dlg.close()">Cancelar</button></p>`)}
-function guardarAusJ(m){if(LECTOR)return;const j=gid('aj_j').value,de=gid('aj_d').value,a=gid('aj_h').value;
- if(!j)return alert('Elige el jefe de sector.');if(!de||!a||a<de)return alert('Revisa las fechas.');
- const ya=(S.ausJ||[]).find(x=>x.j==j&&x.de<=a&&de<=x.a);if(ya)return alert(j+' ya está apuntado ('+AUS[ya.t].toLowerCase()+') en esas fechas. Quítalo primero.');
+function guardarAusJ(m){if(LECTOR)return;const j=gid('aj_j').value,de=gid('aj_d').value,a=gid('aj_h').value,
+ q=[...dlg.querySelectorAll('[data-q][data-si]')].map(b=>b.dataset.q),quedan=()=>(S.ausJ||[]).filter(x=>!q.includes(String(x.i)));
+ if(!j&&q.length){S.ausJ=quedan();save();dlg.close();return draw()}
+ if(!j)return alert('Elige el jefe de sector o marca a quién quitar.');if(!de||!a||a<de)return alert('Revisa las fechas.');
+ const ya=quedan().find(x=>x.j==j&&x.de<=a&&de<=x.a);if(ya)return alert(j+' ya está apuntado ('+AUS[ya.t].toLowerCase()+') en esas fechas. Quítalo primero.');
  const pres=Object.keys(S.presJ||{}).filter(f=>f>=de&&f<=a&&S.presJ[f].includes(j)).sort();
  if(pres.length&&!confirm(j+' está presente el '+pres.slice(0,5).map(fc).join(', ')+(pres.length>5?'…':'')+'.\n\n¿Quieres pasarlo a ausente ('+AUS[m].toLowerCase()+')?'))return;
  pres.forEach(f=>S.presJ[f]=S.presJ[f].filter(x=>x!=j));
- (S.ausJ=S.ausJ||[]).push({i:uid(),j,t:m,de,a});save();dlg.close();draw();avisaCerrado(de,a)}
-function quitarAusJ(i){if(LECTOR)return;const x=(S.ausJ||[]).find(x=>x.i==i);if(!x||(x.a>x.de&&!confirm('Se quitará del '+fc(x.de)+' al '+fc(x.a)+'. ¿Continuar?')))return;
- S.ausJ=S.ausJ.filter(y=>y!==x);save();dlg.close();draw()}
+ (S.ausJ=quedan()).push({i:uid(),j,t:m,de,a});save();dlg.close();draw();avisaCerrado(de,a)}
 function srvJefes(){if(LECTOR)return;
  fq(`<h2>Jefes de sector</h2><p class="ayuda">Cuentan en los totales de la hoja.</p>${jefes().map((j,i)=>`<div class="bar"><input id="jm${i}" size="8" aria-label="Matrícula" value="${esc(j.m)}"><input id="jn${i}" aria-label="Nombre" placeholder="Nombre" value="${esc(j.n)}"></div>`).join('')}
  <p><button class="on" onclick="guardarJefes()">Guardar</button> <button onclick="dlg.close()">Cancelar</button></p>`)}
