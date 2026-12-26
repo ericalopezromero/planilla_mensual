@@ -1152,14 +1152,14 @@ function vServicio(){const f=dia,c=cerr(f),res=c?{}:calc(f),usados=new Set,cnt=[
    if(t){const v=res[t.id],col=colFila(t,v,f);apunta(t.mat||t.nom);(col==5?cel[5][0]:cel[col]).push(persona(t,v,col));const q=slots(f).find(q=>q.id==v);et=q?' · '+esc(q.code):''}
    h+=`<tr><td class="sc"></td><td class="ru">VARIOS${et}</td><td></td><td></td>${celdas(cel,[],'')}</tr>`}return h};
  const th=(t,extra='')=>`<th${extra}>${t}</th>`,
-  cab=(a,b)=>`<tr data-k="cab">${th(a)}${th(b)}${th('VEH.-')}${th('FRECUENCIA')}${th('C.1/CR1ª D')}${th('C.1ª/C.R.1ª P',' class="h1"')}${th('CR2ª D')}${th('CR2ª P',' class="h2"')}${th('PEL D')}${th('PEL P',' colspan="2"')}</tr>`,
+  cab=(a,b)=>`<tr data-k="cab">${b==null?th(a,' colspan="2"'):th(a)+th(b)}${th('VEH.-')}${th('FRECUENCIA')}${th('C.1/CR1ª D')}${th('C.1ª/C.R.1ª P',' class="h1"')}${th('CR2ª D')}${th('CR2ª P',' class="h2"')}${th('PEL D')}${th('PEL P',' colspan="2"')}</tr>`,
   titulo=t=>`<tr><th class="sec" colspan="11">${t.toUpperCase()}</th></tr>`,
   blanco='<tr class="esp"><td colspan="11">&nbsp;</td></tr>',
   vacia=`<tr><td class="sc">&nbsp;</td><td class="ru"></td><td></td><td></td>${[0,1,2,3,4,5,6].map(i=>`<td class="${i<5&&!(i%2)?'d':''}"></td>`).join('')}</tr>`;
  const HUECOS={'12/A|R-4':1,'12/B|R-9':2};
- const bloque=([t,...fs],h)=>fs.map((x,i)=>{const [sec,nom]=x.split('|');return (nom=='Almacén'?vacia:'')+fila(x,h&&i&&sec!=fs[i-1].split('|')[0])+(HUECOS[sec+'|'+nom.split(' ')[0]]?vacia.repeat(HUECOS[sec+'|'+nom.split(' ')[0]]):'')}).join('');
+ const bloque=([t,...fs],h)=>fs.map((x,i)=>{const [sec,nom]=x.split('|');return (nom=='Almacén'?vacia.replace('<td class="sc">&nbsp;</td><td class="ru"></td>','<td colspan="2">&nbsp;</td>'):'')+fila(x,h&&i&&sec!=fs[i-1].split('|')[0])+(HUECOS[sec+'|'+nom.split(' ')[0]]?vacia.repeat(HUECOS[sec+'|'+nom.split(' ')[0]]):'')}).join('');
  const izq=`<table class="t-izq">${cab('SECTOR','RUTA')}${HS[0].map((g,i)=>titulo(g[0])+bloque(g,0)+(i==HS[0].length-1?varios():blanco)).join('')}</table>`;
- const manual=titulo(HS[1][0][0])+bloque(HS[1][0],1),otros=titulo(HS[1][1][0])+bloque(HS[1][1],0),sector=titulo(HS[1][2][0])+cab('','')+bloque(HS[1][2],0);
+ const manual=titulo(HS[1][0][0])+bloque(HS[1][0],1),otros=titulo(HS[1][1][0])+bloque(HS[1][1],0),sector=titulo(HS[1][2][0])+cab('',null)+bloque(HS[1][2],0);
  // Jefes, ausencias y panel de matrículas
  const jefesT=c?[]:jefesCuenta(f),presentes=c?[]:jefesServ(f),jp=presentes.filter(j=>jefesT.some(x=>jKey(x)==jKey(j))).length;
  presentes.forEach(j=>apunta(jKey(j)));
@@ -1466,7 +1466,9 @@ function srvGuardar(k,n){if(LECTOR)return;const w=gid('sv_w').value,d=corta(gid(
   if(S.lado&&S.lado[f])delete S.lado[f][w];if(n==5){S.lado=S.lado||{};(S.lado[f]=S.lado[f]||{})[w]=ladoSel}}
  save();dlg.close();draw()}
 function srvQuitar(w){if(LECTOR)return;const v=calc(dia)[w]||'';congelar();
- if(v.startsWith('H:')){fijar(dia,w,'');dejarSin(dia,w)}else ponerEn(dia,v,'');if(S.colDia&&S.colDia[dia])delete S.colDia[dia][w];save();dlg.close();draw()}
+ // Si en la ruta queda alguien más (apoyo), solo se quita a la persona elegida y los demás se quedan
+  const otros=v.includes(':')?S.w.filter(t=>t.id!=w&&calc(dia)[t.id]==v):[];
+  if(v.startsWith('H:')||otros.length){otros.forEach(t=>{if(origen(dia,t,v)=='auto')fijar(dia,t.id,v)});if(S.keep&&S.keep[dia])delete S.keep[dia][w];fijar(dia,w,'');dejarSin(dia,w)}else ponerEn(dia,v,'');if(S.colDia&&S.colDia[dia])delete S.colDia[dia][w];save();dlg.close();draw()}
 function srvQuitarD(i){if(LECTOR)return;congelar();S.desp[dia]=despDia(dia).filter(d=>d.i!=i);delete S.hist[dia];save();dlg.close();draw()}
 function srvVeh(k,def){if(LECTOR)return;const sb=vehSub(k,dia);
  fq(`<h2>${esc(k.split('|')[1])}: vehículo</h2>
