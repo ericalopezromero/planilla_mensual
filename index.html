@@ -407,6 +407,15 @@ function rutaBP5(){if(LECTOR)return;let chg=0;
  // BP5-12B es la única barredora pesada sin soplado: solo tiene el puesto principal
  const r=S.rutas.find(r=>clave(r.c)=='12BBP5');if(r&&!r.sinSoplado){r.sinSoplado=1;chg=1}
  if(chg)save()}
+// El camión de Trastos es el mismo para 12/A (L/X/V) y 12/B (M/J/S): a partir de ahora comparten una sola clave de vehículo ('TRASTOS').
+// Esto recupera lo que ya hubiera guardado por separado en cada sector, para no perder nada.
+function migraVehTrastos(){if(LECTOR||S.vehTrastosV2)return;S.vehTrastosV2=1;let chg=0;
+ const claves=['12/A|TRASTOS-1','12/B|TRASTOS-1'];
+ if(S.vehFijo){const v=claves.map(k=>S.vehFijo[k]).find(x=>x!=null);
+  if(v!=null&&S.vehFijo.TRASTOS==null){S.vehFijo.TRASTOS=v;chg=1}
+  claves.forEach(k=>{if(k in S.vehFijo){delete S.vehFijo[k];chg=1}})}
+ if(S.veh&&S.veh.some(x=>claves.includes(x.k))){S.veh=S.veh.map(x=>claves.includes(x.k)?{...x,k:'TRASTOS'}:x);chg=1}
+ if(chg)save()}
 function festivos(){if(LECTOR)return;S.fest=S.fest||[];S.festAuto=S.festAuto||[];FEST.forEach(f=>{if(f>=HOY&&!S.festAuto.includes(f)){S.festAuto.push(f);if(!S.fest.includes(f))S.fest.push(f)}})}
 let vista='hoy',mes=HOY.slice(0,7),dia=HOY,sm=lunesDe(HOY);
 const celda=(t,f,r,sl)=>celdaBase(t,f,r,sl);
@@ -1028,7 +1037,7 @@ const HS=[[
 ['Equipo a presión','12 A/B|EP-1|994','12 B|EP-1 (T.A.)'],
 ['Servicio vaciado papeleras (SVP)','12/A|SVP1|R-058','12/A|SVP2/R-6|R-035','12/A|SVP3/R-5|780','12/B|SVP1|796','12/B|SVP2|795'],
 ['Polivalente','12 A/B|POLIVAL.|723'],
-['Servicios generales','12/A|C-1||M/J/S','12/B|C-1||L/X/V','12/B|C-2','12/A|TRASTOS-1|903|L/X/V','12/B|TRASTOS-1||M/J/S']],[
+['Servicios generales','12/A|C-1||M/J/S','12/B|C-1||L/X/V','12/B|C-2','12/A|TRASTOS-1|903|L/X/V','12/B|TRASTOS-1|903|M/J/S']],[
 ['Barrido manual',...[1,2,3,4].map(n=>`12/A|R-${n}|${n==2?606:''}`),...[1,2,3,4,5,6,7,8,9].map(n=>`12/B|R-${n}${n==9?' Muro (T.A.)':''}|${{6:665,7:'R039',8:667}[n]||''}`)],
 ['Varios','|Formació','|Rev. médica','|Varios 1','|Varios 2','|Varios 3','|Listero'],
 ['Personal sector','|Sector 1','|Sector 2','|Sector 11','|Sector 12-A','|Sector 12-B','|Almacén']]];
@@ -1068,6 +1077,8 @@ function rojas(f,r,ru,fr){if(!ru||cerr(f)||(fr&&!fr.replace(/\s/g,'').split('/')
  return faltan(r,slots(f).filter(q=>enR(ru,q.id)),f).map(q=>[5,3,1][q.req])}
 const vehSub=(k,f)=>(S.veh||[]).filter(x=>x.k==k&&x.de<=f&&f<=x.a).pop();
 const vehFijo=(k,def)=>S.vehFijo&&k in S.vehFijo?S.vehFijo[k]:def||'';
+// Nombre legible de una clave de vehículo (las normales llevan «sector|ruta»; «TRASTOS» es la clave compartida entre 12/A y 12/B)
+const vehNom=k=>k=='TRASTOS'?'Trastos (12/A y 12/B)':(k.split('|')[1]||k);
 const JEFES=['2210','4627','4420'];
 const NOMJ={'2210':'Carlos López','4420':'Toni Hernández','4627':'Cayetano Ruz'};
 const jefes=()=>(S.jefes||JEFES.map(m=>({m,n:''}))).map(j=>({m:j.m,n:j.n||NOMJ[j.m]||''}));
@@ -1155,13 +1166,16 @@ function vServicio(){const f=dia,c=cerr(f),res=c?{}:calc(f),usados=new Set,cnt=[
   if(!c)despDia(f).filter(d=>d.k==k).forEach(d=>{nDesp++;if(d.col==5)ids5.push(d.i);cel[d.col].push(esc(d.n))});
   cel[5]=dosLados(cel[5],ids5,f);
   // Fila con vehículo y sin conductor: el primer peón de PEL P lo conduce (verde)
-  const pel=cel[5][0],conVeh=vehSub(k,f)?.v||vehFijo(k,veh);
+  // Trastos: el mismo vehículo se comparte entre la fila de 12/A y la de 12/B, y solo se muestra en la fila cuyo día toca hoy
+  const trastos=nom.startsWith('TRASTOS'),vehK=trastos?'TRASTOS':k,hoyToca=!fr||fr.replace(/\s/g,'').split('/').includes(DN[D(f).getUTCDay()]);
+  const sbReal=vehSub(vehK,f),oculta=trastos&&!hoyToca,sb=oculta?null:sbReal,vehBase=vehFijo(vehK,veh),vehTxt=oculta?'':(sb?sb.v:vehBase);
+  const pel=cel[5][0],conVeh=trastos?(hoyToca?vehTxt:''):(sb?.v||vehBase);
   if(!c&&conVeh&&pel.length&&!cel.slice(0,4).some(v=>v.length)&&!pel[0].includes('cond1'))
    pel[0]=pel[0].startsWith('<span')?pel[0].replace('class="','class="cond ').replace(/ ?\botra(?=")/,''):`<span class="cond">${pel[0]}</span>`;
-  const rj=ft?[]:sinPeon(k,rojas(f,res,ru,fr)),sb=vehSub(k,f);
+  const rj=ft?[]:sinPeon(k,rojas(f,res,ru,fr));
   const vinc=sec&&!esCuba(nom)&&!LECTOR&&(!ru||S.srvMap?.[k]!=null)?`<select class="no" aria-label="Ruta de la web para ${nom}" onchange="srvVincular('${k}',this.value)">${opt('','Vincular ruta…',ru?.id)}${S.rutas.map(q=>opt(q.id,q.c,ru?.id)).join('')}</select>`:'';
   const cls=[ft?'ft':'',sep?'sep':''].join(' ').trim(),azul=/^Sector |^Almacén/.test(nom)?' azul':'';
-  return `<tr${cls?` class="${cls}"`:''}>${sec?`<td class="sc">S-${sec}</td>`:''}<td class="ru${azul}"${sec?'':' colspan="2"'}>${nom}${vinc}</td><td class="${sb?'vsub':''}"${LECTOR||!sec?'':` style="cursor:pointer" onclick="srvVeh('${k}','${veh||''}')"`}${sb?` title="Sustituye a ${esc(vehFijo(k,veh)||'—')}"`:''}>${esc(sb?sb.v:vehFijo(k,veh))}</td><td>${ft?'Fuera de temporada':sec||nom=='Listero'||nom=='Almacén'?fr||'L/M/X/J/V/S':''}</td>${celdas(cel,rj,k)}</tr>`};
+  return `<tr${cls?` class="${cls}"`:''}>${sec?`<td class="sc">S-${sec}</td>`:''}<td class="ru${azul}"${sec?'':' colspan="2"'}>${nom}${vinc}</td><td class="${sb?'vsub':''}"${LECTOR||!sec?'':` style="cursor:pointer" onclick="srvVeh('${vehK}','${veh||''}')"`}${sb?` title="Sustituye a ${esc(vehBase||'—')}"`:''}>${esc(vehTxt)}</td><td>${ft?'Fuera de temporada':sec||nom=='Listero'||nom=='Almacén'?fr||'L/M/X/J/V/S':''}</td>${celdas(cel,rj,k)}</tr>`};
  // Quien está en una ruta sin fila propia sale en «Varios», para que las sumas cuadren
  const varios=()=>{let h='';for(let i=0;i<Math.max(4,fuera.length);i++){const t=fuera[i],cel=[[],[],[],[],[],[[],[]]];let et='';
    if(t){const v=res[t.id],col=colFila(t,v,f);apunta(t.mat||t.nom);(col==5?cel[5][0]:cel[col]).push(persona(t,v,col));const q=slots(f).find(q=>q.id==v);et=q?' · '+esc(q.code):''}
@@ -1357,7 +1371,8 @@ async function excelSrvPlantilla(){if(!window.ExcelJS)return alert('Hace falta i
   col.flatMap(g=>g.slice(1)).forEach((x,i)=>{const [sec,nom,veh,fr]=x.split('|'),k=sec+'|'+nom,ru=sec?srvRuta(sec,nom):null,fila=FIL[h][i];
    if(!fila){if(!c&&(enFila(f,r,k,nom,ru).length||despDia(f).some(d=>d.k==k)))alert('La plantilla de Excel no tiene fila para '+nom+'. Apúntalo a mano.');return}
    if(!h)[...(fila<=12?[['A','S-'+sec]]:[]),['B',nom]].forEach(([L,v])=>{const y=ws.getCell(L+fila);if(y.master===y)y.value=v});
-   const en=enFila(f,r,k,nom,ru),dp=c?[]:despDia(f).filter(d=>d.k==k),rj=fueraT(nom,f)?[]:sinPeon(k,rojas(f,r,ru,fr)),sb=vehSub(k,f);
+   const en=enFila(f,r,k,nom,ru),dp=c?[]:despDia(f).filter(d=>d.k==k),rj=fueraT(nom,f)?[]:sinPeon(k,rojas(f,r,ru,fr));
+   const trastos=nom.startsWith('TRASTOS'),vehK=trastos?'TRASTOS':k,hoyToca=!fr||fr.replace(/\s/g,'').split('/').includes(DN[D(f).getUTCDay()]),sb=vehSub(vehK,f);
    letras.forEach((L,p)=>{const q=en.filter(t=>colFila(t,r[t.id],f)==p);
     const it=[...q.map(t=>({v:val(t),t,id:t.id})),...dp.filter(d=>d.col==p).map(d=>({v:num(d.n),id:d.i}))];
     let v=it.map(x=>x.v),qi=q;
@@ -1365,9 +1380,9 @@ async function excelSrvPlantilla(){if(!window.ExcelJS)return alert('Hace falta i
      pinta('W'+fila,qd.some(t=>conduce(t,r[t.id],f)),false,fondo('W',h),de.length,qd.some(t=>otraCat(t,p)),qd.some(t=>conduce1(t,r[t.id],f)))}
     pon(L+fila,v);
     pinta(L+fila,qi.some(t=>conduce(t,r[t.id],f)),rj.includes(p),bases[p],ws.getCell(L+fila).value!=null,qi.some(t=>otraCat(t,p)),qi.some(t=>conduce1(t,r[t.id],f)))});
-   const ve=sb?sb.v:vehFijo(k,veh);if(sec&&(ve||S.vehFijo&&k in S.vehFijo))ws.getCell((h?'O':'C')+fila).value=ve?num(ve):null;
+   const veBase=sb?sb.v:vehFijo(vehK,veh),ve=trastos&&!hoyToca?'':veBase;if(sec&&(trastos||ve||(S.vehFijo&&vehK in S.vehFijo)))ws.getCell((h?'O':'C')+fila).value=ve?num(ve):null;
     // La plantilla trae los días antiguos de trastos
-    if(nom.startsWith('TRASTOS'))ws.getCell((h?'P':'D')+fila).value=fr;
+    if(trastos)ws.getCell((h?'P':'D')+fila).value=fr;
    if(fueraT(nom,f))ws.getCell((h?'P':'D')+fila).value='Fuera de temporada'})});
  // Nombres de «Personal sector»: la plantilla trae los antiguos
  ['SECTOR 1','SECTOR 2','SECTOR 11','SECTOR 12-A','SECTOR 12-B'].forEach((v,i)=>ws.getCell('M'+(34+i)).value=v);
@@ -1490,7 +1505,7 @@ function srvQuitar(w){if(LECTOR)return;const v=calc(dia)[w]||'';congelar();
   if(v.startsWith('H:')||otros.length){otros.forEach(t=>{if(origen(dia,t,v)=='auto')fijar(dia,t.id,v)});if(S.keep&&S.keep[dia])delete S.keep[dia][w];fijar(dia,w,'');dejarSin(dia,w)}else ponerEn(dia,v,'');if(S.colDia&&S.colDia[dia])delete S.colDia[dia][w];save();dlg.close();draw()}
 function srvQuitarD(i){if(LECTOR)return;congelar();S.desp[dia]=despDia(dia).filter(d=>d.i!=i);delete S.hist[dia];save();dlg.close();draw()}
 function srvVeh(k,def){if(LECTOR)return;const sb=vehSub(k,dia);
- fq(`<h2>${esc(k.split('|')[1])}: vehículo</h2>
+ fq(`<h2>${esc(vehNom(k))}: vehículo</h2>${k=='TRASTOS'?'<p class="ayuda" style="margin-top:-8px">Es el mismo camión para las dos filas de Trastos (12/A y 12/B): el cambio se aplica a las dos.</p>':''}
  <label>Vehículo fijo<input id="vf" class="campo" autocomplete="off" value="${esc(vehFijo(k,def))}"></label>
  <label>Vehículo de sustitución (opcional)<input id="vv" class="campo" autocomplete="off" value="${esc(sb?sb.v:'')}"></label>
  <label>Sustitución desde<input type="date" id="vd" class="campo" value="${sb?sb.de:dia}"></label><label>Sustitución hasta<input type="date" id="vh" class="campo" value="${sb?sb.a:dia}"></label>
@@ -1725,11 +1740,11 @@ function cambios(a,b){const o=[],nw=id=>conMat(b.w.find(t=>t.id==id)||a.w.find(t
  grupos.forEach(g=>o.push('A mano: '+nw(g.w)+' · '+g.d.slice(0,6).join(', ')+(g.d.length>6?' y '+(g.d.length-6)+' días más':'')+': '+g.txt));
  const fd=q=>Object.entries(q.desp||{}).flatMap(([f,l])=>l.map(d=>({...d,f})));
  dif(fd(a),fd(b),x=>x.f+x.i,x=>x.n+', '+fc(x.f),'Desplazado añadido: ','Desplazado quitado: ');
- dif(a.veh||[],b.veh||[],x=>[x.k,x.v,x.de,x.a].join('|'),x=>x.k.split('|')[1]+' con '+x.v+', '+rg(x),'Vehículo de sustitución: ','Sustitución quitada: ');
+ dif(a.veh||[],b.veh||[],x=>[x.k,x.v,x.de,x.a].join('|'),x=>vehNom(x.k)+' con '+x.v+', '+rg(x),'Vehículo de sustitución: ','Sustitución quitada: ');
  const pj=q=>Object.entries(q.presJ||{}).flatMap(([f,l])=>l.map(j=>({f,j})));
  dif(pj(a),pj(b),x=>x.f+x.j,x=>x.j+', '+fc(x.f),'Jefe presente añadido: ','Jefe presente quitado: ');
  dif(a.ausJ||[],b.ausJ||[],x=>x.i,x=>x.j+', '+(AUS[x.t]||x.t)+', '+rg(x),'Ausencia de jefe añadida: ','Ausencia de jefe quitada: ');
- Object.keys(b.vehFijo||{}).forEach(k=>{if((a.vehFijo||{})[k]!==b.vehFijo[k])o.push('Vehículo fijo de '+k.split('|')[1]+': '+(b.vehFijo[k]||'ninguno'))});
+ Object.keys(b.vehFijo||{}).forEach(k=>{if((a.vehFijo||{})[k]!==b.vehFijo[k])o.push('Vehículo fijo de '+vehNom(k)+': '+(b.vehFijo[k]||'ninguno'))});
  if((a.repAuto!==false)!=(b.repAuto!==false))o.push('Reparto '+(b.repAuto!==false?'automático':'manual'));
  return o.length>60?[...o.slice(0,60),'A mano: y '+(o.length-60)+' cambios más']:o}
 // Nombre de un puesto o situación según los datos «q» (los de antes o los de ahora)
@@ -1825,7 +1840,7 @@ function entrarOk(){hdl.innerHTML=LOGO+'<span class="sep"></span><div><b>Planill
 function inicio(){
  
  try{fs=+localStorage.getItem('fs')||18}catch(e){}document.documentElement.style.setProperty('--fs',fs+'px');
- if(!SB_URL){S=local()||ejemplo();matriculas();renombraFilas();listeras();borraAntiguo();festivos();congelar();baldeadoras();polivalentes();unePolivalentes();veraniegas();cubas();rutaBP5();return entrarOk()}
+ if(!SB_URL){S=local()||ejemplo();matriculas();renombraFilas();listeras();borraAntiguo();festivos();congelar();baldeadoras();polivalentes();unePolivalentes();veraniegas();cubas();rutaBP5();migraVehTrastos();return entrarOk()}
  pw.onkeydown=e=>{if(e.key=='Enter')go.click()};pw.focus();
  go.onclick=async()=>{const p=pw.value;if(!p){err.textContent='Escribe la contraseña';return}
   err.textContent='';go.disabled=true;go.textContent='Entrando…';
@@ -1834,7 +1849,7 @@ function inicio(){
     cred={email:mail,password:p};
     try{await entrar()}catch(e){continue}
     LECTOR=lec;
-    try{await cargar();if(LECTOR)modoLector();matriculas();renombraFilas();listeras();borraAntiguo();festivos();congelar();baldeadoras();polivalentes();unePolivalentes();veraniegas();cubas();rutaBP5();entrarOk()}
+    try{await cargar();if(LECTOR)modoLector();matriculas();renombraFilas();listeras();borraAntiguo();festivos();congelar();baldeadoras();polivalentes();unePolivalentes();veraniegas();cubas();rutaBP5();migraVehTrastos();entrarOk()}
     catch(e){err.textContent='Has entrado, pero no se pueden leer los datos. '+(typeof e=='string'?e:'')}
     return}
    err.textContent='Contraseña incorrecta (o no hay conexión).'
