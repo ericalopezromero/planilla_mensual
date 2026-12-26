@@ -470,8 +470,8 @@ function antig(t){const base=+t.dias||0;if((t.activo===false&&!(t.bajas||[]).len
  return base+n}
 // «En plantilla desde»: contratos, la fecha de inicio puesta; fijos, se calcula restando los días trabajados (tras cargar el Excel)
 function desdeTxt(t){if(t.activo===false)return '';
- const d=conFechas(t.contrato)?t.cIni:t.contrato=='fijo'&&+t.dias>0?add(t.diasF||DIAS_BASE,1-t.dias):'';
- return d?`<small style="display:block;color:var(--mute);white-space:nowrap">Desde ${d.split('-').reverse().join('/')}${t.contrato=='fijo'?' (calculado)':''}</small>`:''}
+ const calculo=(t.contrato=='fijo'||(t.contrato=='temp'&&!t.cIni))&&+t.dias>0,d=calculo?add(t.diasF||DIAS_BASE,1-t.dias):conFechas(t.contrato)?t.cIni:'';
+ return d?`<small style="display:block;color:var(--mute);white-space:nowrap">Desde ${d.split('-').reverse().join('/')}${calculo?' (calculado)':''}</small>`:''}
 // Carga de antigüedad desde un Excel con las columnas Matrícula, Total días actividad y Fecha actual
 let antPend;
 const esFecha=v=>Object.prototype.toString.call(v)=='[object Date]';
@@ -495,12 +495,14 @@ async function cargaAnt(file){if(LECTOR||!file)return;if(!window.ExcelJS)return 
  <p>Se actualizarán <b>${si.length}</b> trabajadores (${si.filter(x=>enWeb(x.mat)[0].activo===false).length} desmarcados: solo antigüedad). No se marca ni desmarca a nadie.</p>
  ${lista('Están en el Excel y no en la web (no se crean)',no.map(quien))}${lista('Matrícula repetida en la web (no se tocan)',dup.map(quien))}
  ${lista('Están en la web y no en el Excel',faltan.map(t=>esc(conMat(t))))}
- ${lista('No son «fijo» según el Excel: revisa su tipo de contrato',si.filter(x=>x.con&&x.con.trim().toUpperCase()!='FIJO').map(x=>quien(x)+': '+esc(x.con)))}
+ ${lista('No son «fijo» según el Excel (los temporales se marcan como «Contrato» con su fecha final)',si.filter(x=>x.con&&x.con.trim().toUpperCase()!='FIJO').map(x=>quien(x)+': '+esc(x.con)))}
  <p><label><input type="checkbox" id="antC" checked> Marcar como «Fijo» a quien el Excel pone FIJO y en la web no tiene tipo de contrato (${si.filter(x=>esFijoNuevo(enWeb(x.mat)[0],x)).length})</label></p>
  <p><button class="on" onclick="aplicaAnt()">Guardar</button> <button onclick="dlg.close()">Cancelar</button></p>`)}
 const esFijoNuevo=(t,x)=>!t.contrato&&x.con.trim().toUpperCase()=='FIJO';
 function aplicaAnt(){const f=gid('antF').value,ponFijo=gid('antC').checked;if(!f||f>HOY)return alert('La fecha tiene que ser hoy o anterior.');
- cambio(()=>antPend.forEach(x=>{const l=S.w.filter(t=>corta(t.mat)==x.mat);if(l.length!=1)return;const t=l[0];t.dias=x.dias;t.diasF=f;t.antExcel=1;if(ponFijo&&esFijoNuevo(t,x))t.contrato='fijo'}));dlg.close()}
+ cambio(()=>antPend.forEach(x=>{const l=S.w.filter(t=>corta(t.mat)==x.mat);if(l.length!=1)return;const t=l[0];t.dias=x.dias;t.diasF=f;t.antExcel=1;if(ponFijo&&esFijoNuevo(t,x))t.contrato='fijo';
+  const c=x.con.trim().toUpperCase(),fin=c.match(/FINALIZA\s+(\d\d)\/(\d\d)\/(\d{4})/);
+  if(c.startsWith('TEMPORAL')){t.contrato='temp';t.cFin=fin?`${fin[3]}-${fin[2]}-${fin[1]}`:''}}));dlg.close()}
 // t.bajas: periodos fuera de plantilla, {de: primer día fuera, a: día que vuelve (sin poner si no ha vuelto)}
 const enBaja=(t,f)=>(t.bajas||[]).some(p=>f>=p.de&&(!p.a||f<p.a));
 const finC=(t,f)=>finCto(t,f)||enBaja(t,f);
