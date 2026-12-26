@@ -324,7 +324,7 @@ const tocaDia=(r,f)=>{const d=diasRuta(r,f);return !d||(r.t=='ct'&&f<HOY&&cfg(r,
 const soloVer=r=>r.ver||r.t=='ba';
 // Puestos que aparecen en alguno de los días dados
 const slotsDe=l=>{const ids=new Set(l.flatMap(f=>slots(f).map(q=>q.id)));return slots().filter(q=>ids.has(q.id))};
-const slots=f=>(aplicaCfg(),S.rutas).filter(r=>!f||(activa(r,f)&&tocaDia(r,f))).flatMap(r=>(r.sinSoplado?TIPO[r.t][1].slice(0,1):TIPO[r.t][1]).map((req,i)=>({id:r.id+':'+i,req,code:r.c+(i?'·s':''),nom:r.c+' — '+TIPO[r.t][0]+(i?' (soplado)':'')})));
+const slots=f=>(aplicaCfg(),S.rutas).filter(r=>!f||(activa(r,f)&&tocaDia(r,f))).flatMap(r=>(r.t=='ct'?[2,0]:r.sinSoplado?TIPO[r.t][1].slice(0,1):TIPO[r.t][1]).map((req,i)=>({id:r.id+':'+i,req,ext:r.t=='ct'||r.t=='cu',code:r.c+(i?'·s':''),nom:r.c+' — '+TIPO[r.t][0]+(i?' (soplado)':'')})));
 function libra(t,f){const d=D(f).getUTCDay();
  if(t.tipo=='no')return false;
  if(t.tipo=='sem')return d==mod(t.fase+week(f),6)+1;
@@ -390,7 +390,7 @@ function calcBase(f){
  despDia(f).forEach(d=>d.s&&used.add(d.s));
  const pon=(t,s)=>{res[t.id]=s.id;used.add(s.id)};
  vivos(f).forEach(t=>{const s=sl.find(s=>s.id==t.fija);if(s&&!res[t.id]&&!q0[t.id])pon(t,s)});
- if(auto()&&!(S.soloTit&&S.soloTit[f]))slotsOrd(f).filter(s=>s.req<3).sort((a,b)=>b.req-a.req).forEach(s=>{if(used.has(s.id)||(S.sinCub&&S.sinCub[f]&&S.sinCub[f].includes(s.id)))return;
+ if(auto()&&!(S.soloTit&&S.soloTit[f]))slotsOrd(f).filter(s=>s.req<3&&!s.ext).sort((a,b)=>b.req-a.req).forEach(s=>{if(used.has(s.id)||(S.sinCub&&S.sinCub[f]&&S.sinCub[f].includes(s.id)))return;
   const t=vivos(f).filter(t=>!res[t.id]&&!q0[t.id]&&t.cat<=s.req).sort((a,b)=>b.cat-a.cat||antig(b)-antig(a))[0];
   if(t)pon(t,s)});
  return res;
@@ -1191,7 +1191,8 @@ function conduce(t,v,f){const n=colFila(t,v,f),q=reqDe(v,f);return esPeon(t)&&(n
 const enFila=(f,r,k,nom,ru)=>vivos(f).filter(t=>{const v=r[t.id]||'';return v=='H:'+k||(nom=='Listero'&&v==LIST.id)||(ru&&enR(ru,v))});
 // Columnas sin cubrir de una ruta (casilla roja). Solo los días que marca la frecuencia.
 function rojas(f,r,ru,fr){fr=frDe(ru,fr,f);if(!ru||cerr(f)||(fr&&!fr.replace(/\s/g,'').split('/').includes(DN[D(f).getUTCDay()])))return [];
- return faltan(r,slots(f).filter(q=>enR(ru,q.id)),f).map(q=>[5,3,1][q.req])}
+ // Trastos y cubas vienen desplazados de otro sector: la casilla roja va en las columnas D
+ return faltan(r,slots(f).filter(q=>enR(ru,q.id)),f).map(q=>(q.ext?[4,2,0]:[5,3,1])[q.req])}
 const vehSub=(k,f)=>(S.veh||[]).filter(x=>x.k==k&&x.de<=f&&f<=x.a).pop();
 const vehFijo=(k,def)=>S.vehFijo&&k in S.vehFijo?S.vehFijo[k]:def||'';
 // Nombre legible de una clave de vehículo (las normales llevan «sector|ruta»; «TRASTOS» es la clave compartida entre 12/A y 12/B)
@@ -1963,7 +1964,7 @@ main.addEventListener('drop',e=>{const c=celdaM(e);if(!arrM||!c||c.dataset.mw!=a
  copiarM(a.w,a.v,l)});
 main.addEventListener('dragend',()=>arrM=null);
 // Avisos de mínimos y plazos
-function faltaPers(f){if(cerr(f))return '';const r=calc(f),sl=slots(f),p=vivos(f).filter(t=>!AUS[r[t.id]]&&r[t.id]!=LIST.id),n=[0,1,2].map(c=>p.filter(t=>t.cat>=c).length),nc=[0,1,2].map(c=>sl.filter(s=>s.req<3&&s.req>=c).length),m=[];
+function faltaPers(f){if(cerr(f))return '';const r=calc(f),sl=slots(f),p=vivos(f).filter(t=>!AUS[r[t.id]]&&r[t.id]!=LIST.id),n=[0,1,2].map(c=>p.filter(t=>t.cat>=c).length),nc=[0,1,2].map(c=>sl.filter(s=>s.req<3&&!s.ext&&s.req>=c).length),m=[];
  if(n[2]<nc[2])m.push('conductores de 1ª ('+n[2]+' de '+nc[2]+')');if(n[1]<nc[1])m.push('conductores ('+n[1]+' de '+nc[1]+')');if(n[0]<nc[0])m.push('personal en total ('+n[0]+' de '+nc[0]+')');return m.join(', ')}
 function diasMin(){const l=[];for(let i=0;i<14;i++){const f=add(HOY,i),m=faltaPers(f);if(m)l.push([f,m])}return l}
 function cardMin(){const l=diasMin();return l.length?`<div class="card dupc"><h3>Falta personal en los próximos 14 días</h3>${l.map(([f,m])=>`<div class="row"><span><b>${esc(fc(f))}</b>: no hay suficientes ${m}</span>${LECTOR?'':`<button onclick="dia='${f}';ir('dia')">Ver</button>`}</div>`).join('')}<p class="ayuda" style="margin:8px 0 0">Se cuenta a quien no está de descanso, vacaciones o ausente frente a los puestos de las rutas.</p></div>`:''}
