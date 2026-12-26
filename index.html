@@ -1201,7 +1201,7 @@ function vServicio(){const f=dia,c=cerr(f),res=c?{}:calc(f),usados=new Set,cnt=[
  const jPres=new Set(presentes.map(jKey)),jLibres=c?[]:jefesT.filter(j=>!jPres.has(jKey(j))&&!jAus(jKey(j),f));
  return `<div class="bar"><button onclick="dia=add(dia,-1);draw()">‹ Anterior</button><input type="date" value="${f}" onchange="dia=this.value||dia;draw()"><button onclick="dia=add(dia,1);draw()">Siguiente ›</button><button onclick="dia=HOY;draw()">Hoy</button><button class="on" onclick="excelSrv()">Descargar Excel</button><button onclick="salida(1)">Descargar PDF</button><button onclick="salida(0)">Imprimir</button></div>
  ${c?'<p class="ayuda">Domingo o festivo: la hoja sale en blanco.</p>':''}${fuera.length?`<p class="ayuda">Sin fila propia en la hoja (salen en «Varios»): ${fuera.map(t=>esc(conMat(t))).join(', ')}.</p>`:''}${libres.length?`<p class="ayuda falta">Sin colocar: ${libres.map(t=>esc(conMat(t))).join(', ')}.</p>`:''}${jLibres.length?`<p class="ayuda falta">Jefes de sector sin colocar: ${jLibres.map(j=>esc((j.m+' '+j.n).trim())).join(', ')}.</p>`:''}${c||LECTOR?'':'<p class="ayuda">Pulsa una casilla para poner o quitar a alguien, o el vehículo si hay uno de sustitución. <b>D</b>: desplazado de otro sector. <b>P</b>: propio. <b style="color:#0a7d1c">Verde</b>: peón que conduce. <b style="color:#c62828">Letra roja</b>: plus de conducción de 1ª. <b style="color:#6a1b9a">Morado</b>: no es de la categoría de esa columna. <b style="color:#c62828">Casilla roja</b>: sin cubrir. A la derecha, cada matrícula tiene que marcar ✔ 1.</p>'}
- <div class="fs">${encab}<div class="fsc">${izq}${der}${pan}</div><div class="p2">${encab}<div class="fsa">${GR.map((g,i)=>`<div>${tablaAus(g)}${i==3?totAus:''}</div>`).join('')}</div></div></div>`}
+ <div class="fs"><div class="p1">${encab}<div class="fsc">${izq}${der}${pan}</div></div><div class="p2">${encab}<div class="fsa">${GR.map((g,i)=>`<div>${tablaAus(g)}${i==3?totAus:''}</div>`).join('')}</div></div></div>`}
 // Escribe en la plantilla original solo las casillas que cambian, para conservar colores, fórmulas, formas y formato condicional.
 // ExcelJS se usa para calcular los cambios, pero no para generar el archivo (perdía parte del diseño).
 async function guardaFiel(bytes,wb,nombre,retoques){
@@ -1999,11 +1999,30 @@ body.pulsa :is(.chip.mal,.estado.mal,td.falta:not(:empty),.row>.pill.F){animatio
 @media print{body.mesp main{display:none}body.mesp #mesprint{display:block}body.mesp #ph{display:none}#mesprint table{width:100%;margin-bottom:10px}#mesprint .mpag{break-after:page}#mesprint .mpag:last-child{break-after:auto}#mesprint thead{display:table-header-group}#mesprint .mpt th{font-size:12px;text-align:left;padding:4px 6px}}</style>
 <script>
 // Imprimir la hoja de servicio tal como se ve: se mide con el ancho de pantalla y se encoge entera
+// Papel elegido (A4 o A3, apaisado) y espacio útil en píxeles con márgenes de 8 mm
+const PAPEL={A4:[1055,718],A3:[1515,1045]};
+let papel='A4';try{if(localStorage.getItem('papel')=='A3')papel='A3'}catch(e){}
+function ponPapel(p){papel=p;try{localStorage.setItem('papel',p)}catch(e){}
+ let st=document.getElementById('pag');if(!st){st=document.createElement('style');st.id='pag';document.body.appendChild(st)}
+ // En las pestañas sin ajuste propio, el A3 es la hoja A4 ampliada
+ st.textContent=`@page{size:${p} landscape;margin:8mm}`+(p=='A3'?'@media print{body:not(.vsrv):not(.mesp):not(.planop) :is(main,#ph,#hojadia){zoom:1.42}}':'')}
+ponPapel(papel);
+const quitaAjuste=()=>{document.body.classList.remove('impsrv');document.querySelectorAll('#main .fs :is(.p1,.p2,.fsc,table)').forEach(e=>e.removeAttribute('style'))};
+// Servicio: cada hoja ocupa todo el ancho y alto; lo que sobra se reparte en filas más altas para escribir a mano
 addEventListener('beforeprint',()=>{const h=vista=='srv'&&document.querySelector('#main .fs');if(!h||document.body.matches('.login,.hoja,.planop'))return;
- h.style.zoom='';document.body.classList.add('impsrv');h.style.width=h.querySelector('.nozona')?'max-content':Math.max(1660,h.offsetWidth)+'px';
- const p2=h.querySelector('.p2'),alto=h.querySelector('.nozona')?Math.max(...[h.querySelector('.fsc'),p2].map(e=>e.offsetHeight))+90:Math.max(p2.offsetTop-h.offsetTop,p2.offsetHeight);
- h.style.zoom=Math.min(1,1050/h.offsetWidth,700/alto)});
-addEventListener('afterprint',()=>{const h=document.querySelector('#main .fs');document.body.classList.remove('impsrv');if(h)h.style.width=h.style.zoom=''});
+ quitaAjuste();document.body.classList.add('impsrv');const [PW,PH]=PAPEL[papel];
+ for(const pag of h.querySelectorAll('.p1,.p2')){if(!pag.offsetHeight)continue;
+  const rej=pag.querySelector('.fsc,.fsa'),hay=e=>e.offsetHeight>0;
+  pag.style.width='max-content';
+  if(rej.matches('.fsc')){rej.style.gridTemplateColumns=`repeat(${[...rej.children].filter(hay).length},auto)`;rej.style.width='auto';rej.style.minWidth='0'}
+  const z=Math.min(2,PW/pag.offsetWidth,PH/pag.offsetHeight);
+  pag.style.width=Math.floor(PW/z)+'px';
+  const sobra=PH/z-pag.offsetHeight;if(sobra<=0){pag.style.zoom=z;continue}
+  const izq=rej.matches('.fsc'),tablas=[...(izq?rej.children:rej.querySelectorAll(':scope>div>table:first-child'))].filter(hay),
+   alto=izq?rej.offsetHeight+sobra-6:0,medidas=tablas.map(t=>t.offsetHeight);
+  tablas.forEach((t,i)=>t.style.height=Math.min(t.rows.length*36,izq?alto:medidas[i]+sobra/2)+'px');
+  pag.style.zoom=Math.min(z,PH/pag.offsetHeight)}});
+addEventListener('afterprint',quitaAjuste);
 // Imprimir el mes: conductores de 1ª y 2ª en una hoja y el resto en otra, con la cabecera en las dos
 (()=>{
  const quita=()=>{document.getElementById('mesprint')?.remove();document.body.classList.remove('mesp')};
@@ -2021,11 +2040,21 @@ addEventListener('afterprint',()=>{const h=document.querySelector('#main .fs');d
   const cuerpos=[...caja.querySelectorAll('.mcu')];if(!cuerpos.length)return;
   const ley=document.querySelector('#main .leyd');if(ley)cuerpos[cuerpos.length-1].append(ley.cloneNode(true));
   document.getElementById('main').after(caja);document.body.classList.add('mesp');
-  // A4 apaisado con márgenes de 8 mm: unos 1060 x 730 px. Cada hoja se encoge hasta caber entera.
-  caja.style.cssText='display:block;position:absolute;visibility:hidden;left:0;top:0;width:1060px';
-  const z=cuerpos.map(c=>Math.min(1,(705-c.previousSibling.offsetHeight-8)/(c.offsetHeight||1),1060/(c.scrollWidth||1)));
-  cuerpos.forEach((c,i)=>c.style.zoom=z[i]);caja.style.cssText=''});
- addEventListener('afterprint',quita);
+  // Cada hoja crece o se encoge hasta llenar el papel elegido
+   const [PW,PH]=PAPEL[papel];
+   caja.style.cssText=`display:block;position:absolute;visibility:hidden;left:0;top:0;width:${PW}px`;
+   cuerpos.forEach(c=>{const cab=c.previousSibling;cab.style.zoom=PW/1055;
+    const libre=PH-cab.getBoundingClientRect().height-12,ts=[...c.querySelectorAll('table')];
+    const ley=c.querySelector('.leyd');if(ley)ley.style.display='none';
+    c.style.width='max-content';ts.forEach(t=>t.style.width='auto');
+    let z=Math.min(2,PW/(c.offsetWidth||1));
+    ts.forEach(t=>t.style.width='');if(ley)ley.style.display='';c.style.width=Math.floor(PW/z)+'px';
+    z=Math.min(z,libre/(c.offsetHeight||1));c.style.width=Math.floor(PW/z)+'px';
+    const sobra=libre/z-c.offsetHeight,filas=ts.reduce((n,t)=>n+t.rows.length,0),altos=ts.map(t=>t.offsetHeight);
+    if(sobra>0)ts.forEach((t,i)=>t.style.height=Math.min(t.rows.length*36,altos[i]+sobra*t.rows.length/filas)+'px');
+    c.style.zoom=z});
+   caja.style.cssText=''});
+  addEventListener('afterprint',quita);
 })();
 </script>
 <script>
@@ -2111,7 +2140,7 @@ addEventListener('afterprint',()=>{const h=document.querySelector('#main .fs');d
   return pinta.apply(this,arguments)};
 })();
 </script>
-<style>.nozona{display:none!important}.fs .p2.sola{break-before:auto!important}@media print{.rpie button{display:none}}
+<style>.nozona{display:none!important}.fs .p2.sola{break-before:auto!important}.impsrv .fs{padding:0}@media print{.rpie button{display:none}}
 .zonas label{display:flex;gap:10px;align-items:center;padding:5px 2px;cursor:pointer}.zonas input{width:1.2em;height:1.2em;margin:0;flex:none}.zonas{max-height:50vh;overflow:auto;margin:6px 0 10px}</style>
 <script>
 // Imprimir o descargar PDF eligiendo qué zonas de la pestaña salen
@@ -2145,12 +2174,13 @@ function salida(pdf,alTerminar){
  <div class="zonas"><label><input type="checkbox" id="z_todo" checked onchange="dlg.querySelectorAll('.zi').forEach(c=>c.checked=this.checked)"><b>Toda la hoja</b></label>
  ${zonas.map((z,i)=>`<label><input type="checkbox" class="zi" value="${i}" checked onchange="z_todo.checked=[...dlg.querySelectorAll('.zi')].every(c=>c.checked)">${esc(z.n)}</label>`).join('')}</div>
  ${pdf?'<p class="ayuda">En la ventana que se abre, elige «Guardar como PDF» como impresora.</p>':''}
+ <label>Tamaño del papel<select id="z_papel" class="campo">${opt('A4','A4',papel)}${opt('A3','A3',papel)}</select></label>
  <p><button class="on" id="z_ok">${pdf?'Descargar PDF':'Imprimir'}</button> <button id="z_no">Cancelar</button></p>`);
  let seguir=false;
  gid('z_no').onclick=()=>dlg.close();
  gid('z_ok').onclick=()=>{const si=new Set([...dlg.querySelectorAll('.zi:checked')].map(c=>+c.value));
   if(zonas.length&&!si.size)return alert('Marca al menos una zona.');
-  seguir=true;dlg.close();aplicaZonas(si);
+  seguir=true;ponPapel(gid('z_papel').value);dlg.close();aplicaZonas(si);
   if(pdf)document.title=(document.body.classList.contains('hoja')?'Hoja del día '+dia:vista=='srv'?'Hoja de servicio '+dia:NAV[vista][1]);
   addEventListener('afterprint',fin);setTimeout(print,50)};
  dlg.addEventListener('close',()=>{if(!seguir)alTerminar?.()},{once:true})}
@@ -2164,6 +2194,6 @@ function aplicaZonas(si){
   // La cabecera de la columna derecha solo hace falta con Barrido manual o Varios
   else if(t.matches('.t-der')&&!l.some(z=>si.has(zonas.indexOf(z))&&/^(BARRIDO|VARIOS)/i.test(z.n)))fuera(t.rows[0])});
  const fs=document.querySelector('#main .fs');
- if(fs){const p2=fs.querySelector('.p2');if([...fs.querySelectorAll('.fsc>table')].every(t=>t.classList.contains('nozona'))){fuera(fs.querySelector('.fsc'));fuera(fs.querySelector(':scope>.fsh'));p2.classList.add('sola')}}}
+ if(fs){const p2=fs.querySelector('.p2');if([...fs.querySelectorAll('.fsc>table')].every(t=>t.classList.contains('nozona'))){fuera(fs.querySelector('.p1'));p2.classList.add('sola')}}}
 </script>
 </body></html>
