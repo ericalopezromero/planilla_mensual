@@ -2227,7 +2227,7 @@ addEventListener('afterprint',quitaAjuste);
 </script>
 <script>
 // Al guardar un cambio se compara cada día afectado antes y después. Hay dos animaciones:
-//  · Barredora: se completa una ruta (también si ya estaba completa y se añade más gente) o el servicio entero
+//  · Barredora: servicio completo (las rutas sueltas no se celebran)
 //  · Equipo: todo el personal queda colocado o apuntado como ausente
 (()=>{
  const guarda=save,pinta=draw;let ultimaVista,cola=[],reloj=[];
@@ -2249,8 +2249,6 @@ addEventListener('afterprint',quitaAjuste);
   const entra=[...b.rutas].filter(([k,v])=>{const o=a.rutas.get(k)||{gente:[],falta:0};return !v.falta&&v.gente.length&&(o.falta>0||nuevos(o.gente,v.gente))}).map(([,v])=>v.nom);
   const jefe=!b.jefes&&nuevos(a.p,b.p);
   if(!b.hoja&&!b.jefes&&(entra.length||jefe||a.hoja||a.jefes))l.push({tipo:'servicio',titulo:'Servicio completo'});
-  else if(entra.length)l.push({tipo:'servicio',titulo:entra.length>1?'Rutas completas':'Ruta completa',det:entra.slice(0,3).join(', ')+(entra.length>3?'…':'')});
-  else if(jefe)l.push({tipo:'servicio',titulo:'Jefes de sector completos'});
   if(!b.sin&&(a.sin||nuevos(a.puestos,b.puestos)))l.push({tipo:'equipo',titulo:'Todo el personal colocado'});
   return l}
  // Días que toca el cambio, además del que se está viendo y hoy
@@ -2287,7 +2285,8 @@ addEventListener('afterprint',quitaAjuste);
   d.innerHTML=`<i aria-hidden="true">✓</i><div><b>${c.titulo}</b><span>${c.det?esc(c.det)+'<br>':''}${esc(fl(c.f))}</span></div><div class="pista" aria-hidden="true">${c.tipo=='equipo'?EQUIPO:BARREDORA}</div>`;
   document.body.append(d);reloj=[setTimeout(()=>{try{d.showPopover()}catch(e){}},60),setTimeout(()=>{d.remove();siguiente()},3400)]}
  save=function(sinPila){const viejo=ultimo,r=guarda.apply(this,arguments);
-  if(sinPila||LECTOR||!viejo||document.body.classList.contains('login'))return r;
+  // En Trabajadores y Rutas se editan datos, no se coloca a nadie: no se celebra nada
+  if(sinPila||LECTOR||!viejo||vista=='trab'||vista=='rutas'||document.body.classList.contains('login'))return r;
   const nuevo=S;
   try{const antes=JSON.parse(viejo),l=afectados(antes,nuevo);
    S=antes;cacheC={};const e0=l.map(estadoDia);
