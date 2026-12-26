@@ -638,7 +638,11 @@ function hoja(t){const rp=reparto(t),de=ay+'-01-01',w1=week(de),tot={DC:0,V:0,PF
   for(const [n,c] of Object.entries(sem).sort((a,b)=>a[0]-b[0]))
    h+=`<tr><td class="wk" rowspan="2">${n}</td>${c.map(x=>x?`<td class="${x.cls}">${+x.f.slice(8)}</td>`:'<td></td>').join('')}</tr><tr>${c.map(x=>x?`<td class="k ${finC(t,x.f)?codF(t,x.f):x.v||x.cls}" title="${finC(t,x.f)?TT[codF(t,x.f)]:esc(porque(t,x.f,rp))}" onclick="editar('${t.id}','${x.f}')">${finC(t,x.f)?codF(t,x.f):x.v}</td>`:'<td></td>').join('')}</tr>`;
   meses.push('<div>'+h+'</table></div>')}
- return `<section class="yr"><h3>${conMatH(t)}${contratoTxt(t)} ${ay}</h3>${saldo(t,tot)}${dp?`<p class="tot">Deuda pendiente (DP) dada en ${ay}: <b>${dp}</b></p>`:''}<div class="meses">${meses.join('')}</div></section>`}
+ return `<section class="yr"><h3>${conMatH(t)}${contratoTxt(t)} ${ay}</h3>${saldo(t,tot)}${debeTxt(t)}${dp?`<p class="tot">Deuda pendiente (DP) dada en ${ay}: <b>${dp}</b></p>`:''}<div class="meses">${meses.join('')}</div></section>`}
+// DD y DF que se le deben (hasta hoy, o hasta fin de año si se mira un año pasado), con el día que trabajó
+function debeTxt(t){const fin=ay+'-12-31',lim=fin<HOY?fin:HOY,l=reparto(t).libres;
+ const p=['DD','DF'].map(k=>[k,l[k].filter(f=>f<=lim)]).filter(x=>x[1].length);
+ return `<p class="tot">Se le debe: ${p.length?p.map(([k,d])=>`<b class="falta">${d.length} ${k}</b> (trabajó el ${d.map(f=>f.split('-').reverse().join('/')).join(', ')})`).join(' · '):'<b>ningún DD ni DF</b>'}</p>`}
 function moverTrab(n){const l=S.w.filter(t=>ay+'-01-01'<bajaDe(t)).sort(porAnt),i=l.findIndex(t=>t.id==tw);if(!l.length)return;tw=l[mod(Math.max(i,0)+n,l.length)].id;todos=false;draw()}
 V.anual=()=>{const l=S.w.filter(t=>ay+'-01-01'<bajaDe(t)).sort(porAnt);if(!l.length)return '<div class="card">Añade primero un trabajador.</div>';
  const t=l.find(t=>t.id==tw)||l[0];tw=t.id;
@@ -692,7 +696,12 @@ const rutasOpc=()=>{const sl=slots();return Object.keys(TIPO).map(k=>{const l=S.
 // Borrar en la vista Mes: si era una ausencia (o un domingo o festivo), la casilla vuelve a como estaba
 // (morado si es domingo o festivo, DC si le tocaba descanso). Si era una ruta o un DC, se queda vacía.
 // Al borrar otra vez una casilla vacía, también se recupera.
-function borrarCasilla(w,f){cacheC={};const t=S.w.find(t=>t.id==w),v=vacAdj(t,f,calc(f)[w]||''),
+// Quita la BJ de un solo día, partiendo en dos el periodo fuera de plantilla
+function quitaBJ(t,f){const sig=add(f,1);t.bajas=(t.bajas||[]).flatMap(p=>f<p.de||(p.a&&f>=p.a)?[p]:[...(p.de<f?[{de:p.de,a:f}]:[]),...(!p.a||p.a>sig?[{...p,de:sig}]:[])])}
+function borrarCasilla(w,f){cacheC={};const t=S.w.find(t=>t.id==w);
+ if(enBaja(t,f))return quitaBJ(t,f);
+ if(cerr(f)&&esVol(w,f)){S.vol[f]=S.vol[f].filter(x=>x!=w);if(!S.vol[f].length)delete S.vol[f];if(S.man[f])delete S.man[f][w];return}
+ const v=vacAdj(t,f,calc(f)[w]||''),
   ausencia=(AUS[v]&&v!='DC')||['DCV','DCE','DCA'].includes(v),vacia=S.man[f]&&S.man[f][w]=='-';
  if(!ausencia&&!vacia&&!cerr(f))return fijar(f,w,'-');
  S.aus=S.aus.flatMap(a=>{if(a.w!=w||a.t=='DC'||a.de>f||a.a<f)return [a];
@@ -703,17 +712,22 @@ function borrarCasilla(w,f){cacheC={};const t=S.w.find(t=>t.id==w),v=vacAdj(t,f,
  else if(antes&&!libra(t,f))(S.man[f]=S.man[f]||{})[w]='DC';
  if(S.eraDC&&S.eraDC[f])delete S.eraDC[f][w];cacheC={}}
 function editar(w,f){const t=S.w.find(t=>t.id==w);
- if(enBaja(t,f))return alert('Está fuera de plantilla ese día. Si se ha reincorporado, márcalo en Trabajadores.');
+ if(enBaja(t,f)){if(confirm(conMat(t)+' está fuera de plantilla (BJ).\n\n¿Quitar la BJ solo del '+fc(f)+'?'))cambio(()=>quitaBJ(S.w.find(t=>t.id==w),f));return}
  if(finC(t,f))return alert('Contrato finalizado: no se le puede poner nada desde ese día. Si se le renueva, cambia la fecha final en Trabajadores.');
- dlg.innerHTML=`<p><b>${esc(conMat(t))}</b><br>${esc(fl(f))}</p>${(x=>x?`<p class="card" style="white-space:pre-line">${esc(x)}</p>`:'')(porque(t,f,reparto(t)))}<select id="sel">${opt('','Automático (lo decide la web)')}${opt('-','Vacía (borrar la casilla)')}${opt('T','Trabaja (quitar el descanso de este día)')}${Object.entries(AUS).map(([k,l])=>opt(k,l)).join('')}${opt(LIST.id,'Listera')}${rutasOpc()}</select><label style="display:block;margin-top:10px">Nota para DD, DF o DP (por qué se le debe)<input id="nd" style="display:block;width:100%" autocomplete="off" value="${esc(notaDe(w,f))}"></label><h3>Poner también estos días</h3>${siguientes(f).map(x=>`<label style="font-weight:400;display:block;margin:6px 0"><input type="checkbox" class="rpm" value="${x}"> ${esc(fl(x))}</label>`).join('')}<p><button type="button" onclick="dlg.querySelectorAll('.rpm').forEach(c=>c.checked=true)">Marcar todos</button></p><button id="ok" class="on">Guardar</button> <button class="peligro" onclick="sel.value='-';ok.click()">Borrar casilla</button> <button onclick="dlg.close()">Cancelar</button>`;
+ dlg.innerHTML=`<p><b>${esc(conMat(t))}</b><br>${esc(fl(f))}</p>${(x=>x?`<p class="card" style="white-space:pre-line">${esc(x)}</p>`:'')(porque(t,f,reparto(t)))}<select id="sel">${opt('','Automático (lo decide la web)')}${opt('-','Vacía (borrar la casilla)')}${opt('T',cerr(f)?'Trabaja (domingo o festivo voluntario)':'Trabaja (quitar el descanso de este día)')}${Object.entries(AUS).map(([k,l])=>opt(k,l)).join('')}${opt(LIST.id,'Listera')}${rutasOpc()}</select><label style="display:block;margin-top:10px">Nota para DD, DF o DP (por qué se le debe)<input id="nd" style="display:block;width:100%" autocomplete="off" value="${esc(notaDe(w,f))}"></label><h3>Poner también estos días</h3>${siguientes(f).map(x=>`<label style="font-weight:400;display:block;margin:6px 0"><input type="checkbox" class="rpm" value="${x}"> ${esc(fl(x))}</label>`).join('')}<p><button type="button" onclick="dlg.querySelectorAll('.rpm').forEach(c=>c.checked=true)">Marcar todos</button></p><button id="ok" class="on">Guardar</button> <button class="peligro" onclick="sel.value='-';ok.click()">Borrar casilla</button> <button onclick="dlg.close()">Cancelar</button>`;
  ok.onclick=()=>{const v=sel.value;const r=calc(f);
+  // Domingo o festivo: «Trabaja» lo apunta como voluntario (T) y se le debe el DD o DF
+  if(cerr(f)){if(v=='T'){const a=S.aus.find(a=>a.w==w&&a.t!='DC'&&a.de<=f&&f<=a.a);
+     if(a)return alert('Ese día tiene apuntado: '+AUS[a.t]+'. Quítalo antes de marcar que trabaja.');
+     dlg.close();if(S.man[f]&&S.man[f][w]=='-')cambio(()=>delete S.man[f][w]);return volAdd(f,w)}
+   if(esVol(w,f)){volQuitar(f,w);if(!v||v=='-')return dlg.close()}}
   const ori=pideOrigen(w,v,[f,...[...dlg.querySelectorAll('.rpm:checked')].map(c=>c.value).filter(x=>!cerr(x))]);if(!ori)return;ponOrigen(ori);
   const nota=nd.value.trim(),otraNota=nota!=notaDe(w,f);
   if(otraNota){S.notaD=S.notaD||{};nota?S.notaD[w+'|'+f]=nota:delete S.notaD[w+'|'+f]}
   if((otraNota||Object.keys(ori).length)&&v==ini&&!dlg.querySelector('.rpm:checked')){save();dlg.close();return draw()}
   if(v.includes(':'))S.w.forEach(o=>{if(o.id!=w&&r[o.id]==v)fijar(f,o.id,v)});
   const l=[...dlg.querySelectorAll('.rpm:checked')].map(c=>c.value);marca={w,f};v=='-'?borrarCasilla(w,f):fijar(f,w,v);save();dlg.close();draw();copiarM(w,v,l)};
-  const a=calc(f)[w];if([...sel.options].some(o=>o.value==a))sel.value=a;const ini=sel.value;dlg.showModal()}
+  const a=cerr(f)&&esVol(w,f)?'T':calc(f)[w];if([...sel.options].some(o=>o.value==a))sel.value=a;const ini=sel.value;dlg.showModal()}
 const siguientes=f=>{const l=[];for(let x=add(f,1),i=0;l.length<6&&i<20;x=add(x,1),i++)if(!cerr(x))l.push(x);return l};
 function copiarM(w,v,fechas){if(LECTOR||!fechas.length)return;
  if(v.includes(':'))return copiarA(v,w,fechas);
@@ -1045,7 +1059,21 @@ function contratoTxt(t){const n=CONTR[t.contrato];if(!n)return '';
  if(t.contrato!='temp')return ` (${n})`;
  return ` (${n}${t.cIni?' del '+fcn(t.cIni):''}${t.cFin?' al '+fcn(t.cFin):''})`}
 function celContrato(t){const fecha=(k,l)=>`<label style="display:inline-block;margin-left:10px;color:var(--mute);font-size:.85em">${l} <input type="date" style="width:9.5em;font-size:1em" value="${t[k]||''}" onchange="edContrato('${t.id}','${k}',this.value)"></label>`;
- return `<select aria-label="Tipo de contrato" onchange="ed('${t.id}','contrato',this.value)">${opt('','—',t.contrato||'')}${Object.entries(CONTR).map(([k,v])=>opt(k,v,t.contrato)).join('')}</select>${conFechas(t.contrato)?fecha('cIni','Inicio')+fecha('cFin','Final')+(t.cFin?` <button onclick="nuevoContrato('${t.id}')">${t.contrato=='disc'?'Nueva temporada':'Nuevo contrato'}</button>`:''):''}${(t.ctos||[]).map(c=>`<small style="display:block;color:var(--mute)">Anterior: ${c.de?fcn(c.de):'?'} al ${fcn(c.a)}</small>`).join('')}`}
+ return `<select aria-label="Tipo de contrato" onchange="ed('${t.id}','contrato',this.value)">${opt('','—',t.contrato||'')}${Object.entries(CONTR).map(([k,v])=>opt(k,v,t.contrato)).join('')}</select>${conFechas(t.contrato)?fecha('cIni','Inicio')+fecha('cFin','Final')+(t.cFin?` <button onclick="nuevoContrato('${t.id}')">${t.contrato=='disc'?'Nueva temporada':'Nuevo contrato'}</button>`:''):''}${(t.ctos||[]).map((c,i)=>`<small style="display:block;color:var(--mute);white-space:nowrap">Anterior: ${c.de?fcn(c.de):'?'} al ${fcn(c.a)} <button onclick="editarCto('${t.id}',${i})">Editar</button> <button onclick="quitarCto('${t.id}',${i})">Quitar</button></small>`).join('')}`}
+// Contratos anteriores: corregir sus fechas o quitarlos sin que cambie la antigüedad
+function editarCto(id,i){const t=S.w.find(t=>t.id==id),c=t.ctos[i];fq(`<h2>Contrato anterior: ${esc(t.nom)}</h2><label>Inicio (puede quedar vacío)<input type="date" id="ce_i" class="campo" value="${c.de||''}"></label><label>Final<input type="date" id="ce_f" class="campo" value="${c.a||''}"></label><p><button class="on" onclick="guardarCto('${id}',${i})">Guardar</button> <button onclick="dlg.close()">Cancelar</button></p>`)}
+function guardarCto(id,i){const t=S.w.find(t=>t.id==id),de=gid('ce_i').value,a=gid('ce_f').value,ant=t.ctos[i-1],sig=t.ctos[i+1],ini=sig?sig.de:conFechas(t.contrato)?t.cIni:t.fijoDe;
+ if(!a)return alert('Pon la fecha final.');
+ if(de&&a<de)return alert('La fecha final no puede ser anterior a la de inicio.');
+ if(ant&&(!de||de<=ant.a))return alert('El inicio tiene que ser posterior al '+fcn(ant.a)+', que es cuando termina el contrato de antes.');
+ if(ini&&a>=ini)return alert('El final tiene que ser anterior al '+fcn(ini)+', que es cuando empieza el siguiente.');
+ dlg.close();marca={w:id};cambio(()=>{const t=S.w.find(t=>t.id==id);t.dias=antig(t);t.diasF=HOY;t.ctos[i]={de,a}})}
+// Al quitar uno, el siguiente pasa a empezar donde empezaba el quitado: así no quedan huecos marcados como FC
+function quitarCto(id,i){const c=S.w.find(t=>t.id==id).ctos[i];
+ if(!confirm('¿Quitar el contrato anterior del '+(c.de?fcn(c.de):'?')+' al '+fcn(c.a)+'?\n\nEl siguiente contrato pasará a contar desde la fecha de inicio de este.'))return;
+ marca={w:id};cambio(()=>{const t=S.w.find(t=>t.id==id),c=t.ctos[i],sig=t.ctos[i+1];t.dias=antig(t);t.diasF=HOY;
+  if(sig)sig.de=c.de;else if(conFechas(t.contrato))t.cIni=c.de||'';else if(c.de)t.fijoDe=c.de;else delete t.fijoDe;
+  t.ctos.splice(i,1)})}
 function nuevoContrato(id){const t=S.w.find(t=>t.id==id);fq(`<h2>${t.contrato=='disc'?'Nueva temporada':'Nuevo contrato'}: ${esc(t.nom)}</h2><p>El anterior terminó o termina el ${fcn(t.cFin)}.</p><label>Inicio<input type="date" id="ci" class="campo" min="${add(t.cFin,1)}"></label><label>Final<input type="date" id="cf" class="campo"></label><p><button class="on" onclick="guardarContrato('${id}')">Guardar</button> <button onclick="dlg.close()">Cancelar</button></p>`)}
 function guardarContrato(id){const t=S.w.find(t=>t.id==id),a=ci.value,b=cf.value;
  if(!a||a<=t.cFin)return alert('El inicio tiene que ser posterior al final del contrato anterior.');
@@ -1659,7 +1687,7 @@ function diasMin(){const l=[];for(let i=0;i<14;i++){const f=add(HOY,i),m=faltaPe
 function cardMin(){const l=diasMin();return l.length?`<div class="card dupc"><h3>Falta personal en los próximos 14 días</h3>${l.map(([f,m])=>`<div class="row"><span><b>${esc(fc(f))}</b>: no hay suficientes ${m}</span>${LECTOR?'':`<button onclick="dia='${f}';ir('dia')">Ver</button>`}</div>`).join('')}<p class="ayuda" style="margin:8px 0 0">Se cuenta a quien no está de descanso, vacaciones o ausente frente a los puestos de las rutas.</p></div>`:''}
 function modoLector(){
  window.editar=()=>{};
- ['asignar','asignarF','ed','borrar','editarRuta','guardarRuta','quitarRuta','cargarS12','quitarAus','editarAus','guardarAus','editarOrigen','guardarOrigen','quitarOrigen','abrirLote','guardarLote','festivo','restaurar','importarMes','vaciar','guardarNotas','quitarNota','cambio','copia','rellenarMes','rellenarTitulares','vaciarMes','faltaAlguien','finAus','deshacer','rehacer','quitarDeRuta','toggleAuto','volAdd','volQuitar','srvCelda','srvGuardar','srvQuitar','srvQuitarD','srvVeh','guardarVeh','quitarVeh','srvJefes','presJAdd','presJQuitar','edContrato','nuevoContrato','guardarContrato','guardarJefes','srvAusJ','guardarAusJ','quitarAusJ','darDescanso','festAdd','festQuitar'].forEach(n=>window[n]=()=>{alert('Solo lectura: no puedes hacer cambios.');draw()});
+ ['asignar','asignarF','ed','borrar','editarRuta','guardarRuta','quitarRuta','cargarS12','quitarAus','editarAus','guardarAus','editarOrigen','guardarOrigen','quitarOrigen','abrirLote','guardarLote','festivo','restaurar','importarMes','vaciar','guardarNotas','quitarNota','cambio','copia','rellenarMes','rellenarTitulares','vaciarMes','faltaAlguien','finAus','deshacer','rehacer','quitarDeRuta','toggleAuto','volAdd','volQuitar','srvCelda','srvGuardar','srvQuitar','srvQuitarD','srvVeh','guardarVeh','quitarVeh','srvJefes','presJAdd','presJQuitar','edContrato','editarCto','guardarCto','quitarCto','nuevoContrato','guardarContrato','guardarJefes','srvAusJ','guardarAusJ','quitarAusJ','darDescanso','festAdd','festQuitar'].forEach(n=>window[n]=()=>{alert('Solo lectura: no puedes hacer cambios.');draw()});
  document.body.classList.add('lector')}
 function entrarOk(){hdl.innerHTML=LOGO+'<span class="sep"></span><div><b>Planilla mensual</b></div>';document.querySelector('link[rel=icon]').href=ICONO;document.body.classList.remove('login');vista='hoy';draw()}
 function inicio(){
