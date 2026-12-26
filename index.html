@@ -1556,22 +1556,29 @@ async function excelSrvPlantilla(){if(!window.ExcelJS)return alert('Hace falta i
 // Apuntar ausencias sin salir de la hoja; g es la categoría de la fila pulsada
 function srvAusT(m,g){if(LECTOR)return;const f=dia,r=calc(f),de=t=>g==null||t.cat==g,
  aqui=g==null?[]:vivos(f).filter(t=>de(t)&&motSrv(t,f,r)==m),libres=orden(f).filter(t=>de(t)&&!finC(t,f));
- fq(`<h2>Ausencia</h2><p>${esc(fl(f))}</p>${aqui.map(t=>`<div class="row"><b>${conMatH(t)}</b><button onclick="srvAusQuitar('${t.id}','${m}')">Quitar</button></div>`).join('')}
+ fq(`<h2>Ausencia</h2><p>${esc(fl(f))}</p>${aqui.map(t=>`<div class="row"><b>${conMatH(t)}${srvAusRango(t.id,f)}</b><button type="button" data-q="${t.id}" onclick="srvAusMarcar(this)">Quitar</button></div>`).join('')}${aqui.length?'<p class="ayuda">Marca todos los que quieras quitar y pulsa Guardar.</p>':''}
  <label>Trabajador (puedes escribir el nombre o la matrícula)<select id="at_w" class="campo"><option value="">Elige…</option>${libres.map(t=>opt(t.id,conMat(t))).join('')}</select></label>
  <label>Motivo<select id="at_t" class="campo">${Object.entries(AUS).map(([k,l])=>opt(k,l,m)).join('')}</select></label>
  <label>Desde<input type="date" id="at_d" class="campo" value="${f}"></label><label>Hasta<input type="date" id="at_h" class="campo" value="${f}"></label>
- <p><button class="on" onclick="srvAusGuardar()">Guardar</button> <button onclick="dlg.close()">Cancelar</button></p>`)}
+ <p><button class="on" onclick="srvAusGuardar('${m}')">Guardar</button> <button onclick="dlg.close()">Cancelar</button></p>`)}
 // Aviso: en domingo o festivo la hoja sale en blanco, así que la ausencia se guarda pero no se ve
 function avisaCerrado(de,a){let f=de;while(f<=a&&cerr(f))f=add(f,1);const todo=f>a;
  if(!todo&&!(cerr(dia)&&de<=dia&&dia<=a))return;
  alert('Guardado.\n\n'+(todo?(de==a?'El '+fcn(de)+' es '+(D(de).getUTCDay()?'festivo':'domingo'):'Todos esos días son domingo o festivo')+': no saldrá en la hoja de Servicio.':'El '+fcn(dia)+' es '+(D(dia).getUTCDay()?'festivo':'domingo')+' y ahí no se ve. Saldrá en la hoja a partir del '+fcn(f)+'.'))}
-function srvAusGuardar(){if(LECTOR)return;const w=gid('at_w').value,t=gid('at_t').value,de=gid('at_d').value,a=gid('at_h').value;
- if(!w)return alert('Elige al trabajador.');if(!de||!a||a<de)return alert('Revisa las fechas.');
- const ori=pideOrigen(w,t,diasDe(de,a));if(!ori)return;
- congelar();ponOrigen(ori);limpiar(de,a);S.aus.push({w,t,de,a});save();dlg.close();draw();avisaCerrado(de,a)}
-function srvAusQuitar(w,m){if(LECTOR)return;const i=S.aus.findIndex(a=>a.w==w&&a.de<=dia&&dia<=a.a);
- dlg.close();if(i>=0)return quitarAus(i);
- cambio(()=>{const t=S.w.find(t=>t.id==w);fijar(dia,w,'');cacheC={};if(motSrv(t,dia,calc(dia))==m)fijar(dia,w,'T')})}
+function srvAusGuardar(m){if(LECTOR)return;const w=gid('at_w').value,t=gid('at_t').value,de=gid('at_d').value,a=gid('at_h').value,
+ q=[...dlg.querySelectorAll('[data-q][data-si]')].map(b=>b.dataset.q);
+ if(!w&&!q.length)return alert('Elige al trabajador o marca a quién quitar.');if(w&&(!de||!a||a<de))return alert('Revisa las fechas.');
+ const ori=w?pideOrigen(w,t,diasDe(de,a)):{};if(!ori)return;
+ congelar();q.forEach(id=>srvAusBorra(id,m));
+ if(w){ponOrigen(ori);limpiar(de,a);S.aus.push({w,t,de,a})}
+ save();dlg.close();draw();if(w)avisaCerrado(de,a)}
+// Si la ausencia dura varios días se avisa, porque se quita entera
+function srvAusRango(w,f){const x=S.aus.find(a=>a.w==w&&a.de<=f&&f<=a.a);return x&&x.a>x.de?` <small class="mute">(del ${fc(x.de)} al ${fc(x.a)}, se quita entera)</small>`:''}
+// Marca o desmarca a quién quitar; no se quita nada hasta pulsar Guardar
+function srvAusMarcar(b){const si=b.toggleAttribute('data-si');b.textContent=si?'Deshacer':'Quitar';b.previousElementSibling.style.cssText=si?'text-decoration:line-through;opacity:.5':''}
+function srvAusBorra(w,m){const i=S.aus.findIndex(a=>a.w==w&&a.de<=dia&&dia<=a.a);
+ if(i>=0){const a=S.aus[i];limpiar(a.de,a.a);S.aus.splice(i,1);return}
+ const t=S.w.find(t=>t.id==w);fijar(dia,w,'');cacheC={};if(motSrv(t,dia,calc(dia))==m)fijar(dia,w,'T')}
 function srvCelda(k,n){if(LECTOR)return;const [sec,nom]=k.split('|'),f=dia,r=calc(f),ru=sec?srvRuta(sec,nom):null;
  const aqui=enFila(f,r,k,nom,ru).filter(t=>colFila(t,r[t.id],f)==n),dp=despDia(f).filter(d=>d.k==k&&d.col==n),esD=n%2==0;
  // Lista para buscar: primero los que están sin colocar; los que libran salen al final y no se pueden elegir
@@ -1953,7 +1960,7 @@ function diasMin(){const l=[];for(let i=0;i<14;i++){const f=add(HOY,i),m=faltaPe
 function cardMin(){const l=diasMin();return l.length?`<div class="card dupc"><h3>Falta personal en los próximos 14 días</h3>${l.map(([f,m])=>`<div class="row"><span><b>${esc(fc(f))}</b>: no hay suficientes ${m}</span>${LECTOR?'':`<button onclick="dia='${f}';ir('dia')">Ver</button>`}</div>`).join('')}<p class="ayuda" style="margin:8px 0 0">Se cuenta a quien no está de descanso, vacaciones o ausente frente a los puestos de las rutas.</p></div>`:''}
 function modoLector(){
  window.editar=()=>{};
- ['asignar','asignarF','ed','borrar','editarRuta','guardarRuta','quitarRuta','cargarS12','quitarAus','editarAus','guardarAus','editarOrigen','guardarOrigen','quitarOrigen','abrirLote','guardarLote','festivo','restaurar','importarMes','vaciar','guardarNotas','quitarNota','cambio','copia','rellenarMes','rellenarTitulares','vaciarMes','faltaAlguien','finAus','deshacer','rehacer','quitarDeRuta','toggleAuto','volAdd','volQuitar','srvCelda','srvAusT','srvAusGuardar','srvAusQuitar','srvGuardar','srvQuitar','srvQuitarD','srvVeh','guardarVeh','quitarVeh','srvJefes','presJAdd','presJQuitar','edContrato','editarCto','guardarCto','quitarCto','quitarBaja','nuevoContrato','guardarContrato','guardarJefes','srvAusJ','guardarAusJ','quitarAusJ','darDescanso','festAdd','festQuitar'].forEach(n=>window[n]=()=>{alert('Solo lectura: no puedes hacer cambios.');draw()});
+ ['asignar','asignarF','ed','borrar','editarRuta','guardarRuta','quitarRuta','cargarS12','quitarAus','editarAus','guardarAus','editarOrigen','guardarOrigen','quitarOrigen','abrirLote','guardarLote','festivo','restaurar','importarMes','vaciar','guardarNotas','quitarNota','cambio','copia','rellenarMes','rellenarTitulares','vaciarMes','faltaAlguien','finAus','deshacer','rehacer','quitarDeRuta','toggleAuto','volAdd','volQuitar','srvCelda','srvAusT','srvAusGuardar','srvAusMarcar','srvGuardar','srvQuitar','srvQuitarD','srvVeh','guardarVeh','quitarVeh','srvJefes','presJAdd','presJQuitar','edContrato','editarCto','guardarCto','quitarCto','quitarBaja','nuevoContrato','guardarContrato','guardarJefes','srvAusJ','guardarAusJ','quitarAusJ','darDescanso','festAdd','festQuitar'].forEach(n=>window[n]=()=>{alert('Solo lectura: no puedes hacer cambios.');draw()});
  document.body.classList.add('lector')}
 function entrarOk(){hdl.innerHTML=LOGO+'<span class="sep"></span><div><b>Planilla mensual</b></div>';document.querySelector('link[rel=icon]').href=ICONO;document.body.classList.remove('login');vista='hoy';draw()}
 function inicio(){
