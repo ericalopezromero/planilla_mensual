@@ -69,7 +69,7 @@ body.lector td.c{cursor:default}
 .ley{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 14px}
 .ley span{padding:6px 12px;border-radius:4px;font-size:.8em;border:1px solid #0002}
 .ley span b{margin-right:4px}
-.DC{background:#92d050}.V{background:#00b0f0}.DCV{background:linear-gradient(90deg,#92d050,#4f81bd)}.DCE,.DCA{background:linear-gradient(90deg,#92d050,#f3dcb4)}.E,.A{background:#f3dcb4}.F{background:#efb9b4}.P{background:#dadde8}.D,.FE{background:#ecd4f4}.PFV{background:#c9c9c9}.DF{background:#b2dfdb}.DD{background:#cfe3f7}.DP{background:#ffb366}.yr td.DP{background:#ffb366}.VOL,.yr td.T{background:#ffe08a}td.comp{text-decoration:line-through;text-decoration-thickness:2px}.ruta.sinplano{border-color:#c0554d;border-left:6px solid #b3261e}#und,#rdo{font-size:1.3em;padding:2px 12px;line-height:1.4}#und:disabled,#rdo:disabled{opacity:.35;cursor:default}.cl summary{cursor:pointer;font-weight:600;padding:6px 0}
+.DC{background:#92d050}.V{background:#00b0f0}.DCV{background:linear-gradient(90deg,#92d050,#4f81bd)}.DCE,.DCA{background:linear-gradient(90deg,#92d050,#f3dcb4)}.E,.A{background:#f3dcb4}.F{background:#efb9b4}.P{background:#dadde8}.D,.FE{background:#ecd4f4}.PFV{background:#c9c9c9}.DF{background:#b2dfdb}.DD{background:#cfe3f7}.DP{background:#ffb366}.yr td.DP{background:#ffb366}.VOL,.yr td.T{background:#ffe08a}td.comp{background-image:linear-gradient(to top right,transparent calc(50% - 1.5px),#111 calc(50% - 1.5px),#111 calc(50% + 1.5px),transparent calc(50% + 1.5px))!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}.ruta.sinplano{border-color:#c0554d;border-left:6px solid #b3261e}#und,#rdo{font-size:1.3em;padding:2px 12px;line-height:1.4}#und:disabled,#rdo:disabled{opacity:.35;cursor:default}.cl summary{cursor:pointer;font-weight:600;padding:6px 0}
 th.fiesta{background:#ecd4f4;color:#b3001b}th.fiesta.hoy{background:var(--ink);color:#fff}
 .sub{background:var(--yellow);color:var(--ink)}.dup{background:#f6d3d0;color:#b3261e;font-weight:700}td.dup,td.c.dup{outline:2px solid #c0392b;outline-offset:-2px}.pill.dup{background:#b3261e;color:#fff}.card.dupc{border-color:#c0554d;border-left:6px solid #b3261e}.dupc h3{color:#b3261e}.dupl div{padding:2px 0}.falta{color:#b3261e;font-weight:700}
 dialog{border:1px solid var(--ink);border-top:5px solid var(--yellow);border-radius:8px;padding:22px}
@@ -969,7 +969,7 @@ function excel(){if(!window.ExcelJS)return alert('Para descargar el Excel hace f
    xs(ws.getCell(r,2),{});ws.getCell(r,2).value=t.mat||'';
    xs(ws.getCell(r,3),{al:'left',bold:1});ws.getCell(r,3).value=t.nom;ws.getCell(r,3).alignment={horizontal:'left',vertical:'middle',indent:1};
    ds.forEach((f,j)=>{const c=celda(t,f,rs[j],sl),cl=c.cls.trim(),x=ws.getCell(r,4+j);
-    x.value=c.txt;xs(x,{bg:XC[cl],bold:1,size:9,shrink:1,color:cl=='dup'?'b3001b':'111111'});if(c.txt=='T'&&compensada(f,reparto(t)))x.font={...x.font,strike:true}});
+    x.value=c.txt;xs(x,{bg:XC[cl],bold:1,size:9,shrink:1,color:cl=='dup'?'b3001b':'111111'});if(c.txt=='T'&&compensada(f,reparto(t)))x.border={...x.border,diagonal:{up:true,style:'medium',color:{argb:'FF111111'}}}});
    r++});
   // Resumen de la categoría: ausencias, disponibles y sobrante o falta
   resCat(k,g,rs,ds).forEach(([lb,vals],q)=>{for(let c=1;c<=last;c++)xs(ws.getCell(r,c),{bg:'e8ece3'});
