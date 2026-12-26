@@ -1429,10 +1429,14 @@ function srvAusT(m,g){if(LECTOR)return;const f=dia,r=calc(f),de=t=>g==null||t.ca
  <label>Motivo<select id="at_t" class="campo">${Object.entries(AUS).map(([k,l])=>opt(k,l,m)).join('')}</select></label>
  <label>Desde<input type="date" id="at_d" class="campo" value="${f}"></label><label>Hasta<input type="date" id="at_h" class="campo" value="${f}"></label>
  <p><button class="on" onclick="srvAusGuardar()">Guardar</button> <button onclick="dlg.close()">Cancelar</button></p>`)}
+// Aviso: en domingo o festivo la hoja sale en blanco, así que la ausencia se guarda pero no se ve
+function avisaCerrado(de,a){let f=de;while(f<=a&&cerr(f))f=add(f,1);const todo=f>a;
+ if(!todo&&!(cerr(dia)&&de<=dia&&dia<=a))return;
+ alert('Guardado.\n\n'+(todo?(de==a?'El '+fcn(de)+' es '+(D(de).getUTCDay()?'festivo':'domingo'):'Todos esos días son domingo o festivo')+': no saldrá en la hoja de Servicio.':'El '+fcn(dia)+' es '+(D(dia).getUTCDay()?'festivo':'domingo')+' y ahí no se ve. Saldrá en la hoja a partir del '+fcn(f)+'.'))}
 function srvAusGuardar(){if(LECTOR)return;const w=gid('at_w').value,t=gid('at_t').value,de=gid('at_d').value,a=gid('at_h').value;
  if(!w)return alert('Elige al trabajador.');if(!de||!a||a<de)return alert('Revisa las fechas.');
  const ori=pideOrigen(w,t,diasDe(de,a));if(!ori)return;
- congelar();ponOrigen(ori);limpiar(de,a);S.aus.push({w,t,de,a});save();dlg.close();draw()}
+ congelar();ponOrigen(ori);limpiar(de,a);S.aus.push({w,t,de,a});save();dlg.close();draw();avisaCerrado(de,a)}
 function srvAusQuitar(w,m){if(LECTOR)return;const i=S.aus.findIndex(a=>a.w==w&&a.de<=dia&&dia<=a.a);
  dlg.close();if(i>=0)return quitarAus(i);
  cambio(()=>{const t=S.w.find(t=>t.id==w);fijar(dia,w,'');cacheC={};if(motSrv(t,dia,calc(dia))==m)fijar(dia,w,'T')})}
@@ -1508,7 +1512,7 @@ function guardarAusJ(m){if(LECTOR)return;const j=gid('aj_j').value,de=gid('aj_d'
  const pres=Object.keys(S.presJ||{}).filter(f=>f>=de&&f<=a&&S.presJ[f].includes(j)).sort();
  if(pres.length&&!confirm(j+' está presente el '+pres.slice(0,5).map(fc).join(', ')+(pres.length>5?'…':'')+'.\n\n¿Quieres pasarlo a ausente ('+AUS[m].toLowerCase()+')?'))return;
  pres.forEach(f=>S.presJ[f]=S.presJ[f].filter(x=>x!=j));
- (S.ausJ=S.ausJ||[]).push({i:uid(),j,t:m,de,a});save();dlg.close();draw()}
+ (S.ausJ=S.ausJ||[]).push({i:uid(),j,t:m,de,a});save();dlg.close();draw();avisaCerrado(de,a)}
 function quitarAusJ(i){if(LECTOR)return;const x=(S.ausJ||[]).find(x=>x.i==i);if(!x||(x.a>x.de&&!confirm('Se quitará del '+fc(x.de)+' al '+fc(x.a)+'. ¿Continuar?')))return;
  S.ausJ=S.ausJ.filter(y=>y!==x);save();dlg.close();draw()}
 function srvJefes(){if(LECTOR)return;
