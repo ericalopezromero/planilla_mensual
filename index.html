@@ -912,7 +912,11 @@ function excel(){if(!window.ExcelJS)return alert('Para descargar el Excel hace f
  // Leyenda
  r++;ws.getCell(r,1).value='LEYENDA';ws.getCell(r,1).font={name:'Calibri',size:10,bold:true};r++;
  const ley=[...Object.entries(AUS).map(([k,l])=>[k,l,XC[k]]),['T','Trabaja domingo o festivo (voluntario)',XC.VOL],['▲','Cubre un puesto de categoría superior',XC.sub],['FC','Final de contrato',XC.FC],['BJ','Fuera de plantilla',XC.BJ],['','Domingo o festivo',XC.D],['','Ruta duplicada: hay otra persona en la misma ruta',XC.dup],['·s','Soplado (segundo puesto de la ruta)',null]];
- ley.forEach(([k,l,bg])=>{const a=ws.getCell(r,2);a.value=k;xs(a,{bg,bold:1});ws.mergeCells(r,3,r,9);const d=ws.getCell(r,3);d.value=l;d.alignment={horizontal:'left',vertical:'middle',indent:1};d.font={name:'Calibri',size:10};r++});
+ // Cuatro columnas, para que la leyenda quede ancha y baja: [casilla, texto desde, texto hasta]
+ const LC=[[2,3,5],[6,7,10],[11,12,15],[16,17,20]],porCol=Math.ceil(ley.length/LC.length);
+ ley.forEach(([k,l,bg],i)=>{const [c,de,a]=LC[Math.floor(i/porCol)],fila=r+i%porCol,x=ws.getCell(fila,c);x.value=k;xs(x,{bg,bold:1});ws.mergeCells(fila,de,fila,a);const d=ws.getCell(fila,de);d.value=l;d.alignment={horizontal:'left',vertical:'middle',indent:1,shrinkToFit:true};d.font={name:'Calibri',size:10}});
+ // El mes entero en una sola hoja
+ ws.pageSetup.fitToHeight=1;
  ws.pageSetup.printTitlesRow='1:3';
  return xdescarga(wb,`planilla-${mes}.xlsx`)}
 // Importar el Excel de un mes (el mismo que da el botón «Excel»), rellenado por otra persona
