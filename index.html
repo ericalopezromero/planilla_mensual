@@ -1568,10 +1568,15 @@ function avisaCerrado(de,a){let f=de;while(f<=a&&cerr(f))f=add(f,1);const todo=f
 function srvAusGuardar(m){if(LECTOR)return;const w=gid('at_w').value,t=gid('at_t').value,de=gid('at_d').value,a=gid('at_h').value,
  q=[...dlg.querySelectorAll('[data-q][data-si]')].map(b=>b.dataset.q);
  if(!w&&!q.length)return alert('Elige al trabajador o marca a quién quitar.');if(w&&(!de||!a||a<de))return alert('Revisa las fechas.');
+ if(w&&!srvAusAviso(w,t,de,a))return;
  const ori=w?pideOrigen(w,t,diasDe(de,a)):{};if(!ori)return;
  congelar();q.forEach(id=>srvAusBorra(id,m));
  if(w){ponOrigen(ori);limpiar(de,a);S.aus.push({w,t,de,a})}
  save();dlg.close();draw();if(w)avisaCerrado(de,a)}
+// Aviso antes de poner ausente a quien ya está en una ruta: si no, la ruta se quedaría vacía sin enterarse
+function srvAusAviso(w,m,de,a){const l=[];diasDe(de,a).forEach(f=>{const v=calc(f)[w],ya=v==LIST.id?{txt:LIST.nom}:srvDonde(w,f);if(ya)l.push({f,txt:ya.txt})});
+ if(!l.length)return true;const t=S.w.find(t=>t.id==w);
+ return confirm('¡Ojo! '+conMat(t)+' ya está en ruta:\n\n'+l.slice(0,6).map(x=>fc(x.f)+': '+x.txt).join('\n')+(l.length>6?'\n… y '+(l.length-6)+' días más':'')+'\n\n¿Quieres sacarlo de la ruta y ponerlo como '+(AUS[m]||m).toLowerCase()+'?')}
 // Si la ausencia dura varios días se avisa, porque se quita entera
 function srvAusRango(w,f){const x=S.aus.find(a=>a.w==w&&a.de<=f&&f<=a.a);return x&&x.a>x.de?` <small class="mute">(del ${fc(x.de)} al ${fc(x.a)}, se quita entera)</small>`:''}
 // Marca o desmarca a quién quitar; no se quita nada hasta pulsar Guardar
