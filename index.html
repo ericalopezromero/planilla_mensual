@@ -935,8 +935,13 @@ function resCat(k,g,rs,ds){if(k==3)return [];const c=ds.map((f,j)=>cerr(f)?null:
 // Al pulsar una de esas casillas se ve de dónde sale el número
 function verCuenta(k,f){const r=calc(f),c=cuentaCat(k,f,r),quien=q=>vivos(f).filter(t=>r[t.id]==q.id),
   li=l=>l.length?'<ul>'+l.map(x=>'<li>'+x+'</li>').join('')+'</ul>':'<p class="mute">Ninguno.</p>';
+ // Quién sobra (disponible sin puesto de su categoría) y qué falta (puesto sin nadie de la categoría)
+ const sobran=c.si.filter(t=>!c.sl.some(q=>q.id==r[t.id])).map(t=>{const q=slots(f).find(q=>q.id==r[t.id]);return conMatH(t)+' · '+(q?'está en '+esc(q.code):'sin ruta')}),
+  faltanP=c.puestos.filter(q=>!c.si.some(t=>r[t.id]==q.id)).map(q=>{const o=quien(q);return esc(q.code)+': '+(o.length?'lo cubre '+o.map(conMatH).join(' + ')+' (de otra categoría)':'sin nadie')}),
+  caja=(t,l,borde,fondo,color)=>l.length?`<div style="border-left:8px solid ${borde};background:${fondo};color:${color};border-radius:8px;padding:6px 14px;margin:10px 0"><h3 style="margin:6px 0">${t} (${l.length})</h3>${li(l)}</div>`:'';
  fq(`<h2>${esc(CATP[k])}</h2><p>${esc(fl(f))}</p>
  <p><b>${c.saldo<0?(c.saldo<-1?'Faltan ':'Falta ')+-c.saldo:c.saldo>0?(c.saldo>1?'Sobran ':'Sobra ')+c.saldo:'Justos'}</b>: ${c.si.length} disponibles para ${c.puestos.length} puesto${c.puestos.length==1?'':'s'}.</p>
+ ${caja('FALTA',faltanP,'#c62828','#fde0de','#8e1b14')}${faltanP.length&&c.no.length?caja('NO VIENEN',c.no.map(([t,m])=>conMatH(t)+' · '+esc(m)),'#c62828','#fde0de','#8e1b14'):''}${caja('SOBRA',sobran,'#1565c0','#d9eafc','#0d3c75')}
  <h3>Puestos de ese día (${c.sl.length})</h3>${li(c.sl.map(q=>{const t=quien(q),d=despEn(f,q.id);return esc(q.code)+': '+(t.length?t.map(conMatH).join(' + '):d.length?despTxt(d):'<b class="falta">sin cubrir</b>')}))}
  <h3>Disponibles (${c.si.length})</h3>${li(c.si.map(t=>{const q=slots(f).find(q=>q.id==r[t.id]);return conMatH(t)+' · '+(q?esc(q.code):'sin colocar')}))}
  <h3>No disponibles (${c.no.length})</h3>${li(c.no.map(([t,m])=>conMatH(t)+' · '+esc(m)))}
