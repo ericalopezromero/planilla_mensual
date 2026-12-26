@@ -859,12 +859,13 @@ function quitarOrigen(w,tipo,de,a,o){const t=S.w.find(x=>x.id==w);
  save();draw()}
 function festivo(){const i=S.fest.indexOf(dia);i<0?S.fest.push(dia):S.fest.splice(i,1);delete S.hist[dia];save();draw()}
 function quitaRutas(f){if(S.sinCub)delete S.sinCub[f];if(S.keep)delete S.keep[f];const m=S.man[f];if(m)for(const w in m)if(String(m[w]).includes(':'))delete m[w];delete S.hist[f]}
+function quitaVacias(f){const m=S.man[f];if(m)for(const w in m)if(m[w]=='-')delete m[w]}
 function rellenarMes(){if(!confirm('Se repartirán otra vez todos los turnos del mes de forma automática, desde hoy en adelante. Se perderán los cambios de ruta hechos a mano en esos días. Los días ya pasados no se tocan. ¿Continuar?'))return;
- congelar();dias().forEach(f=>{if(f>=HOY){quitaRutas(f);if(S.vacio)delete S.vacio[f];if(S.soloTit)delete S.soloTit[f]}});save();draw()}
+ congelar();dias().forEach(f=>{if(f>=HOY){quitaRutas(f);quitaVacias(f);if(S.vacio)delete S.vacio[f];if(S.soloTit)delete S.soloTit[f]}});save();draw()}
 function vaciarMes(){if(!confirm('Se quitarán todas las rutas del mes, desde hoy en adelante (quedan las ausencias y los descansos). Los días ya pasados no se tocan. ¿Continuar?'))return;
  congelar();S.vacio=S.vacio||{};dias().forEach(f=>{if(f>=HOY){quitaRutas(f);S.vacio[f]=1;if(S.soloTit)delete S.soloTit[f]}});save();draw()}
 function rellenarTitulares(){if(!confirm('Cada titular se pondrá en su ruta fija los días que trabaje, desde hoy en adelante. Los correturnos y las rutas sin titular quedarán en blanco para ponerlos a mano. Se perderán los cambios de ruta hechos a mano en esos días. Los días ya pasados no se tocan. ¿Continuar?'))return;
- congelar();S.soloTit=S.soloTit||{};dias().forEach(f=>{if(f>=HOY){quitaRutas(f);if(S.vacio)delete S.vacio[f];S.soloTit[f]=1}});save();draw()}
+ congelar();S.soloTit=S.soloTit||{};dias().forEach(f=>{if(f>=HOY){quitaRutas(f);quitaVacias(f);if(S.vacio)delete S.vacio[f];S.soloTit[f]=1}});save();draw()}
 const XC={DC:'92d050',V:'00b0f0',DCV:'00b0f0',DCE:'92d050',DCA:'92d050',E:'f3dcb4',A:'f3dcb4',F:'efb9b4',P:'dadde8',HS:'c5cae9',PR:'f8bbd0',PFV:'c9c9c9',DF:'b2dfdb',DD:'cfe3f7',DP:'ffb366',D:'ecd4f4',FE:'ecd4f4',VOL:'ffe08a',FC:'ff8a80',BJ:'bdbdbd',sub:'F2C301',dup:'f6d3d0'};
 const xf=h=>({type:'pattern',pattern:'solid',fgColor:{argb:'FF'+h}}),xl={style:'thin',color:{argb:'FF9AA093'}},xbord={top:xl,left:xl,bottom:xl,right:xl};
 function xs(c,o={}){if(o.bg)c.fill=xf(o.bg);c.border=xbord;c.font={name:'Calibri',size:o.size||10,bold:!!o.bold,color:{argb:'FF'+(o.color||'111111')}};c.alignment={horizontal:o.al||'center',vertical:'middle',wrapText:!!o.wrap,shrinkToFit:!!o.shrink}}
@@ -1735,7 +1736,7 @@ function sQuitar(){sA=sB=null;main.querySelectorAll('td.sel').forEach(x=>x.class
 function sFin(){sModo=false;sQuitar()}
 function sPinta(){main.querySelectorAll('td.sel').forEach(x=>x.classList.remove('sel'));const R=sRect();R.flat().forEach(x=>x.classList.add('sel'));
  let b=document.getElementById('sbar');if(!b){b=document.createElement('div');b.id='sbar';document.body.appendChild(b)}
- b.innerHTML=sModo&&!R.length?`<b>Copiado. Pulsa la casilla donde quieres pegar (de cualquier trabajador)</b><button onclick="sFin()">Cancelar</button>`:`<b>${R.flat().length} casillas</b><button onclick="sHacer('borrar')">Borrar (Supr)</button><button onclick="sHacer('rellenar')" title="Repite la primera casilla de cada fila">Duplicar hacia la derecha</button><button onclick="sCopiar()">Copiar (Ctrl+C)</button>${sCopia?'<button onclick="sHacer(\'pegar\')">Pegar (Ctrl+V)</button>':''}<button onclick="sFin()">Cancelar</button>`}
+ b.innerHTML=sModo&&!R.length?`<b>Copiado. Pulsa la casilla donde quieres pegar (de cualquier trabajador)</b><button onclick="sFin()">Cancelar</button>`:`<b>${R.flat().length} casillas</b><button onclick="sHacer('auto')" title="Quita lo puesto o borrado a mano">Volver a automático</button><button onclick="sHacer('borrar')">Borrar (Supr)</button><button onclick="sHacer('rellenar')" title="Repite la primera casilla de cada fila">Duplicar hacia la derecha</button><button onclick="sCopiar()">Copiar (Ctrl+C)</button>${sCopia?'<button onclick="sHacer(\'pegar\')">Pegar (Ctrl+V)</button>':''}<button onclick="sFin()">Cancelar</button>`}
 const sVal=td=>calc(td.dataset.f)[td.dataset.mw]||'';
 function sCopiar(){const R=sRect();if(!R.length)return;sCopia=R.map(f=>f.map(sVal));sModo=true;sQuitar();sPinta()}
 function sHacer(q){const R=sRect();if(LECTOR||!R.length||(q=='pegar'&&!sCopia))return;
@@ -1744,6 +1745,7 @@ function sHacer(q){const R=sRect();if(LECTOR||!R.length||(q=='pegar'&&!sCopia))r
  let D2=R;if(q=='pegar'&&R.flat().length==1)D2=sFilas().slice(sA[0],sA[0]+sCopia.length).map(f=>f.slice(sA[1],sA[1]+sCopia[0].length));
  D2.forEach((fila,i)=>fila.forEach((td,j)=>{const f=td.dataset.f,w=td.dataset.mw;
   if(q=='borrar')return borrarCasilla(w,f);
+  if(q=='auto'){if(f>=HOY){fijar(f,w,'');if(S.colDia&&S.colDia[f])delete S.colDia[f][w]}return}
   if(cerr(f)||(q=='rellenar'&&!j))return;
   const v=q=='rellenar'?vals[i]:sCopia[i%sCopia.length][j%sCopia[0].length];
   if(v=='D'||v=='FE')return;cacheC={};
