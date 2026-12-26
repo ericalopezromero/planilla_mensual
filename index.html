@@ -2316,14 +2316,32 @@ addEventListener('afterprint',quitaAjuste);
   }catch(e){console.error(e)}finally{S=nuevo;cacheC={}}
   return r};
  // El parpadeo rojo solo al entrar en una pestaña, no al apuntar cosas dentro de ella
-  // Recordatorio fijo en pantalla de los dos logros del día que se está viendo
- function logros(){let d=document.getElementById('logros');
-  if(!d){d=document.createElement('div');d.id='logros';d.setAttribute('role','status');document.body.append(d)}
-  const f=vista=='hoy'?HOY:dia;let e=null;
-  if(['hoy','srv','dia'].includes(vista)&&!document.body.classList.contains('login'))try{e=estadoDia(f)}catch(x){console.error(x)}
-  if(!e){d.innerHTML='';return}
-  const rutas=e.hoja+e.jefes,chip=(ok,si,no)=>`<span class="${ok?'si':''}">${ok?'✅ '+si:'⬜ '+no}</span>`;
-  d.innerHTML=`<small>${esc(fc(f))}</small>`+chip(!rutas,'Servicio completo','Servicio: '+(rutas==1?'falta 1 puesto':'faltan '+rutas+' puestos'))+chip(!e.sin,'Todos colocados','Personal: '+(e.sin==1?'falta 1':'faltan '+e.sin)+' por colocar')}
+  // Logros del día: medalla grande al conseguirlo, que vuela hasta su iconito junto a la fecha
+ const visto={},MED={rutas:['🧹','Servicio completo'],gente:['👷','Todos colocados']};let medallas=[],volando=0;
+ function logros(){if(!['hoy','srv','dia'].includes(vista)||document.body.classList.contains('login'))return;
+  const f=vista=='hoy'?HOY:dia;let e=null;try{e=estadoDia(f)}catch(x){console.error(x)}if(!e)return;
+  const falta={rutas:e.hoja+e.jefes,gente:e.sin},d=document.createElement('div');d.id='logros';
+  d.innerHTML=Object.entries(MED).map(([k,[ico,tit]])=>{const n=falta[k],txt=tit+(n?': faltan '+n+'. Pulsa para verlo':': conseguido');
+   return `<button type="button" data-l="${k}" class="${n?'':'si'}" title="${txt}" aria-label="${txt}"><i aria-hidden="true">${ico}</i>${n?`<b>${n}</b>`:'<b>✓</b>'}</button>`}).join('');
+  d.querySelectorAll('button').forEach(b=>b.onclick=()=>verLogro(b.dataset.l,f,e));
+  const bar=main.querySelector('.bar');bar?bar.append(d):main.prepend(d);
+  // Solo sale en grande cuando pasa de faltar a conseguido, no al entrar en un día que ya lo estaba
+  for(const k in MED){const c=f+k;if(visto[c]===false&&!falta[k])medallas.push(k);visto[c]=!falta[k]}
+  vuela()}
+ function vuela(){if(volando||!medallas.length)return;
+  // Espera a que termine la barredora o el equipo
+  if(document.querySelector('.pasabarredora')){volando=1;setTimeout(()=>{volando=0;vuela()},250);return}
+  volando=1;const k=medallas.shift(),[ico,tit]=MED[k],m=document.createElement('div');m.className='medallon';m.setAttribute('role','status');
+  m.innerHTML=`<i aria-hidden="true">${ico}</i><b>${tit}</b><span>¡CONSEGUIDO!</span>`;document.body.append(m);
+  setTimeout(()=>{const b=document.querySelector('#logros [data-l="'+k+'"]');
+   if(b){const a=b.getBoundingClientRect();m.style.transform=`translate(${a.left+a.width/2-innerWidth/2}px,${a.top+a.height/2-innerHeight/2}px) translate(-50%,-50%) scale(.12)`}
+   m.style.opacity=0},1700);
+  setTimeout(()=>{m.remove();volando=0;vuela()},2500)}
+ function verLogro(k,f,e){const r=calc(f);let l=[];
+  if(k=='rutas'){l=[...e.rutas.values()].filter(x=>x.falta).map(x=>x.nom+(x.falta>1?' ('+x.falta+')':''));if(e.jefes)l.push('Jefes de sector: '+e.jefes)}
+  else l=[...vivos(f).filter(t=>!r[t.id]).map(conMat),...jefes().filter(j=>jKey(j)&&!jefesServ(f).some(x=>jKey(x)==jKey(j))&&!ausJ(f).some(x=>x.j==jKey(j))).map(j=>(j.n+' '+(j.m?'('+j.m+')':'')).trim()+' · jefe de sector')];
+  const falta=k=='rutas'?e.hoja+e.jefes:e.sin;
+  fq(`<h2>${MED[k][0]} ${MED[k][1]}</h2><p>${esc(fl(f))}</p>${!falta?'<p class="todo-ok">✔ Conseguido.</p>':`<p>${k=='rutas'?'Puestos sin cubrir:':'Sin colocar:'}</p>${l.map(x=>`<div class="row"><b>${esc(x)}</b></div>`).join('')||'<p class="mute">El total no cuadra: revisa la hoja de Servicio.</p>'}`}<p><button class="on" onclick="dlg.close()">Cerrar</button></p>`)}
  draw=function(){const r=pinta.apply(this,arguments);document.body.classList.toggle('pulsa',vista!==ultimaVista);ultimaVista=vista;logros();return r};
 })();
 </script>
@@ -2351,7 +2369,7 @@ addEventListener('afterprint',quitaAjuste);
   return pinta.apply(this,arguments)};
 })();
 </script>
-<style>#logros{position:fixed;left:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:8;display:flex;flex-direction:column;gap:4px;font-size:13px;pointer-events:none}#logros:empty{display:none}#logros span,#logros small{background:#fff;border:1px solid #b9beb3;border-radius:20px;padding:4px 12px;box-shadow:0 3px 10px #0003;width:max-content}#logros small{font-weight:700}#logros span.si{background:#2e7d32;border-color:#2e7d32;color:#fff;font-weight:700}body:has(#logros:not(:empty)) main{padding-bottom:120px}body.login #logros{display:none}@media(max-width:760px){#logros{bottom:calc(72px + env(safe-area-inset-bottom,0px));font-size:11px}}@media print{#logros{display:none!important}}.nozona{display:none!important}.fs .p2.sola{break-before:auto!important}.impsrv .fs{padding:0}@media print{.rpie button{display:none}}
+<style>#logros{display:inline-flex;gap:10px;align-items:center;margin-left:8px;vertical-align:middle}#logros button{position:relative;width:44px;height:44px;padding:0;border-radius:50%;background:#e6e8e2;border:2px dashed #8b9084;font-size:22px;line-height:1}#logros i{font-style:normal;filter:grayscale(1);opacity:.6}#logros b{position:absolute;right:-6px;top:-6px;min-width:20px;padding:2px 5px;border-radius:10px;background:#b3261e;color:#fff;font-size:12px;line-height:16px}#logros button.si{background:radial-gradient(circle at 35% 30%,#fff3a8,#F2C301 65%,#c79a00);border:2px solid #a67c00;box-shadow:0 0 10px #F2C301}#logros .si i{filter:none;opacity:1}#logros .si b{background:#2e7d32}.medallon{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:50;display:flex;flex-direction:column;align-items:center;gap:6px;padding:26px 40px;border-radius:24px;background:linear-gradient(135deg,#2e7d32,#4d9a3a);border:4px solid #F2C301;color:#fff;box-shadow:0 20px 60px #0006;text-align:center;white-space:nowrap;pointer-events:none;transition:transform .7s ease-in,opacity .3s .5s;animation:sale .4s ease-out}.medallon i{width:110px;height:110px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:60px;background:radial-gradient(circle at 35% 30%,#fff3a8,#F2C301 60%,#c79a00);box-shadow:0 0 30px #F2C301}.medallon b{font-size:24px}.medallon span{font-weight:800;letter-spacing:2px;color:#ffe56b}@keyframes sale{from{opacity:0;scale:.4}to{opacity:1;scale:1}}@media print{#logros,.medallon{display:none!important}}.nozona{display:none!important}.fs .p2.sola{break-before:auto!important}.impsrv .fs{padding:0}@media print{.rpie button{display:none}}
 .zonas label{display:flex;gap:10px;align-items:center;padding:5px 2px;cursor:pointer}.zonas input{width:1.2em;height:1.2em;margin:0;flex:none}.zonas{max-height:50vh;overflow:auto;margin:6px 0 10px}</style>
 <script>
 // Imprimir o descargar PDF eligiendo qué zonas de la pestaña salen
