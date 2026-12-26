@@ -2190,8 +2190,8 @@ function salida(pdf,alTerminar){
  const titulo=document.title,fin=()=>{removeEventListener('afterprint',fin);document.title=titulo;
   document.querySelectorAll('.nozona').forEach(e=>e.classList.remove('nozona'));document.querySelector('.p2.sola')?.classList.remove('sola');alTerminar?.()};
  fq(`<h2>${pdf?'Descargar PDF':'Imprimir'}</h2><p>¿Qué zonas de la hoja quieres?</p>
- <div class="zonas"><label><input type="checkbox" id="z_todo" checked onchange="dlg.querySelectorAll('.zi').forEach(c=>c.checked=this.checked)"><b>Toda la hoja</b></label>
- ${zonas.map((z,i)=>`<label><input type="checkbox" class="zi" value="${i}" checked onchange="z_todo.checked=[...dlg.querySelectorAll('.zi')].every(c=>c.checked)">${esc(z.n)}</label>`).join('')}</div>
+ <div class="zonas"><label><input type="checkbox" id="z_todo" checked onchange="dlg.querySelectorAll('.zi:not(.aparte)').forEach(c=>c.checked=this.checked)"><b>Toda la hoja</b></label>
+ ${zonas.map((z,i)=>{const ap=z.n=='Control de matrículas';return `<label${ap?' style="color:#c62828;font-weight:700"':''}><input type="checkbox" class="zi${ap?' aparte':''}" value="${i}"${ap?'':' checked'} onchange="z_todo.checked=[...dlg.querySelectorAll('.zi:not(.aparte)')].every(c=>c.checked)">${esc(z.n)}</label>`}).join('')}</div>
  ${pdf?'<p class="ayuda">En la ventana que se abre, elige «Guardar como PDF» como impresora.</p>':''}
  <label>Tamaño del papel<select id="z_papel" class="campo">${opt('A4','A4',papel)}${opt('A3','A3',papel)}</select></label>
  <p><button class="on" id="z_ok">${pdf?'Descargar PDF':'Imprimir'}</button> <button id="z_no">Cancelar</button></p>`);
