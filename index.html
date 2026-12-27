@@ -26,6 +26,10 @@ nav button:hover{background:#e9ece4;border-color:transparent}
 nav button.on{background:var(--ink);color:#fff}
 @media(min-width:761px){#nav .ng{flex:1 0 auto}#nav .ngb button{flex:1 0 auto}#nav.dos{flex-wrap:wrap}#nav.dos .ngb{flex-wrap:wrap}#nav.dos .ng{flex-shrink:1}}
 main{padding:16px 24px 70px}
+.sinserv{display:flex;align-items:center;flex-wrap:wrap;gap:12px 18px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 18px 12px 12px;margin-bottom:14px;box-shadow:0 4px 16px #0000000f}
+.sinserv .hojacal{width:66px;text-align:center;border-radius:10px;overflow:hidden;background:#f6eafa}.hojacal span{display:block;background:#7b3f91;color:#fff;font-size:.68em;padding:3px 0}.hojacal b{display:block;font-size:1.7em;line-height:1.5;color:#4a2a5a}
+.sinserv .tx{flex:1;min-width:12em}.sinserv .tx b{display:block;font-size:1.25em}.sinserv .tx span{color:var(--mute);font-size:.9em}
+.sinserv button{border-radius:999px;padding:9px 18px}
 .fe-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:14px;align-items:start;margin-top:14px}
 .fe-grid .card{margin:0;padding:14px 16px 6px}.fe-grid h3{margin:0 0 4px;padding-bottom:8px;border-bottom:3px solid var(--ink)}
 .fe-dia{display:flex;align-items:center;gap:12px;padding:8px 0}.fe-dia+.fe-dia{border-top:1px solid var(--line)}
@@ -1305,7 +1309,8 @@ function dosLados(l,ids,f){const o=[[],[]],L=S.lado?.[f]||{},resto=[];l.forEach(
 // Aviso grande en Servicio cuando ese día no hay servicio
 function avisoSinServicio(f){const dom=!D(f).getUTCDay(),fe=S.fest.includes(f),que=dom&&fe?'domingo y festivo':dom?'domingo':'festivo';
  let sig=add(f,1);while(cerr(sig))sig=add(sig,1);
- return `<div class="estado cer no" role="status"><b>⛔ ${f==HOY?'Hoy no hay servicio':'Este día no hay servicio'}: es ${que}</b><span>${fl(f)}. La hoja sale en blanco.</span><p style="margin:10px 0 0"><button onclick="dia='${sig}';draw()">Ir al siguiente día de servicio (${diaC(sig).replace(/^./,x=>({D:'domingo',L:'lunes',M:'martes',X:'miércoles',J:'jueves',V:'viernes',S:'sábado'})[x])})</button></p></div>`}
+ const parte=(x,o)=>D(x).toLocaleDateString('es-ES',{...o,timeZone:'UTC'});
+ return `<div class="sinserv no" role="status"><div class="hojacal" aria-hidden="true"><span>${parte(f,{month:'long'})}</span><b>${+f.slice(8)}</b></div><div class="tx"><b>${f==HOY?'Hoy no hay servicio':'Este día no hay servicio'}</b><span>Es ${que}, la hoja sale en blanco</span></div><button onclick="dia='${sig}';draw()">Ir al ${parte(sig,{weekday:'long'})} ${+sig.slice(8)} →</button></div>`}
 function vServicio(){const f=dia,c=cerr(f),res=c?{}:calc(f),usados=new Set,cnt=[0,0,0,0,0,0],veces={};let nDesp=0;
  const quien=t=>esc(t.mat||t.nom),ed=!c&&!LECTOR,apunta=x=>{const k=String(x);veces[k]=(veces[k]||0)+1};
  hs().flat().forEach(g=>g.slice(1).forEach(x=>{const [sec,nom]=x.split('|'),k=sec+'|'+nom;enFila(f,res,k,nom,sec?srvRuta(sec,nom):null).forEach(t=>usados.add(t.id))}));
