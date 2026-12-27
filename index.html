@@ -395,7 +395,7 @@ function calcBase(f){
   let v=mt=='T'?'':(baja&&mt=='DC'?baja.t:mt)||(cerrado||(a?a.t:(libra(t,f)||(cm&&cm.has(t.id)))?'DC':'')||kp(t));
   if(v){res[t.id]=v;if(v.includes(':'))used.add(v)}});
  if(cerrado)return res;
- if(S.vacio&&S.vacio[f])return res;
+ if(!(S.relleno&&S.relleno[f]))return res;
  for(const g of [vivos(f).filter(t=>t.fija==LIST.id),vivos(f).filter(t=>t.lis>=2).sort((a,b)=>a.lis-b.lis)])g.forEach(t=>{if(!used.has(LIST.id)&&!q0[t.id]&&!man[t.id]&&(!res[t.id]||res[t.id]==kf[t.id])){res[t.id]=LIST.id;used.add(LIST.id)}});
  despDia(f).forEach(d=>d.s&&used.add(d.s));
  const pon=(t,s)=>{res[t.id]=s.id;used.add(s.id)};
@@ -405,6 +405,9 @@ function calcBase(f){
   if(t)pon(t,s)});
  return res;
 }
+// Las rutas solo se reparten en los días que se han rellenado con los botones
+function soloAMano(){if(LECTOR||S.manualV1)return;S.manualV1=1;S.relleno={};
+ for(const f in S.hist)if(Object.values(S.hist[f]).some(v=>String(v).includes(':')))S.relleno[f]=1;save(true)}
 function congelar(){for(let f=S.start;f<HOY;f=add(f,1))if(!S.hist[f])S.hist[f]=calc(f);save(true)}
 function cambio(fn){congelar();fn();save();draw()}
 // Crea las rutas de baldeadora una sola vez (después se pueden editar o quitar en Rutas)
@@ -529,12 +532,12 @@ const vivos=f=>act(f).filter(t=>!finC(t,f));
 const porAnt=(a,b)=>b.cat-a.cat||antig(b)-antig(a);
 const orden=f=>act(f).sort(porAnt);
 const despDia=f=>(S.desp&&S.desp[f])||[],despEn=(f,sid)=>despDia(f).filter(d=>d.s==sid),despTxt=l=>l.map(d=>esc(d.n)+' (desplazado)').join(' + ');
-const faltan=(r,sl,f)=>sl.filter(s=>s.req<3&&!Object.values(r).includes(s.id)&&!despEn(f,s.id).length&&(s.req==3||slots(f).some(q=>q.id==s.id)));
+const faltan=(r,sl,f,conExt)=>sl.filter(s=>s.req<3&&(conExt||!s.ext)&&!Object.values(r).includes(s.id)&&!despEn(f,s.id).length&&(s.req==3||slots(f).some(q=>q.id==s.id)));
 const dupes=(r,sl)=>{const m={};S.w.forEach(t=>{const v=r[t.id];if(v&&v.includes(':'))(m[v]=m[v]||[]).push(t)});return Object.entries(m).filter(([k,l])=>l.length>1).map(([k,l])=>({s:sl.find(s=>s.id==k)||{id:k,nom:k,req:0},ws:l}))};
 const cerr=f=>!D(f).getUTCDay()||S.fest.includes(f);
 const opt=(v,l,sel)=>`<option value="${v}" ${v==sel?'selected':''}>${esc(l)}</option>`;
 function inf(f){const r=calc(f),sl=slots(f),c=cerr(f),falt=c?[]:faltan(r,sl,f);
- return {r,sl,c,falt,dup:c?[]:dupes(r,sl),n:sl.filter(s=>s.req<3).length,cub:sl.filter(s=>s.req<3).length-falt.length,aus:c?[]:vivos(f).filter(t=>AUS[r[t.id]]&&!['DC','DD','DF','DP'].includes(r[t.id])),lib:c?[]:vivos(f).filter(t=>['DC','DD','DF','DP'].includes(r[t.id]))}}
+ return {r,sl,c,falt,dup:c?[]:dupes(r,sl),n:sl.filter(s=>s.req<3&&!s.ext).length,cub:sl.filter(s=>s.req<3&&!s.ext).length-falt.length,aus:c?[]:vivos(f).filter(t=>AUS[r[t.id]]&&!['DC','DD','DF','DP'].includes(r[t.id])),lib:c?[]:vivos(f).filter(t=>['DC','DD','DF','DP'].includes(r[t.id]))}}
 function tira(fs,sl){return `<div class="tira${fs.length>7?' una':''}">${fs.map(f=>{const i=inf(f),k=i.c?'cer':i.falt.length||i.dup.length?'mal':'ok';
  return `<button class="chip ${k} ${f==HOY?'hoyc':''}" title="${i.c?'Domingo o festivo':(i.falt.length?i.falt.length+' sin cubrir':'')+(i.falt.length&&i.dup.length?' · ':'')+(i.dup.length?i.dup.length+' ruta(s) duplicada(s)':'')||'Todo cubierto'}" onclick="dia='${f}';ir('dia')">${DN[D(f).getUTCDay()]}<b>${+f.slice(8)}</b>${i.falt.length?'<em>'+i.falt.length+'</em>':i.dup.length?'<em>⚠</em>':''}</button>`}).join('')}</div>${sl?'':'<p class="ley2">Verde: todo cubierto · Rojo: faltan puestos (el número dice cuántos) o hay una ruta duplicada (⚠) · Morado: domingo o festivo</p>'}`}
 const GRUPOS=[['Día a día',['hoy','dia','srv','sem','mes']],['Personas',['trab','aus','anual','res']],['Ajustes',['rutas','fest','log','notas','copia']]];
@@ -588,7 +591,7 @@ mes(){const ds=dias(),sl=slotsDe(ds),rs=ds.map(calc),adm=!LECTOR,
  <p class="ayuda">${adm?'Pulsa una casilla para cambiar ese día. ':''}Pulsa el número de un día para verlo completo.</p>
  <h2 class="no">${mesT(mes)}</h2>${tira(ds)}${leyenda()}<div class="wrap"><table><tr><th>Trabajador</th>${ds.map(f=>`<th class="${cerr(f)?'fiesta':''} ${f==HOY?'hoy':''}" onclick="dia='${f}';ir('dia')">${DN[D(f).getUTCDay()]}<br>${+f.slice(8)}</th>`).join('')}</tr>
  ${[2,1,0,3].map(k=>{const g=orden(mes+'-01').filter(t=>t.cat==k);return g.length?`<tr><td class="gr" colspan="${ds.length+1}"><span>${CATP[k]}</span></td></tr>`+g.map(t=>`<tr data-row="${t.id}"><td class="n" title="Ver su calendario anual" onclick="verAnual('${t.id}')">${conMatH(t)}</td>${ds.map((f,i)=>{const c=celda(t,f,rs[i],sl),cp=c.txt=='T'?compensada(f,rp(t)):'';return `<td class="c ${c.cls} ${cp?'comp':''} ${f==HOY?'hoyc':''}" title="${esc(cp||(['DD','DF','DP'].includes(c.txt)&&porque(t,f,rp(t)))||TT[c.cls.trim()]||'')}" ${LECTOR?'':`data-mw="${t.id}" data-f="${f}" `} onclick="editar('${t.id}','${f}')">${esc(c.txt)}</td>`}).join('')}</tr>`).join('')+resW(k,g):''}).join('')}
- <tr><td class="n">Puestos sin cubrir</td>${ds.map((f,i)=>`<td class="falta ${f==HOY?'hoyc':''}">${cerr(f)?'':faltan(rs[i],sl,f).filter(q=>!q.ext).length||''}</td>`).join('')}</tr><tr><td class="n">Rutas duplicadas</td>${ds.map((f,i)=>`<td class="falta ${f==HOY?'hoyc':''}">${cerr(f)?'':dupes(rs[i],sl).length||''}</td>`).join('')}</tr></table></div>${adm?`<div class="card zona"><h3>Cambios de golpe en ${mesT(mes)}</h3><p class="ayuda" style="margin-top:0">Afectan a todos los días que quedan del mes (los ya pasados no se tocan). Antes de hacerlo te pido confirmación.</p><button class="peligro" onclick="rellenarMes()">Rellenar mes</button> <button class="peligro" onclick="rellenarTitulares()">Rellenar mes solo titulares</button> <button class="peligro" onclick="vaciarMes()">Vaciar mes</button>${unDia()}</div>`:''}`},
+ <tr><td class="n">Puestos sin cubrir</td>${ds.map((f,i)=>`<td class="falta ${f==HOY?'hoyc':''}">${cerr(f)?'':faltan(rs[i],sl,f).length||''}</td>`).join('')}</tr><tr><td class="n">Rutas duplicadas</td>${ds.map((f,i)=>`<td class="falta ${f==HOY?'hoyc':''}">${cerr(f)?'':dupes(rs[i],sl).length||''}</td>`).join('')}</tr></table></div>${adm?`<div class="card zona"><h3>Cambios de golpe en ${mesT(mes)}</h3><p class="ayuda" style="margin-top:0">Afectan a todos los días que quedan del mes (los ya pasados no se tocan). Antes de hacerlo te pido confirmación.</p><button class="peligro" onclick="rellenarMes()">Rellenar mes</button> <button class="peligro" onclick="rellenarTitulares()">Rellenar mes solo titulares</button> <button class="peligro" onclick="vaciarMes()">Vaciar mes</button>${unDia()}</div>`:''}`},
 dia(){const sl=slotsOrd(dia),r=calc(dia),adm=!LECTOR;
  return `<div class="bar"><button onclick="dia=add(dia,-1);draw()">‹ Anterior</button><input type="date" value="${dia}" onchange="dia=this.value||dia;draw()"><button onclick="dia=add(dia,1);draw()">Siguiente ›</button><button onclick="dia=HOY;draw()">Hoy</button>${adm?`<button onclick="faltaAlguien(dia)">Alguien no viene este día</button><button onclick="festivo()">${S.fest.includes(dia)?'Quitar festivo':'Marcar festivo'}</button>`:''}<button onclick="verProp=!verProp;draw()">${verProp?'Ocultar propuestas':'Ver todas las propuestas'}</button><button class="on" onclick="imprimirHoja()">Imprimir / PDF</button></div>
  <p class="ayuda">${adm?'Elige quién cubre cada puesto. Si pones a alguien en una ruta que ya tiene otra persona, los dos se quedan en ella y se marca en rojo como RUTA DUPLICADA: decide tú quién la hace. Cada puesto lleva una etiqueta: «Ruta fija» (es su ruta), «Automático» (lo ha puesto la web con alguien que trabaja ese día) o «A mano» (lo has puesto tú). Si cambias a alguien automático, la web recoloca al anterior sola. Si un puesto queda sin cubrir, te propongo a quién poner. El amarillo indica que cubre un puesto de categoría superior.':'Quién cubre cada puesto este día.'}</p>
@@ -597,7 +600,7 @@ dia(){const sl=slotsOrd(dia),r=calc(dia),adm=!LECTOR;
  if(ts.length>1)return `<tr><td class="n">${esc(s.nom)}</td><td class="dup"><b>RUTA DUPLICADA</b>${ts.map(w=>`<div>${conMatH(w)}${sup(w,s)?' ▲':''} ${etq(dia,w,s.id)}${adm?` <button onclick="quitarDeRuta('${w.id}')">Quitar de aquí</button>`:''}</div>`).join('')}</td><td style="text-align:left">${celdaPlano(S.rutas.find(r=>r.id==s.id.split(':')[0]),s.id.endsWith(':0'))}</td></tr>`;
  const dp=despEn(dia,s.id);
  if(!t&&dp.length)return `<tr><td class="n">${esc(s.nom)}</td><td><b>${despTxt(dp)}</b></td><td style="text-align:left">${celdaPlano(S.rutas.find(r=>r.id==s.id.split(':')[0]),s.id.endsWith(':0'))}</td></tr>`;
- return `<tr><td class="n">${esc(s.nom)}</td><td class="${t?(sup(t,s)?'sub':''):'falta'}">${adm?`<select onchange="asignar('${s.id}',this.value)">${opt('','Sin cubrir',t?.id)}${[2,1,0].map(k=>{const g=orden(dia).filter(w=>w.cat==k&&!librando(r[w.id]));return g.length?`<optgroup label="${CATP[k]}">`+g.map(w=>{const v=r[w.id];return opt(w.id,conMat(w)+(AUS[v]?' ('+AUS[v]+')':''),t?.id)}).join('')+'</optgroup>':''}).join('')}</select>${t?etq(dia,t,s.id):(h=>h?`<details class="mini" ${verProp?'open':''}><summary>A quién poner</summary>${h}</details>`:'')(sugerir(dia,s))}`:(t?conMatH(t):'Sin cubrir')+(t?etq(dia,t,s.id):'')}</td><td style="text-align:left">${celdaPlano(S.rutas.find(r=>r.id==s.id.split(':')[0]),s.id.endsWith(':0'))}</td></tr>`}).join('')}</table></div>`+(adm&&dia>=HOY?`<div class="card zona"><h3>Cambios de golpe este día</h3>${botonesDia('dia')}</div>`:''))},
+ return `<tr><td class="n">${esc(s.nom)}</td><td class="${t?(sup(t,s)?'sub':''):s.ext?'':'falta'}">${adm?`<select onchange="asignar('${s.id}',this.value)">${opt('',s.ext?'Desplazado':'Sin cubrir',t?.id)}${[2,1,0].map(k=>{const g=orden(dia).filter(w=>w.cat==k&&!librando(r[w.id]));return g.length?`<optgroup label="${CATP[k]}">`+g.map(w=>{const v=r[w.id];return opt(w.id,conMat(w)+(AUS[v]?' ('+AUS[v]+')':''),t?.id)}).join('')+'</optgroup>':''}).join('')}</select>${t?etq(dia,t,s.id):(h=>h?`<details class="mini" ${verProp?'open':''}><summary>A quién poner</summary>${h}</details>`:'')(s.ext?'':sugerir(dia,s))}`:(t?conMatH(t):s.ext?'Desplazado':'Sin cubrir')+(t?etq(dia,t,s.id):'')}</td><td style="text-align:left">${celdaPlano(S.rutas.find(r=>r.id==s.id.split(':')[0]),s.id.endsWith(':0'))}</td></tr>`}).join('')}</table></div>`+(adm&&dia>=HOY?`<div class="card zona"><h3>Cambios de golpe este día</h3>${botonesDia('dia')}</div>`:''))},
 trab(){const sl=slots(),w=week(HOY);
  const L=['lunes','martes','miércoles','jueves','viernes'];
  const fases=t=>t.tipo=='no'?['—']:t.tipo=='rot'?Array.from({length:10},(_,p)=>p%2?L[(p-1)/2]:'sábado (próx. '+L[p/2%5]+')'):t.tipo=='sem'||t.tipo=='fijo'?['lunes','martes','miércoles','jueves','viernes','sábado']:['lunes y martes','nada (próx. mié-jue)','miércoles y jueves','nada (próx. vie-sáb)','viernes y sábado','nada (próx. lun-mar)'];
@@ -610,11 +613,11 @@ rutas(){const res=calc(HOY),sl=slots(),cer=cerr(HOY),impar=D(HOY).getUTCDay()%2;
    grp=[['d','A diario',1],['i','L-X-V',impar],['p','M-J-S',!impar]].filter(([q])=>c[q]);
   return `<div class="card ruta${!activa(r,HOY)?' fuera':''}${tp||SIN_PLANO.includes(r.t)?'':' sinplano'}" ${SIN_PLANO.includes(r.t)?'':`data-pl="${esc(k)}"`}><div class="rh"><h3>${esc(r.c)}</h3><span class="mute">${esc(TIPO[r.t][0])}${tempDe(r,HOY)?' · Temporada: '+MESES[tempDe(r,HOY)[0]-1]+' a '+MESES[tempDe(r,HOY)[1]-1]:''}${diasRuta(r)?' · '+diasRuta(r):''}</span></div>
   ${!activa(r,HOY)?'<div class="ftemp">FUERA DE TEMPORADA<small>Vuelve en '+MESES[tempDe(r,HOY)[0]-1]+'</small></div>':''}
-  ${ps.map((s,n)=>{const ts=S.w.filter(w=>res[w.id]==s.id),t=ts[0];return `<div class="row"><span>${CAT[s.req]}${n&&r.t!='ct'?' (soplado)':''}</span>${!activa(r,HOY)?'<span class="mute">—</span>':cer?'<span class="mute">Hoy sin servicio</span>':!tocaDia(r,HOY)?'<span class="mute">Hoy no toca</span>':ts.length>1?`<span class="pill dup">RUTA DUPLICADA</span> <b>${ts.map(w=>conMatH(w)).join(' + ')}</b>`:t?`<b>${conMatH(t)}${sup(t,s)?' ▲':''}</b>${etq(HOY,t,s.id)}`:despEn(HOY,s.id).length?`<b>${despTxt(despEn(HOY,s.id))}</b>`:'<span class="pill F">Sin cubrir</span>'}</div>`}).join('')}
+  ${ps.map((s,n)=>{const ts=S.w.filter(w=>res[w.id]==s.id),t=ts[0];return `<div class="row"><span>${CAT[s.req]}${n&&r.t!='ct'?' (soplado)':''}</span>${!activa(r,HOY)?'<span class="mute">—</span>':cer?'<span class="mute">Hoy sin servicio</span>':!tocaDia(r,HOY)?'<span class="mute">Hoy no toca</span>':ts.length>1?`<span class="pill dup">RUTA DUPLICADA</span> <b>${ts.map(w=>conMatH(w)).join(' + ')}</b>`:t?`<b>${conMatH(t)}${sup(t,s)?' ▲':''}</b>${etq(HOY,t,s.id)}`:despEn(HOY,s.id).length?`<b>${despTxt(despEn(HOY,s.id))}</b>`:s.ext?'<span class="mute">Desplazado</span>':'<span class="pill F">Sin cubrir</span>'}</div>`}).join('')}
   ${grp.length?`<details class="cl"><summary>Calles</summary>${grp.map(([q,l,h])=>`<div class="${h?'hoyg':''}"><b>${l}</b>${h&&!cer?'<span class="hoy2">hoy</span>':''}<br>${esc(c[q])}</div>`).join('')}</details>`:''}
   <div class="bar" style="margin:12px 0 0"><button class="verp on" onclick="verPlano('${r.id}',HOY)" ${tp?'':'hidden'}>Ver plano</button><span class="sinp falta" hidden>Falta el plano</span><button onclick="editarRuta('${r.id}')">Editar</button></div></div>`};
  const gs=Object.keys(TIPO).map(k=>({k,l:S.rutas.filter(r=>r.t==k).sort(porSector)})).filter(g=>g.l.length);
- return `<div class="card"><h3>Reparto de los que no son titulares</h3><p style="margin:0 0 8px">${auto()?'<b>Automático:</b> los de ruta fija van a su ruta. Las rutas que quedan libres las cubre la web con quien trabaja ese día (no libra, ni está de vacaciones o ausente), por antigüedad. En la vista Día puedes cambiarlo y se marca «A mano».':'<b>Manual:</b> los que no tienen ruta fija salen con la casilla en blanco los días que trabajan. Las rutas libres salen como «Sin cubrir» y tú eliges quién las hace en la vista Día.'}</p>${LECTOR?'':`<button onclick="toggleAuto()">${auto()?'Pasar a reparto manual':'Pasar a reparto automático'}</button>`}</div><div class="bar"><button class="on" onclick="editarRuta('')">Añadir ruta</button>${LECTOR?'':'<button onclick="edTipos()">Tipos de servicio</button>'}${faltanRutas().length?'<button onclick="cargarS12()">Añadir las rutas del S-12A que faltan</button>':''}</div>
+ return `<div class="card"><h3>Reparto de los que no son titulares</h3><p style="margin:0 0 8px">${auto()?'<b>Automático:</b> al pulsar «Rellenar», los de ruta fija van a su ruta y las rutas que quedan libres las cubre la web con quien trabaja ese día (no libra, ni está de vacaciones o ausente), por antigüedad. En la vista Día puedes cambiarlo y se marca «A mano».':'<b>Manual:</b> al pulsar «Rellenar», los que no tienen ruta fija salen con la casilla en blanco los días que trabajan. Las rutas libres salen como «Sin cubrir» y tú eliges quién las hace en la vista Día.'}</p>${LECTOR?'':`<button onclick="toggleAuto()">${auto()?'Pasar a reparto manual':'Pasar a reparto automático'}</button>`}</div><div class="bar"><button class="on" onclick="editarRuta('')">Añadir ruta</button>${LECTOR?'':'<button onclick="edTipos()">Tipos de servicio</button>'}${faltanRutas().length?'<button onclick="cargarS12()">Añadir las rutas del S-12A que faltan</button>':''}</div>
  <p class="ayuda">Cada ruta es un puesto que hay que cubrir cada día. Aquí ves quién la hace hoy y las calles que le tocan.</p>`+
  (gs.length?gs.map(g=>`<h3>${esc(TIPO[g.k][0])}</h3><div class="rutas">${g.l.map(ficha).join('')}</div>`).join(''):'<div class="card">Todavía no hay rutas. Pulsa «Añadir ruta».</div>')},
 aus(){
@@ -924,8 +927,8 @@ function festivo(){const i=S.fest.indexOf(dia);i<0?S.fest.push(dia):S.fest.splic
 function quitaRutas(f){if(S.quitado)delete S.quitado[f];if(S.sinCub)delete S.sinCub[f];if(S.keep)delete S.keep[f];const m=S.man[f];if(m)for(const w in m)if(String(m[w]).includes(':'))delete m[w];delete S.hist[f]}
 function quitaVacias(f){const m=S.man[f];if(m)for(const w in m)if(m[w]=='-')delete m[w]}
 // Rellenar, rellenar solo titulares o vaciar: lo mismo para un día suelto que para todo el mes
-function golpe(q,f){quitaRutas(f);if(q!='vaciar')quitaVacias(f);if(S.vacio)delete S.vacio[f];if(S.soloTit)delete S.soloTit[f];
- if(q=='vaciar')(S.vacio=S.vacio||{})[f]=1;if(q=='titulares')(S.soloTit=S.soloTit||{})[f]=1}
+function golpe(q,f){quitaRutas(f);if(q!='vaciar')quitaVacias(f);if(S.relleno)delete S.relleno[f];if(S.soloTit)delete S.soloTit[f];
+ if(q!='vaciar')(S.relleno=S.relleno||{})[f]=1;if(q=='titulares')(S.soloTit=S.soloTit||{})[f]=1}
 function golpeMes(q){congelar();dias().forEach(f=>{if(f>=HOY)golpe(q,f)});save();draw()}
 function rellenarMes(){if(!confirm('Se repartirán otra vez todos los turnos del mes de forma automática, desde hoy en adelante. Se perderán los cambios de ruta hechos a mano en esos días. Los días ya pasados no se tocan. ¿Continuar?'))return;golpeMes('rellenar')}
 function vaciarMes(){if(!confirm('Se quitarán todas las rutas del mes, desde hoy en adelante (quedan las ausencias y los descansos). Los días ya pasados no se tocan. ¿Continuar?'))return;golpeMes('vaciar')}
@@ -990,23 +993,42 @@ function excel(){if(!window.ExcelJS)return alert('Para descargar el Excel hace f
  ws.getCell(3,1).value='Nº';ws.getCell(3,2).value='Matrícula';ws.getCell(3,3).value='Operarios';ws.getCell(3,3).alignment={horizontal:'left',vertical:'middle',indent:1};
  ds.forEach((f,j)=>{const bg=cerr(f)?'ecd4f4':'e8ece3',co=cerr(f)?'b3001b':'111111',a=ws.getCell(2,4+j),b=ws.getCell(3,4+j);
   a.value=DN[D(f).getUTCDay()];b.value=+f.slice(8);xs(a,{bg,color:co,bold:1});xs(b,{bg,color:co,bold:1})});
+ // Códigos (hoja oculta) para que colores y recuentos cambien al rellenar el Excel
+ const cod=wb.addWorksheet('Codigos',{state:'hidden'}),lista=(col,l)=>{(l.length?l:['-']).forEach((v,i)=>cod.getCell(col+(i+1)).value=v);return `Codigos!$${col}$1:$${col}$${l.length||1}`},
+  unicos=l=>[...new Set(l)],rutasX=unicos([...sl.map(q=>q.code),LIST.code]),
+  hojaX=hs().flat().flatMap(g=>g.slice(1)).map(x=>x.split('|')).filter(([sec,nom])=>!sec||!srvRuta(sec,nom)).map(x=>x[1]).filter(v=>!rutasX.includes(v)),
+  xNo=lista('A',unicos([...Object.keys(AUS),'DCV','DCE','DCA','FC','BJ',LIST.code,...hojaX])),xRutas=lista('B',rutasX),
+  xSup=[1,2].map((n,i)=>lista('CD'[i],unicos(sl.filter(q=>q.req<3&&q.req>=n).map(q=>q.code)))),
+  regla=(formula,bg,color)=>({type:'expression',formulae:[formula],style:{fill:{type:'pattern',pattern:'solid',bgColor:{argb:'FF'+bg}},...(color?{font:{color:{argb:'FF'+color},bold:true}}:{})}}),
+  letra=c=>ws.getCell(1,c).address.replace(/\d+/,''),ultL=letra(last),grupos=[];
  // Trabajadores por categoría
  let r=4;
  [2,1,0,3].forEach(k=>{const g=orden(mes+'-01').filter(t=>t.cat==k);if(!g.length)return;
   for(let c=1;c<=last;c++)xs(ws.getCell(r,c),{bg:'1b1b1b',color:'ffffff',bold:1});
   ws.mergeCells(r,1,r,last);const b=ws.getCell(r,1);b.value=CATP[k].toUpperCase();b.alignment={horizontal:'left',vertical:'middle',indent:1};r++;
+  const ini=r,fin=r+g.length-1;grupos.push({k,ini,fin});
   g.forEach((t,i)=>{
    xs(ws.getCell(r,1),{});ws.getCell(r,1).value=i+1;
    xs(ws.getCell(r,2),{});ws.getCell(r,2).value=t.mat||'';
    xs(ws.getCell(r,3),{al:'left',bold:1});ws.getCell(r,3).value=t.nom;ws.getCell(r,3).alignment={horizontal:'left',vertical:'middle',indent:1};
    ds.forEach((f,j)=>{const c=celda(t,f,rs[j],sl),cl=c.cls.trim(),x=ws.getCell(r,4+j);
-    x.value=c.txt;xs(x,{bg:XC[cl],bold:1,size:9,shrink:1,color:cl=='dup'?'b3001b':'111111'});if(c.txt=='T'&&compensada(f,reparto(t)))x.border={...x.border,diagonal:{up:true,style:'medium',color:{argb:'FF111111'}}}});
+    x.value=c.txt||null;xs(x,{bg:cerr(f)?XC.D:undefined,bold:1,size:9,shrink:1});if(c.txt=='T'&&compensada(f,reparto(t)))x.border={...x.border,diagonal:{up:true,style:'medium',color:{argb:'FF111111'}}}});
    r++});
   // Resumen de la categoría: ausencias, disponibles y sobrante o falta
   resCat(k,g,rs,ds).forEach(([lb,vals],q)=>{for(let c=1;c<=last;c++)xs(ws.getCell(r,c),{bg:'e8ece3'});
    ws.mergeCells(r,1,r,3);const L=ws.getCell(r,1);L.value=lb;L.alignment={horizontal:'right',vertical:'middle',indent:1};L.font={name:'Calibri',size:9,bold:true,color:{argb:'FF5B6258'}};
    ds.forEach((f,j)=>{const x=ws.getCell(r,4+j),v=vals[j];if(v===null){xs(x,{bg:XC.D});return}
-    x.value=v;xs(x,{bg:q==2?(v<0?XC.dup:v>0?'cfe3f7':'dcebd0'):'e8ece3',bold:q==2,size:9,color:q==2&&v<0?'b3261e':'111111'});if(q==2)x.numFmt='+0;-0;0'});r++})});
+    const col=letra(4+j);
+    x.value=q==0?v:{formula:q==1?`${g.length}-SUMPRODUCT(COUNTIF(${col}${ini}:${col}${fin},${xNo}))`:`${col}${r-1}-${col}${r-2}`,result:v};
+    xs(x,{bg:q==2?undefined:'e8ece3',bold:q==2,size:9});if(q==2)x.numFmt='+0;-0;0'});
+   if(q==2)ws.addConditionalFormatting({ref:`D${r}:${ultL}${r}`,rules:[['<0',XC.dup,'b3261e'],['>0','cfe3f7'],['=0','dcebd0']].map(([op,bg,co],n)=>({...regla(`AND(ISNUMBER(D${r}),D${r}${op})`,bg,co),priority:n+1}))});
+   r++})});
+ // Colores de las casillas según lo que se escriba: ruta duplicada, categoría superior y motivos
+ if(grupos.length){const tope=grupos[grupos.length-1].fin;
+  grupos.forEach(({k,ini,fin})=>{const c=`D${ini}`,l=[regla(`AND(COUNTIF(${xRutas},${c})>0,COUNTIF(D$4:D$${tope},${c})>1)`,XC.dup,'b3001b')];
+   if(k<2)l.push(regla(`COUNTIF(${xSup[k]},${c})>0`,XC.sub));
+   [...Object.keys(AUS),'DCV','DCE','DCA','FC','BJ'].forEach(m=>XC[m]&&l.push(regla(`${c}="${m}"`,XC[m])));l.push(regla(`${c}="T"`,XC.VOL));
+   ws.addConditionalFormatting({ref:`D${ini}:${ultL}${fin}`,rules:l.map((x,n)=>({...x,priority:n+1}))})})}
  // Leyenda
  r++;ws.getCell(r,1).value='LEYENDA';ws.getCell(r,1).font={name:'Calibri',size:10,bold:true};r++;
  const ley=[...Object.entries(AUS).map(([k,l])=>[k,l,XC[k]]),['T','Trabaja domingo o festivo (voluntario)',XC.VOL],['▲','Cubre un puesto de categoría superior',XC.sub],['FC','Final de contrato',XC.FC],['BJ','Fuera de plantilla',XC.BJ],['','Domingo o festivo',XC.D],['','Ruta duplicada: hay otra persona en la misma ruta',XC.dup],['·s','Soplado (segundo puesto de la ruta)',null],['·p','Peón del camión de trastos',null]];
@@ -1071,7 +1093,7 @@ function cardCopia(){if(LECTOR)return '';const n=S.copiaF?Math.round((D(HOY)-D(S
  if(n!==null&&n<=7)return '';
  return `<div class="card dupc"><h3>Copia de seguridad</h3><p style="margin:0 0 10px">${n===null?'Todavía no consta ninguna copia descargada.':'Hace '+n+' días que no descargas una copia.'}</p><button class="on" onclick="copia()">Descargar copia</button></div>`}
 function copia(){S.copiaF=HOY;save(true);setTimeout(draw);const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));a.download=`copia-planilla-${HOY}.json`;a.click()}
-async function restaurar(f){if(!f)return;try{const x=JSON.parse(await f.text());if(!x.w||!x.rutas)throw 0;if(!confirm('Se sustituirán TODOS los datos actuales por los de esta copia. ¿Continuar?'))return;S=x;matriculas();renombraFilas();borraAntiguo();festivos();unePolivalentes();save();draw();alert('Copia recuperada')}catch(e){alert('Ese archivo no es una copia de la planilla')}}
+async function restaurar(f){if(!f)return;try{const x=JSON.parse(await f.text());if(!x.w||!x.rutas)throw 0;if(!confirm('Se sustituirán TODOS los datos actuales por los de esta copia. ¿Continuar?'))return;S=x;matriculas();renombraFilas();borraAntiguo();festivos();soloAMano();unePolivalentes();save();draw();alert('Copia recuperada')}catch(e){alert('Ese archivo no es una copia de la planilla')}}
 function vaciar(){fq(`<h2>Borrar todo</h2><p>Se borrarán trabajadores, rutas, ausencias y todo el historial. <b>No se puede deshacer.</b></p><p>Para confirmar, escribe <b>BORRAR</b>:</p><p><input id="bw" autocomplete="off" aria-label="Escribe BORRAR"></p><p><button id="bok" class="peligro" disabled>Borrar todo</button> <button onclick="dlg.close()">Cancelar</button></p>`);
  bw.oninput=()=>{bok.disabled=bw.value.trim().toUpperCase()!='BORRAR'};
  bok.onclick=()=>{S={start:HOY,rutas:[],w:[],aus:[],man:{},hist:{},fest:[]};save();dlg.close();draw()}}
@@ -1228,7 +1250,7 @@ const enFila=(f,r,k,nom,ru)=>vivos(f).filter(t=>{const v=r[t.id]||'';return v=='
 // Columnas sin cubrir de una ruta (casilla roja). Solo los días que marca la frecuencia.
 function rojas(f,r,ru,fr){fr=frDe(ru,fr,f);if(!ru||cerr(f)||(fr&&!fr.replace(/\s/g,'').split('/').includes(DN[D(f).getUTCDay()])))return [];
  // Trastos y cubas vienen desplazados de otro sector: la casilla roja va en las columnas D
- return faltan(r,slots(f).filter(q=>enR(ru,q.id)),f).map(q=>(q.ext?[4,2,0]:[5,3,1])[q.req])}
+ return faltan(r,slots(f).filter(q=>enR(ru,q.id)),f,true).map(q=>(q.ext?[4,2,0]:[5,3,1])[q.req])}
 const vehSub=(k,f)=>(S.veh||[]).filter(x=>x.k==k&&x.de<=f&&f<=x.a).pop();
 const vehFijo=(k,def)=>S.vehFijo&&k in S.vehFijo?S.vehFijo[k]:def||'';
 // Nombre legible de una clave de vehículo (las normales llevan «sector|ruta»; «TRASTOS» es la clave compartida entre 12/A y 12/B)
@@ -1577,7 +1599,7 @@ function imprimirHoja(){const f=dia,i=inf(f),r=i.r,impar=D(f).getUTCDay()%2;let 
    const ps=i.sl.filter(s=>s.id.startsWith(ru.id+':')),cl=calles(ru),hc=impar?cl.i:cl.p,
     txt=[cl.d&&'<b>A diario:</b> '+esc(cl.d),hc&&'<b>'+(impar?'L-X-V':'M-J-S')+':</b> '+esc(hc)].filter(Boolean).join('<br>');
    return ps.map((s,n)=>{const ts=S.w.filter(w=>r[w.id]==s.id),t=ts[0];
-    return '<tr>'+(n?'':`<td rowspan="${ps.length}"><b>${esc(ru.c)}</b><br><small>${esc(TIPO[ru.t][0])}</small></td>`)+`<td>${CAT[s.req]}${n&&ru.t!='ct'?' (soplado)':''}</td><td>${ts.length>1?`<b class="falta">RUTA DUPLICADA: ${ts.map(w=>conMatH(w)).join(' + ')}</b>`:t?`<b>${conMatH(t)}</b>${sup(t,s)?' ▲':''}`:despEn(f,s.id).length?`<b>${despTxt(despEn(f,s.id))}</b>`:'<b class="falta">SIN CUBRIR</b>'}</td>`+(n?'':`<td rowspan="${ps.length}">${txt||'—'}</td>`)+'</tr>'}).join('')}).join('')+'</table>';
+    return '<tr>'+(n?'':`<td rowspan="${ps.length}"><b>${esc(ru.c)}</b><br><small>${esc(TIPO[ru.t][0])}</small></td>`)+`<td>${CAT[s.req]}${n&&ru.t!='ct'?' (soplado)':''}</td><td>${ts.length>1?`<b class="falta">RUTA DUPLICADA: ${ts.map(w=>conMatH(w)).join(' + ')}</b>`:t?`<b>${conMatH(t)}</b>${sup(t,s)?' ▲':''}`:despEn(f,s.id).length?`<b>${despTxt(despEn(f,s.id))}</b>`:s.ext?'Desplazado':'<b class="falta">SIN CUBRIR</b>'}</td>`+(n?'':`<td rowspan="${ps.length}">${txt||'—'}</td>`)+'</tr>'}).join('')}).join('')+'</table>';
   const nov=vivos(f).filter(t=>AUS[r[t.id]]&&!['DC','DD','DF','DP'].includes(r[t.id])),lib=vivos(f).filter(t=>['DC','DD','DF','DP'].includes(r[t.id]));
   if(i.dup.length)h+=`<p><b class="falta">Rutas duplicadas (${i.dup.length}):</b> ${i.dup.map(d=>esc(d.s.nom)).join(', ')}</p>`;
   if(i.falt.length)h+=`<p><b>Puestos sin cubrir (${i.falt.length}):</b> ${i.falt.map(s=>esc(s.nom)).join(', ')}</p>`;
@@ -1606,7 +1628,7 @@ async function verPlano(id,fe,pv){const r=S.rutas.find(r=>r.id==id),k0=clave(r.c
  try{await planos()}catch(e){return alert('No se encuentra el archivo planos.js. Súbelo junto a la web.')}
  const img=new Image();img.src=PLANOS[k];try{await img.decode()}catch(e){return alert('No se ha podido abrir el plano.')}
  document.getElementById('vp')?.remove();
- const res=calc(f),quien=S.w.filter(t=>String(res[t.id]||'').startsWith(r.id+':')).map(conMat).join(', ')||'Sin cubrir';
+ const res=calc(f),quien=S.w.filter(t=>String(res[t.id]||'').startsWith(r.id+':')).map(conMat).join(', ')||(r.t=='ct'||r.t=='cu'?'Desplazado':'Sin cubrir');
  const GR=[{n:1,nom:'A diario',col:'#f2e600',txt:c.d,hoy:1},{n:2,nom:'L-X-V',col:'#00dede',txt:c.i,hoy:impar},{n:3,nom:'M-J-S',col:'#12c912',txt:c.p,hoy:!impar},{n:4,nom:'Papeleras',col:'#b070c0',txt:'Son los cuadraditos morados del plano.',hoy:1}];
  const GRN={'12BBP6':'Dos veces al mes','12BBP7':'Una vez al mes'};if(GRN[k0]){GR.splice(2,1);GR[1]={n:2,nom:GRN[k0],col:'#00dede',txt:'',hoy:0}}
  let ov=0;if((V&&(V.dia||V.solo))||['12BSVP3','12BBP4'].includes(k0))GR.splice(1,2);if(V&&!V.temp&&!V.dia){ov=1;const VN=V.n;GR[1]={n:2,nom:VN[1],col:'#00dede',txt:'',hoy:vp==1};GR[2]={n:3,nom:VN[2],col:'#12c912',txt:'',hoy:vp==2};if(VN[3])GR.splice(3,0,{n:5,nom:VN[3],col:'#ff9a3c',txt:'',hoy:vp==3})}
@@ -1847,7 +1869,7 @@ V.sem=()=>{const ds=[0,1,2,3,4,5,6].map(i=>add(sm,i)),ids=new Set(slotsDe(ds).ma
  return `<div class="bar"><button onclick="sm=add(sm,-7);draw()">‹ Semana anterior</button><button onclick="sm=lunesDe(HOY);draw()">Esta semana</button><button onclick="sm=add(sm,7);draw()">Semana siguiente ›</button><button onclick="salida()">Imprimir / PDF</button></div>
  <h2 class="no">Semana del ${fc(ds[0])} al ${fc(ds[6])}</h2><p class="ayuda">Quién hace cada ruta cada día.${LECTOR?'':' Arrastra un nombre hacia otro día de la misma ruta para copiarlo (rellena también los días de en medio), o pulsa una casilla para elegir los días.'} Pulsa el número de un día para verlo completo.</p>
  <div class="wrap libre"><table><tr><th>Ruta</th>${ds.map(f=>`<th class="${cerr(f)?'fiesta':''} ${f==HOY?'hoy':''}" onclick="dia='${f}';ir('dia')">${DN[D(f).getUTCDay()]}<br>${+f.slice(8)}</th>`).join('')}</tr>
- ${sl.map(s=>`<tr><td class="n">${esc(s.nom)}</td>${ds.map((f,i)=>{if(cerr(f))return '<td class="FE"></td>';if(!slots(f).some(q=>q.id==s.id))return '<td class="z">—</td>';const ts=S.w.filter(t=>rs[i][t.id]==s.id);const dp=despEn(f,s.id);return `<td class="${ts.length>1?'dup':ts.length||dp.length?'':'falta'}" style="font-size:.85em${LECTOR?'':';cursor:pointer'}"${LECTOR?'':` data-s="${s.id}" data-f="${f}" data-w="${ts.length==1?ts[0].id:''}" draggable="${ts.length==1}" onclick="repetir('${s.id}','${f}')"`}>${ts.length?ts.map(t=>conMatH(t)).join(' + '):dp.length?despTxt(dp):'—'}</td>`}).join('')}</tr>`).join('')}
+ ${sl.map(s=>`<tr><td class="n">${esc(s.nom)}</td>${ds.map((f,i)=>{if(cerr(f))return '<td class="FE"></td>';if(!slots(f).some(q=>q.id==s.id))return '<td class="z">—</td>';const ts=S.w.filter(t=>rs[i][t.id]==s.id);const dp=despEn(f,s.id);return `<td class="${ts.length>1?'dup':ts.length||dp.length||s.ext?'':'falta'}" style="font-size:.85em${LECTOR?'':';cursor:pointer'}"${LECTOR?'':` data-s="${s.id}" data-f="${f}" data-w="${ts.length==1?ts[0].id:''}" draggable="${ts.length==1}" onclick="repetir('${s.id}','${f}')"`}>${ts.length?ts.map(t=>conMatH(t)).join(' + '):dp.length?despTxt(dp):'—'}</td>`}).join('')}</tr>`).join('')}
  <tr class="tot"><td class="n">No vienen o libran</td>${ds.map((f,i)=>cerr(f)?`<td class="FE" style="font-size:.8em;text-align:left">${volNombres(f)?'Voluntarios:<br>'+volNombres(f):''}</td>`:`<td style="font-size:.8em;text-align:left">${act(ds[i]).filter(t=>AUS[rs[i][t.id]]).map(t=>conMatH(t)+' ('+rs[i][t.id]+')').join('<br>')||'—'}</td>`).join('')}</tr></table></div>`};
 // Repetir un operario en varios días (vista Semana)
 const diaC=f=>DN[D(f).getUTCDay()]+' '+(+f.slice(8));
@@ -1905,7 +1927,7 @@ function entrarOk(){hdl.innerHTML=LOGO+'<span class="sep"></span><div><b>Planill
 function inicio(){
  
  try{fs=+localStorage.getItem('fs')||18}catch(e){}document.documentElement.style.setProperty('--fs',fs+'px');
- if(!SB_URL){S=local()||ejemplo();matriculas();renombraFilas();listeras();borraAntiguo();festivos();congelar();baldeadoras();polivalentes();unePolivalentes();veraniegas();cubas();rutaBP5();migraVehTrastos();return entrarOk()}
+ if(!SB_URL){S=local()||ejemplo();matriculas();renombraFilas();listeras();borraAntiguo();festivos();soloAMano();congelar();baldeadoras();polivalentes();unePolivalentes();veraniegas();cubas();rutaBP5();migraVehTrastos();return entrarOk()}
  pw.onkeydown=e=>{if(e.key=='Enter')go.click()};pw.focus();
  go.onclick=async()=>{const p=pw.value;if(!p){err.textContent='Escribe la contraseña';return}
   err.textContent='';go.disabled=true;go.textContent='Entrando…';
@@ -1914,7 +1936,7 @@ function inicio(){
     cred={email:mail,password:p};
     try{await entrar()}catch(e){continue}
     LECTOR=lec;
-    try{await cargar();if(LECTOR)modoLector();matriculas();renombraFilas();listeras();borraAntiguo();festivos();congelar();baldeadoras();polivalentes();unePolivalentes();veraniegas();cubas();rutaBP5();migraVehTrastos();entrarOk()}
+    try{await cargar();if(LECTOR)modoLector();matriculas();renombraFilas();listeras();borraAntiguo();festivos();soloAMano();congelar();baldeadoras();polivalentes();unePolivalentes();veraniegas();cubas();rutaBP5();migraVehTrastos();entrarOk()}
     catch(e){err.textContent='Has entrado, pero no se pueden leer los datos. '+(typeof e=='string'?e:'')}
     return}
    err.textContent='Contraseña incorrecta (o no hay conexión).'
