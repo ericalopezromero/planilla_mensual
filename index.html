@@ -324,7 +324,12 @@ const tocaDia=(r,f)=>{const d=diasRuta(r,f);return !d||(r.t=='ct'&&f<HOY&&cfg(r,
 const soloVer=r=>r.ver||r.t=='ba';
 // Puestos que aparecen en alguno de los días dados
 const slotsDe=l=>{const ids=new Set(l.flatMap(f=>slots(f).map(q=>q.id)));return slots().filter(q=>ids.has(q.id))};
-const slots=f=>(aplicaCfg(),S.rutas).filter(r=>!f||(activa(r,f)&&tocaDia(r,f))).flatMap(r=>(r.t=='ct'?[2,0]:r.sinSoplado?TIPO[r.t][1].slice(0,1):TIPO[r.t][1]).map((req,i)=>({id:r.id+':'+i,req,ext:r.t=='ct'||r.t=='cu',code:r.c+(i?(r.t=='ct'?'·p':'·s'):''),nom:r.c+' — '+TIPO[r.t][0]+(i?(r.t=='ct'?' (peón)':' (soplado)'):'')})));
+const slots=f=>(aplicaCfg(),S.rutas).filter(r=>!f||(activa(r,f)&&tocaDia(r,f))).flatMap(r=>(r.t=='ct'?[2,0]:r.sinSoplado?TIPO[r.t][1].slice(0,1):TIPO[r.t][1]).slice(0,sinMiPeon(r,f)?1:2).map((req,i)=>({id:r.id+':'+i,req,ext:r.t=='ct'||r.t=='cu',code:r.c+(i?(r.t=='ct'?'·p':'·s'):''),nom:r.c+' — '+TIPO[r.t][0]+(i?(r.t=='ct'?' (peón)':' (soplado)'):'')})));
+// Rutas en las que solo pongo máquina y conductor (filas de Servicio sin «El peón lo pongo yo»): el puesto de peón no existe.
+// Si en un día ya pasado hubo alguien en ese puesto, ese día se conserva.
+function rutasSinPeon(){if(!cacheC.sp){const s=new Set;hs().flat().forEach(g=>g.slice(1).forEach(x=>{const [sec,nom]=x.split('|');if(sec&&noPeon(sec+'|'+nom)){const r=srvRuta(sec,nom);if(r)s.add(r.id)}}));cacheC.sp=s}return cacheC.sp}
+const sinMiPeon=(r,f)=>rutasSinPeon().has(r.id)&&!(f&&f<HOY&&Object.values(S.hist[f]||{}).includes(r.id+':1'));
+const puestoQuitado=v=>String(v).endsWith(':1')&&rutasSinPeon().has(String(v).slice(0,-2));
 function libra(t,f){const d=D(f).getUTCDay();
  if(t.tipo=='no')return false;
  if(t.tipo=='sem')return d==mod(t.fase+week(f),6)+1;
@@ -382,7 +387,8 @@ function calcBase(f){
  const cerrado=D(f).getUTCDay()==0?'D':S.fest.includes(f)?'FE':'';
  const cm=cerrado?null:compSemana(f)[f];
  vivos(f).forEach(t=>{const as=S.aus.filter(a=>a.w==t.id&&a.de<=f&&f<=a.a),baja=as.find(a=>DCK[a.t]),a=baja||as[0];
-  let v=man[t.id]=='T'?'':(baja&&man[t.id]=='DC'?baja.t:man[t.id])||(cerrado||(a?a.t:(libra(t,f)||(cm&&cm.has(t.id)))?'DC':'')||kp(t));
+  const mt=f>=HOY&&puestoQuitado(man[t.id])?'':man[t.id];
+  let v=mt=='T'?'':(baja&&mt=='DC'?baja.t:mt)||(cerrado||(a?a.t:(libra(t,f)||(cm&&cm.has(t.id)))?'DC':'')||kp(t));
   if(v){res[t.id]=v;if(v.includes(':'))used.add(v)}});
  if(cerrado)return res;
  if(S.vacio&&S.vacio[f])return res;
@@ -1632,7 +1638,7 @@ function srvElige(w,k,n){gid('sv_w').value=w;srvGuardar(k,n)}
 // Intro elige al primero de la lista, solo si has escrito algo
 function srvEnter(){if(gid('sv_q').value.trim())gid('sv_l').querySelector('button:not(:disabled)')?.click()}
 // Puesto de la ruta que corresponde a la columna pulsada
-function srvPuesto(ru,n,r,w,f){const q=slots(f).filter(q=>enR(ru,q.id)),quiere=n<2?2:n<4?1:0,libre=q=>!Object.values(r).includes(q.id)&&!despEn(f,q.id).length;
+function srvPuesto(ru,n,r,w,f){if(n>=4&&rutasSinPeon().has(ru.id))return;const q=slots(f).filter(q=>enR(ru,q.id)),quiere=n<2?2:n<4?1:0,libre=q=>!Object.values(r).includes(q.id)&&!despEn(f,q.id).length;
  return q.find(q=>q.req==quiere&&r[w]==q.id)||q.find(q=>q.req==quiere&&libre(q))||q.find(q=>q.req==quiere)||q.find(q=>r[w]==q.id)||q.find(libre)||q[0]}
 // Dónde está ya puesta una persona ese día en la hoja de Servicio
 const COLS=['C.1 D','C.1 P','CR2 D','CR2 P','PEL D','PEL P'];
