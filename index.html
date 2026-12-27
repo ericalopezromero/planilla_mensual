@@ -1722,7 +1722,7 @@ function compensada(f,rp){const d=Object.keys(rp.de).find(d=>rp.de[d].origen==f)
 // Texto que sale al pasar el ratón por un DD, DF o DP
 function porque(t,f,rp){const x=rp.de[f];if(!x)return '';
  const l=[x.k+': '+AUS[x.k]];
- if(x.origen){l.push('Por trabajar el '+(x.tipo=='DF'?'festivo ':x.tipo=='DD'?'domingo ':'día ')+fl(x.origen).toLowerCase()+'.');
+ if(x.origen){l.push('Por trabajar el '+(x.tipo=='DF'?'festivo del ':'')+fl(x.origen).toLowerCase().replace(',','')+'.');
   if(x.origen>f)l.push('Se ha dado por adelantado.')}
  else if(!notaDe(t.id,f))l.push('No consta de qué día viene: pulsa la casilla y guarda para apuntarlo.');
  if(notaDe(t.id,f))l.push('Nota: '+notaDe(t.id,f));
