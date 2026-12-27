@@ -566,6 +566,7 @@ const V={
 srv(){return vServicio()},
 hoy(){const i=inf(HOY),prox=[0,1,2,3,4,5,6].map(k=>add(HOY,k)),dq=d=>Math.round((D(d.venc)-D(HOY))/864e5),urg=d=>dq(d)<=0,pend=d=>dq(d)>0,nm=diasMin().length,nd=deudas().filter(pend).length;
  let h=`<section class="hero hh"><div><h2>${LECTOR?'Hola':'Hola, '+esc(NOMBRE)}</h2><p style="margin:0;opacity:.9">${fl(HOY)}</p></div>${LECTOR||i.c?'':`<button class="gran" onclick="faltaAlguien(HOY)">Ha faltado alguien</button>`}</section>`;
+ h+=cardCopia();
  if(i.c)h+=`<div class="estado cer" role="status"><b>Hoy no hay servicio de diario</b><span>Domingo o festivo</span></div>`+cardVol(HOY,1);
  else{
   const kpi=(n,t,c)=>`<div class="kpi ${c}"><b>${n}</b><span>${t}</span></div>`;
@@ -1062,7 +1063,10 @@ function excelRes(){if(!window.ExcelJS)return alert('Hace falta internet');
    l.forEach(o=>{const x=saldoDD(o.t,yn);f2.push({v:[conMat(o.t),o.u.DC,o.tot?o.tot.DC:'',o.u.V,o.tot?o.tot.V:'',o.u.PFV,o.tot?o.tot.PFV:'',x.DD.wy,x.DD.gy,x.DD.p,x.DF.wy,x.DF.gy,x.DF.p]})})});
   xtabla(wb,'Saldo','SALDO DEL AÑO '+R.y,['Trabajador','Descansos usados','Descansos total','Vacaciones usadas','Vacaciones total','Permisos frac. usados','Permisos frac. total','DD trabajados','DD dados','DD pendientes','DF trabajados','DF dados','DF pendientes'],f2,30,()=>null)}
  return xdescarga(wb,`resumen-${anual?R.y:mes}.xlsx`)}
-function copia(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));a.download=`copia-planilla-${HOY}.json`;a.click()}
+function cardCopia(){if(LECTOR)return '';const n=S.copiaF?Math.round((D(HOY)-D(S.copiaF))/864e5):null;
+ if(n!==null&&n<=7)return '';
+ return `<div class="card dupc"><h3>Copia de seguridad</h3><p style="margin:0 0 10px">${n===null?'Todavía no consta ninguna copia descargada.':'Hace '+n+' días que no descargas una copia.'}</p><button class="on" onclick="copia()">Descargar copia</button></div>`}
+function copia(){S.copiaF=HOY;save(true);setTimeout(draw);const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));a.download=`copia-planilla-${HOY}.json`;a.click()}
 async function restaurar(f){if(!f)return;try{const x=JSON.parse(await f.text());if(!x.w||!x.rutas)throw 0;if(!confirm('Se sustituirán TODOS los datos actuales por los de esta copia. ¿Continuar?'))return;S=x;matriculas();renombraFilas();borraAntiguo();festivos();unePolivalentes();save();draw();alert('Copia recuperada')}catch(e){alert('Ese archivo no es una copia de la planilla')}}
 function vaciar(){fq(`<h2>Borrar todo</h2><p>Se borrarán trabajadores, rutas, ausencias y todo el historial. <b>No se puede deshacer.</b></p><p>Para confirmar, escribe <b>BORRAR</b>:</p><p><input id="bw" autocomplete="off" aria-label="Escribe BORRAR"></p><p><button id="bok" class="peligro" disabled>Borrar todo</button> <button onclick="dlg.close()">Cancelar</button></p>`);
  bw.oninput=()=>{bok.disabled=bw.value.trim().toUpperCase()!='BORRAR'};
@@ -1381,56 +1385,6 @@ function vServicio(){const f=dia,c=cerr(f),res=c?{}:calc(f),usados=new Set,cnt=[
  return `<div class="bar"><button onclick="dia=add(dia,-1);draw()">‹ Anterior</button><input type="date" value="${f}" onchange="dia=this.value||dia;draw()"><button onclick="dia=add(dia,1);draw()">Siguiente ›</button><button onclick="dia=HOY;draw()">Hoy</button><button class="on" onclick="excelSrv()">Descargar Excel</button><button onclick="salida()">Imprimir / PDF</button>${LECTOR?'':'<button onclick="edFilas()">Editar filas de la hoja</button><button onclick="edTextos()">Título y motivos</button>'}</div>
  ${c?avisoSinServicio(f):''}${fuera.length?`<p class="ayuda">Sin fila propia en la hoja (salen en «Varios»): ${fuera.map(t=>esc(conMat(t))).join(', ')}.</p>`:''}${libres.length?`<p class="ayuda falta">Sin colocar: ${libres.map(t=>esc(conMat(t))).join(', ')}.</p>`:''}${jLibres.length?`<p class="ayuda falta">Jefes de sector sin colocar: ${jLibres.map(j=>esc((j.m+' '+j.n).trim())).join(', ')}.</p>`:''}${c||LECTOR?'':'<p class="ayuda">Pulsa una casilla para poner o quitar a alguien, o el vehículo si hay uno de sustitución. <b>D</b>: desplazado de otro sector. <b>P</b>: propio. <b style="color:#0a7d1c">Verde</b>: peón que conduce. <b style="color:#c62828">Letra roja</b>: plus de conducción de 1ª. <b style="color:#6a1b9a">Morado</b>: no es de la categoría de esa columna. <b style="color:#c62828">Casilla roja</b>: sin cubrir. A la derecha, cada matrícula tiene que marcar ✔ 1.</p>'}
  <div class="fs"><div class="p1">${encab}<div class="fsc">${izq}${der}${pan}</div></div><div class="p2">${encab}<div class="fsa">${GR.map((g,i)=>`<div>${tablaAus(g)}${i==3?totAus:''}</div>`).join('')}</div></div></div>`}
-// Escribe en la plantilla original solo las casillas que cambian, para conservar colores, fórmulas, formas y formato condicional.
-// ExcelJS se usa para calcular los cambios, pero no para generar el archivo (perdía parte del diseño).
-async function guardaFiel(bytes,wb,nombre,retoques){
- if(!window.JSZip)await carga('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js');
- const orig=new ExcelJS.Workbook();await orig.xlsx.load(bytes);
- const a=orig.worksheets[0],b=wb.worksheets[0],zip=await JSZip.loadAsync(bytes),NS='http://schemas.openxmlformats.org/spreadsheetml/2006/main';
- const lee=async p=>new DOMParser().parseFromString(await zip.file(p).async('string'),'application/xml');
- const hoja=Object.keys(zip.files).find(p=>/^xl\/worksheets\/[^/]+\.xml$/.test(p)),x=await lee(hoja),st=await lee('xl/styles.xml');
- const tags=(n,t)=>[...n.getElementsByTagNameNS(NS,t)],nuevo=(d,t,attr={})=>{const e=d.createElementNS(NS,t);for(const k in attr)e.setAttribute(k,attr[k]);return e};
- const celdas=new Map(tags(x,'c').map(c=>[c.getAttribute('r'),c]));
- const lista=t=>tags(st,t)[0],xfs=lista('cellXfs'),fonts=lista('fonts'),fills=lista('fills'),hechos={};
- const anade=(l,e)=>{l.appendChild(e);l.setAttribute('count',l.children.length);return l.children.length-1};
- const estilo=(s,font,fill)=>{const k=JSON.stringify([s,font,fill]);if(k in hechos)return hechos[k];
-  const xf=xfs.children[s].cloneNode(true);
-  if(font){const f=fonts.children[+xf.getAttribute('fontId')||0].cloneNode(true);
-   tags(f,'color').forEach(e=>e.remove());tags(f,'b').forEach(e=>e.remove());
-   if(font.bold)f.insertBefore(nuevo(st,'b'),f.firstChild);
-   f.insertBefore(nuevo(st,'color',{rgb:font.color}),tags(f,'sz')[0]?.nextSibling||null);
-   xf.setAttribute('fontId',anade(fonts,f));xf.setAttribute('applyFont','1')}
-  if(fill){const f=nuevo(st,'fill'),pf=nuevo(st,'patternFill',{patternType:fill.pattern||'none'});
-   for(const [t,c] of [['fgColor',fill.fgColor],['bgColor',fill.bgColor]])if(c)pf.appendChild(nuevo(st,t,c.argb?{rgb:c.argb}:c.theme!=null?{theme:c.theme,tint:c.tint||0}:{indexed:c.indexed}));
-   f.appendChild(pf);xf.setAttribute('fillId',anade(fills,f));xf.setAttribute('applyFill','1')}
-  return hechos[k]=anade(xfs,xf)};
- const valor=v=>v instanceof Date?v.getTime()/864e5+25569:v;
- // Fila 12 (BL1-12A): toma el formato de la fila 11
- for(const L of 'ABCDEFGHIJK'){const de=celdas.get(L+11),a12=celdas.get(L+12);if(de&&a12)a12.setAttribute('s',de.getAttribute('s')||0)}
- b.eachRow({includeEmpty:true},fila=>fila.eachCell({includeEmpty:true},y=>{
-  const r=y.address,c=celdas.get(r);if(!c||y.master!==y||tags(c,'f').length)return;
-  const doce=/^[A-K]12$/.test(r),o=a.getCell(r),base=doce?a.getCell(r.replace('12','11')):o;
-  const v=valor(y.value),cambiaV=JSON.stringify(v??null)!==JSON.stringify(valor(o.value)??null);
-  const f1=y.font||{},f0=base.font||{};
-  const cf=(f1.color?.argb||'')!==(f0.color?.argb||'')&&f1.color?.argb||!!f1.bold!==!!f0.bold;
-  const font=cf?{bold:!!f1.bold,color:f1.color?.argb||'FF000000'}:null;
-  const fill=JSON.stringify(y.fill||null)!==JSON.stringify(base.fill||null)?y.fill||{pattern:'none'}:null;
-  if(font||fill)c.setAttribute('s',estilo(+c.getAttribute('s')||0,font,fill));
-  if(!cambiaV)return;
-  while(c.firstChild)c.firstChild.remove();c.removeAttribute('t');
-  if(v==null||v==='')return;
-  if(typeof v=='number'){const e=nuevo(x,'v');e.textContent=v;c.appendChild(e)}
-  else{c.setAttribute('t','inlineStr');const is=nuevo(x,'is'),t=nuevo(x,'t');t.textContent=String(v);is.appendChild(t);c.appendChild(is)}}));
- // Los totales de ligeras tienen que contar también la fila 12. Se borran los resultados antiguos para que Excel recalcule.
- tags(x,'f').forEach(f=>{f.textContent=f.textContent.replace(/([E-J])7:\1(11)\b/g,'$17:$112');[...f.parentNode.children].forEach(e=>{if(e.localName=='v')e.remove()})});
- const lib=await lee('xl/workbook.xml');let cp=tags(lib,'calcPr')[0];if(!cp){cp=nuevo(lib,'calcPr');lib.documentElement.appendChild(cp)}cp.setAttribute('fullCalcOnLoad','1');
- if(retoques)retoques({x,st,celdas,nuevo,tags,anade,xfs,lista,lib});
- const txt=d=>new XMLSerializer().serializeToString(d);
- zip.file(hoja,txt(x));zip.file('xl/styles.xml',txt(st));zip.file('xl/workbook.xml',txt(lib));
- const blob=new Blob([await zip.generateAsync({type:'uint8array',compression:'DEFLATE'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
- const l=document.createElement('a');l.href=URL.createObjectURL(blob);l.download=nombre;document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(l.href),6e4)}
-// x.text de ExcelJS falla en las celdas combinadas vacías
-const texto=x=>{try{return x.text||''}catch(e){return ''}};
 // El Excel sigue la misma estructura que la pantalla y los totales son fórmulas
 async function excelSrv(){if(!window.ExcelJS)return alert('Hace falta internet. Recarga la página.');
  if(vista!='srv')return;draw();
@@ -1500,92 +1454,6 @@ async function excelSrv(){if(!window.ExcelJS)return alert('Hace falta internet. 
  wb.calcProperties.fullCalcOnLoad=true;
  ws.pageSetup.fitToHeight=0;
  return xdescarga(wb,`servicio_${dia.split('-').reverse().join('-')}.xlsx`)}
-async function excelSrvPlantilla(){if(!window.ExcelJS)return alert('Hace falta internet. Recarga la página.');
- const wb=new ExcelJS.Workbook(),sinCol=new Set;let bytes;
- try{if(!window.PLANTILLA)await carga('plantilla.js');bytes=Uint8Array.from(atob(PLANTILLA),x=>x.charCodeAt(0));await wb.xlsx.load(bytes)}catch(e){return alert('No se ha podido abrir la plantilla. Sube plantilla.js junto a la web.')}
- const f=dia,c=cerr(f),r=c?{}:calc(f),ws=wb.worksheets[0],num=x=>/^\d+$/.test(String(x).trim())?+x:x,val=t=>t.mat?num(t.mat):t.nom;
- const pon=(a,l)=>{const x=ws.getCell(a);x.value=l.length>1?l.join(' / '):l.length?l[0]:null;if(l.length)x.style={...x.style,alignment:{...x.style.alignment,shrinkToFit:true}}};
- // Se copia el estilo para no cambiar otras celdas que lo comparten
- const pinta=(a,verde,rojo,base,lleno,otra,primera)=>{const x=ws.getCell(a),st={...x.style};
-  st.font={...st.font,bold:primera||verde||st.font?.bold,color:{argb:primera?'FFC00000':verde?'FF0A7D1C':'FF000000'}};
-  st.fill=otra&&!verde&&!primera?xf('D9B3FF'):rojo?xf(lleno?'FFCDD2':'E53935'):base;x.style=st};
- const n=(a,b)=>Array.from({length:b-a+1},(_,i)=>a+i);
- const FIL=[[7,8,9,10,11,12,...n(15,25),28,29,32,33,...n(36,40),43,...n(46,50)],[...n(7,10),...n(12,20),...n(25,30),...n(34,38),40]];
- // La plantilla trae 5 filas de ligeras y hacen falta 6: la 12 (libre a la izquierda) copia el formato de la 11
- for(let k=1;k<=11;k++)ws.getCell(12,k).style={...ws.getCell(11,k).style};
- ws.getCell('D12').value=ws.getCell('D11').value;ws.getCell('C12').value=ws.getCell('C11').value;ws.getCell('C11').value=null;
- // Fondo normal de cada columna, tomado de una celda de la plantilla que no sea roja
- const esRojo=x=>/^FF(FF0000|E5[0-9A-F]{4}|C00000|FFCDD2)$/i.test(x?.fill?.fgColor?.argb||'');
- const fondo=(L,h)=>{const a=FIL[h].find(i=>!esRojo(ws.getCell(L+i)));return a?ws.getCell(L+a).fill:{type:'pattern',pattern:'none'}};
- hs().forEach((col,h)=>{const letras=[...(h?'QRSTUV':'EFGHIJ')],bases=letras.map(L=>fondo(L,h));
-  col.flatMap(g=>g.slice(1)).forEach((x,i)=>{const [sec,nom,veh,fr]=x.split('|'),k=sec+'|'+nom,ru=sec?srvRuta(sec,nom):null,fila=FIL[h][i];
-   if(!fila){if(!c&&(enFila(f,r,k,nom,ru).length||despDia(f).some(d=>d.k==k)))alert('La plantilla de Excel no tiene fila para '+nom+'. Apúntalo a mano.');return}
-   if(!h)[...(fila<=12?[['A','S-'+sec]]:[]),['B',nom]].forEach(([L,v])=>{const y=ws.getCell(L+fila);if(y.master===y)y.value=v});
-   const en=enFila(f,r,k,nom,ru),dp=c?[]:despDia(f).filter(d=>d.k==k),rj=fueraT(nom,f,ru)?[]:sinPeon(k,rojas(f,r,ru,fr));
-   const trastos=nom.startsWith('TRASTOS'),vehK=trastos?'TRASTOS':k,hoyToca=!fr||fr.replace(/\s/g,'').split('/').includes(DN[D(f).getUTCDay()]),sb=vehSub(vehK,f);
-   letras.forEach((L,p)=>{const q=en.filter(t=>colFila(t,r[t.id],f)==p);
-    const it=[...q.map(t=>({v:val(t),t,id:t.id})),...dp.filter(d=>d.col==p).map(d=>({v:num(d.n),id:d.i,t:pDesp(d)||undefined}))];
-    let v=it.map(x=>x.v),qi=it.flatMap(x=>x.t||[]);
-    if(h&&p==5){const [iz,de]=dosLados(it,it.map(x=>x.id),f),qd=de.flatMap(x=>x.t||[]);qi=iz.flatMap(x=>x.t||[]);v=iz.map(x=>x.v);pon('W'+fila,de.map(x=>x.v));
-     pinta('W'+fila,qd.some(t=>conduce(t,r[t.id],f)),false,fondo('W',h),de.length,qd.some(t=>otraCat(t,p)),qd.some(t=>conduce1(t,r[t.id],f)))}
-    pon(L+fila,v);
-    pinta(L+fila,qi.some(t=>conduce(t,r[t.id],f)),rj.includes(p),bases[p],ws.getCell(L+fila).value!=null,qi.some(t=>otraCat(t,p)),qi.some(t=>conduce1(t,r[t.id],f)))});
-   const veBase=sb?sb.v:vehFijo(vehK,veh),ve=trastos&&!hoyToca?'':veBase;if(sec&&(trastos||ve||(S.vehFijo&&vehK in S.vehFijo)))ws.getCell((h?'O':'C')+fila).value=ve?num(ve):null;
-    // La plantilla trae los días antiguos de trastos
-    if(trastos)ws.getCell((h?'P':'D')+fila).value=fr;
-   if(fueraT(nom,f,ru))ws.getCell((h?'P':'D')+fila).value='Fuera de temporada'})});
- // Nombres de «Personal sector»: la plantilla trae los antiguos
- ['SECTOR 1','SECTOR 2','SECTOR 11','SECTOR 12-A','SECTOR 12-B'].forEach((v,i)=>ws.getCell('M'+(34+i)).value=v);
- ws.getCell('M40').value=ws.getCell('P40').value=null;
- // Jefes de sector: presentes arriba; ausentes en su bloque de «Absentisme»
- const jp=c?[]:jefesServ(f);[0,1,2].forEach(i=>{const j=jp[i];ws.getCell('M'+(44+i)).value=j&&j.m?num(j.m):null;ws.getCell('P'+(44+i)).value=j&&j.n?j.n:null});
- if(jp.length>3)alert('La plantilla de Excel solo tiene sitio para 3 jefes de sector. Apunta a mano: '+jp.slice(3).map(j=>j.m||j.n).join(', '));
- ['E','A','F','V','DC','DD','DF','HS','P','PR','DP'].forEach((m,i)=>{const l=c?[]:ausJ(f).filter(x=>x.t==m),L='MNOPRSTUVW'[i];
-  if(!L){if(l.length)sinCol.add('D.P.');return}
-  l.slice(0,16).forEach((x,k)=>ws.getCell(L+(94+k)).value=num(x.j))});
- // Ausencias: un bloque por categoría y una columna por motivo
- [[2,'ABCDFGHJ',65,88],[1,'MNOPRSTV',65,88],[0,'ABCDFGHJ',94,121]].forEach(([cat,cols,a,b])=>{
-  const lista=m=>c?[]:vivos(f).filter(t=>(t.cat==3?0:t.cat)==cat&&motSrv(t,f,r)==m);
-  const llena=(L,m)=>{const l=lista(m);n(a,b).forEach((fila,i)=>pon(L+fila,l[i]?[val(l[i])]:[]))};
-  ['E','A','F','V','DC','DD','DF','P'].forEach((m,j)=>llena(cols[j],m));
-  // H.S., P.R. y D.P.: se busca su columna por el título de la plantilla
-  const [c1,c2]=cat==1?[13,23]:[1,12];
-  [['HS','H.S.'],['PR','P.R.'],['DP','D.P.']].forEach(([m,tit])=>{let L='';
-   for(let fila=a-1;fila>=a-6&&!L;fila--)for(let k=c1;k<=c2;k++){const x=ws.getCell(fila,k);if(liso(texto(x))==liso(tit)){L=x.address.replace(/\d+/,'');break}}
-   if(L)llena(L,m);else if(lista(m).length)sinCol.add(tit)})});
- // Total plantilla: en servicio + ausentes
- const tt=totales(f,r);
- let hecho=0;ws.eachRow(fila=>fila.eachCell(x=>{if(hecho||!/total\s*(de\s*)?plantil/i.test(texto(x)))return;
-  for(let k=x.col+1;k<=x.col+8;k++){const y=ws.getCell(x.row,k);if(y.master===x.master)continue;y.value=tt.suma;hecho=1;break}}));
- ws.getCell('V3').value=D(f);ws.pageSetup.printArea='A1:W54';wb.calcProperties.fullCalcOnLoad=true;
- if(sinCol.size)alert('En la plantilla no encuentro la columna '+[...sinCol].join(', ')+' Apúntalo a mano en el Excel.');
- return guardaFiel(bytes,wb,`servicio_${f.split('-').reverse().join('-')}.xlsx`,({x,st,celdas,nuevo,tags,anade,xfs,lista,lib})=>{
-  // Impresión: la hoja de servicio y, en otra página, los bloques de ausencias
-  tags(lib,'definedName').filter(e=>e.getAttribute('name')=='_xlnm.Print_Area').forEach(e=>{const h=e.textContent.split('!')[0];e.textContent=`${h}!$A$1:$W$54,${h}!$A$56:$W$122`});
-  // Se cambia el contenido de la fórmula (no se quita) para que Excel no pida reparar el archivo
-  [['T52',tt.serv],['T53',tt.aus],['T54',tt.suma]].forEach(([a,v])=>{const e=celdas.get(a),fx=e&&tags(e,'f')[0];if(!fx)return;
-   [...fx.attributes].forEach(t=>fx.removeAttribute(t.name));fx.textContent=String(v)});
-  // Total plantilla en verde si no quedan casillas rojas y cuadra con Trabajadores; en rojo si no
-  const tc=celdas.get('T54');if(tc&&!c){const fills=lista('fills'),fill=nuevo(st,'fill'),pf=nuevo(st,'patternFill',{patternType:'solid'});
-   pf.appendChild(nuevo(st,'fgColor',{rgb:tt.ok?'FF92D050':'FFFF5050'}));fill.appendChild(pf);
-   const xf=xfs.children[+tc.getAttribute('s')||0].cloneNode(true);
-   xf.setAttribute('fillId',anade(fills,fill));xf.setAttribute('applyFill','1');tc.setAttribute('s',anade(xfs,xf))}
-  // En rojo las dos primeras filas de jefes de sector si se quedan vacías
-  if(!c){const fills=lista('fills');for(let i=jefesServ(f).length;i<2;i++)for(const a of ['M'+(44+i),'P'+(44+i)]){const e=celdas.get(a);if(!e)continue;
-   const fill=nuevo(st,'fill'),pf=nuevo(st,'patternFill',{patternType:'solid'});pf.appendChild(nuevo(st,'fgColor',{rgb:'FFFF5050'}));fill.appendChild(pf);
-   const xf=xfs.children[+e.getAttribute('s')||0].cloneNode(true);xf.setAttribute('fillId',anade(fills,fill));xf.setAttribute('applyFill','1');e.setAttribute('s',anade(xfs,xf))}}
-  const bordes=lista('borders'),hechos={},grueso=(a,lado)=>{const e=celdas.get(a);if(!e)return;const s=+e.getAttribute('s')||0,k=s+lado;
-   if(!(k in hechos)){const xf=xfs.children[s].cloneNode(true),b=bordes.children[+xf.getAttribute('borderId')||0].cloneNode(true),
-     n=nuevo(st,lado,{style:'thick'}),viejo=tags(b,lado)[0];n.appendChild(nuevo(st,'color',{rgb:'FF000000'}));
-    if(viejo)b.replaceChild(n,viejo);else b.insertBefore(n,tags(b,'diagonal')[0]||null);
-    xf.setAttribute('borderId',anade(bordes,b));xf.setAttribute('applyBorder','1');hechos[k]=anade(xfs,xf)}
-   e.setAttribute('s',hechos[k])};
-  hs().forEach((col,h)=>{let i=0;col.forEach(g=>{let ant;g.slice(1).forEach(x=>{const sec=x.split('|')[0],fila=FIL[h][i++];
-    if(fila&&ant!==undefined&&sec!=ant)for(const L of h?'MNOPQRSTUVW':'ABCDEFGHIJK'){grueso(L+fila,'top');grueso(L+(fila-1),'bottom')}
-    ant=sec})})});
-  // Celdas unidas: PEL P de «Personal sector» y los nombres de sector
-  const um=tags(x,'mergeCells')[0];
-  ['V33:W33','M34:N34','M35:N35','M36:N36','M37:N37','M38:N38'].forEach(ref=>{if(![...um.children].some(m=>m.getAttribute('ref')==ref))anade(um,nuevo(x,'mergeCell',{ref}))})})}
 // Apuntar ausencias sin salir de la hoja; g es la categoría de la fila pulsada
 function srvAusT(m,g){if(LECTOR)return;const f=dia,r=calc(f),de=t=>g==null||t.cat==g,
  aqui=g==null?[]:vivos(f).filter(t=>de(t)&&motSrv(t,f,r)==m),libres=orden(f).filter(t=>de(t)&&!finC(t,f));
@@ -1697,10 +1565,6 @@ function guardarAusJ(m){if(LECTOR)return;const j=gid('aj_j').value,de=gid('aj_d'
  if(pres.length&&!confirm(j+' está presente el '+pres.slice(0,5).map(fc).join(', ')+(pres.length>5?'…':'')+'.\n\n¿Quieres pasarlo a ausente ('+AUS[m].toLowerCase()+')?'))return;
  pres.forEach(f=>S.presJ[f]=S.presJ[f].filter(x=>x!=j));
  (S.ausJ=quedan()).push({i:uid(),j,t:m,de,a});save();dlg.close();draw();avisaCerrado(de,a)}
-function srvJefes(){if(LECTOR)return;
- fq(`<h2>Jefes de sector</h2><p class="ayuda">Cuentan en los totales de la hoja.</p>${jefes().map((j,i)=>`<div class="bar"><input id="jm${i}" size="8" aria-label="Matrícula" value="${esc(j.m)}"><input id="jn${i}" aria-label="Nombre" placeholder="Nombre" value="${esc(j.n)}"></div>`).join('')}
- <p><button class="on" onclick="guardarJefes()">Guardar</button> <button onclick="dlg.close()">Cancelar</button></p>`)}
-function guardarJefes(){if(LECTOR)return;S.jefes=jefes().map((j,i)=>({m:corta(gid('jm'+i).value),n:gid('jn'+i).value.trim()}));save();dlg.close();draw()}
 function imprimirHoja(){const f=dia,i=inf(f),r=i.r,impar=D(f).getUTCDay()%2;let h='';
  if(i.c)h='<p><b>Domingo o festivo: sin rutas de diario.</b></p><p><b>Voluntarios:</b> '+(volNombres(f)||'nadie')+'</p>';
  else{
@@ -1943,9 +1807,36 @@ V.fest=()=>{const l=[...S.fest].sort(),prox=l.find(f=>f>=HOY);
  const txt=(f,o)=>D(f).toLocaleDateString('es-ES',{...o,timeZone:'UTC'}).replace(/^./,c=>c.toUpperCase());
  const meses=fs=>{const m={};fs.forEach(f=>(m[f.slice(0,7)]=m[f.slice(0,7)]||[]).push(f));return '<div class="fe-grid">'+Object.values(m).map(x=>`<section class="card"><h3>${txt(x[0],{month:'long'})} ${x[0].slice(0,4)}</h3>${x.map(f=>`<div class="fe-dia${f==prox?' prox':''}"><b>${+f.slice(8)}</b><span>${txt(f,{weekday:'long'})}${f==prox?`<small>${f==HOY?'Hoy':'Próximo'}</small>`:''}</span><button onclick="festQuitar('${f}')" aria-label="Quitar el festivo del ${fc(f)}">Quitar</button></div>`).join('')}</section>`).join('')+'</div>'};
  const fut=l.filter(f=>f>=HOY),pas=l.filter(f=>f<HOY);
- return `<h2>Festivos</h2><p class="ayuda">Días sin servicio de diario. Al añadir o quitar uno se recalculan los descansos de esa semana. Los días ya pasados no cambian.</p><div class="bar"><input type="date" id="nf" aria-label="Fecha del festivo"><button class="on" onclick="festAdd(nf.value)">Añadir festivo</button></div>`+(fut.length?meses(fut):'<div class="card">No hay festivos próximos. Elige una fecha y pulsa «Añadir festivo».</div>')+(pas.length?`<details class="fe-pas"><summary>Festivos pasados (${pas.length})</summary>${meses(pas)}</details>`:'')};
+ return `<h2>Festivos</h2><p class="ayuda">Días sin servicio de diario. Al añadir o quitar uno se recalculan los descansos de esa semana. Los días ya pasados no cambian.</p><div class="bar"><input type="date" id="nf" aria-label="Fecha del festivo"><button class="on" onclick="festAdd(nf.value)">Añadir festivo</button>${LECTOR?'':'<button onclick="fpdf.click()">Subir calendario de festivos (PDF)</button><input type="file" id="fpdf" accept=".pdf" hidden onchange="festPdf(this.files[0]);this.value=\'\'">'}</div>`+(fut.length?meses(fut):'<div class="card">No hay festivos próximos. Elige una fecha y pulsa «Añadir festivo».</div>')+(pas.length?`<details class="fe-pas"><summary>Festivos pasados (${pas.length})</summary>${meses(pas)}</details>`:'')};
 function festAdd(f){if(!f)return alert('Elige una fecha.');if(S.fest.includes(f))return alert('Ese día ya es festivo.');cambio(()=>{S.fest.push(f);if(f>=HOY)delete S.hist[f]})}
 function festQuitar(f){if(!confirm('¿Quitar el festivo del '+fc(f)+'?'))return;cambio(()=>{S.fest=S.fest.filter(x=>x!=f);if(f>=HOY)delete S.hist[f]})}
+// Festivos a partir de un PDF (calendario laboral en castellano o catalán). Siempre se revisan antes de guardar.
+const MESPDF={enero:1,gener:1,febrero:2,febrer:2,marzo:3,marc:3,abril:4,mayo:5,maig:5,junio:6,juny:6,julio:7,juliol:7,agosto:8,agost:8,septiembre:9,setiembre:9,setembre:9,octubre:10,noviembre:11,novembre:11,diciembre:12,desembre:12};
+let pdfTxt='';
+function anioPdf(t){const h=+HOY.slice(0,4),l=(t.match(/\b20\d\d\b/g)||[]).map(Number).filter(a=>a>=h&&a<=h+5);return l.length?Math.max(...l):h+1}
+function fechasPdf(texto,anio){const t=sinAc(texto).replace(/\s+/g,' '),o=new Map,
+ pon=(d,m,i)=>{const f=anio+'-'+String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0'),x=D(f);if(isNaN(x)||iso(x)!=f||o.has(f))return;
+  // La fecha de una ley o decreto citado no es un festivo: sale sin marcar
+  o.set(f,{f,ley:/\d+\/\d{4}\s*,?\s*(de )?$/.test(t.slice(0,i)),ctx:texto.replace(/\s+/g,' ').slice(Math.max(0,i-30),i+60)})};
+ const n='\\d{1,2}(?: ?(?:er|r|n|t|o|º)(?![a-z]))?',re=new RegExp('\\b((?:'+n+' ?(?:,| y | i ) ?)*'+n+') ?(?:de |d[\'’] ?)('+Object.keys(MESPDF).join('|')+')\\b(?: ?(?:de |del |d[\'’])?((?:19|20)\\d\\d))?','g');
+ for(const x of t.matchAll(re)){if(x[3]&&+x[3]!=anio)continue;x[1].match(/\d+/g).forEach(d=>pon(+d,MESPDF[x[2]],x.index))}
+ for(const x of t.matchAll(/\b(\d{1,2})[\/.-](\d{1,2})[\/.-](20\d\d)\b/g))if(+x[3]==anio)pon(+x[1],+x[2],x.index);
+ return [...o.values()].sort((a,b)=>a.f<b.f?-1:1)}
+async function festPdf(file){if(LECTOR||!file)return;const V3='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';let t='';
+ try{if(!window.pdfjsLib)await carga(V3+'pdf.min.js');pdfjsLib.GlobalWorkerOptions.workerSrc=V3+'pdf.worker.min.js';
+  const doc=await pdfjsLib.getDocument({data:await file.arrayBuffer(),isEvalSupported:false}).promise;
+  for(let i=1;i<=doc.numPages;i++)(await (await doc.getPage(i)).getTextContent()).items.forEach(x=>t+=x.str+(x.hasEOL?' ':''))}
+ catch(e){return alert('No se ha podido leer el PDF. Comprueba que hay conexión y que el archivo es un PDF.')}
+ pdfTxt=t;festRevisa(anioPdf(t))}
+function festRevisa(anio){const l=fechasPdf(pdfTxt,anio).filter(x=>x.f>=HOY),hy=+HOY.slice(0,4);
+ fq(`<h2>Festivos encontrados en el PDF</h2><label>Año<select class="campo" onchange="festRevisa(+this.value)">${[0,1,2,3,4,5].map(i=>opt(hy+i,hy+i,anio)).join('')}</select></label>
+ ${l.length?`<p>Revisa la lista con el calendario delante: desmarca lo que no sea festivo. Al año suelen ser unos 14, contando los 2 locales de Palma.</p>
+ <div class="zonas">${l.map(x=>{const ya=S.fest.includes(x.f);return `<label><input type="checkbox" class="fp" value="${x.f}" ${ya?'disabled':x.ley?'':'checked'}><span><b>${fl(x.f)}</b>${ya?' (ya está)':''}<br><small class="mute">…${esc(x.ctx)}…</small></span></label>`}).join('')}</div>
+ <p><button class="on" onclick="festPdfGuardar()">Añadir los marcados</button> <button onclick="dlg.close()">Cancelar</button></p>`
+ :`<p class="falta">No he encontrado fechas de ${anio} en este PDF.</p><p>Puede pasar si es una imagen escaneada o un calendario con los días solo coloreados. En ese caso, añádelos a mano.</p><p><button onclick="dlg.close()">Cerrar</button></p>`}`)}
+function festPdfGuardar(){if(LECTOR)return;const l=[...dlg.querySelectorAll('.fp:checked')].map(c=>c.value);
+ if(!l.length)return alert('No has marcado ningún día.');
+ cambio(()=>l.forEach(f=>{if(!S.fest.includes(f)){S.fest.push(f);delete S.hist[f]}}));dlg.close();alert('Añadidos '+l.length+' festivos.')}
 // Vista semanal
 V.sem=()=>{const ds=[0,1,2,3,4,5,6].map(i=>add(sm,i)),ids=new Set(slotsDe(ds).map(q=>q.id)),sl=slotsOrd().filter(q=>ids.has(q.id)),rs=ds.map(calc);
  return `<div class="bar"><button onclick="sm=add(sm,-7);draw()">‹ Semana anterior</button><button onclick="sm=lunesDe(HOY);draw()">Esta semana</button><button onclick="sm=add(sm,7);draw()">Semana siguiente ›</button><button onclick="salida()">Imprimir / PDF</button></div>
@@ -2003,7 +1894,7 @@ function diasMin(){const l=[];for(let i=0;i<14;i++){const f=add(HOY,i),m=faltaPe
 function cardMin(){const l=diasMin();return l.length?`<div class="card dupc"><h3>Falta personal en los próximos 14 días</h3>${l.map(([f,m])=>`<div class="row"><span><b>${esc(fc(f))}</b>: no hay suficientes ${m}</span>${LECTOR?'':`<button onclick="dia='${f}';ir('dia')">Ver</button>`}</div>`).join('')}<p class="ayuda" style="margin:8px 0 0">Se cuenta a quien no está de descanso, vacaciones o ausente frente a los puestos de las rutas.</p></div>`:''}
 function modoLector(){
  window.editar=()=>{};
- ['asignar','asignarF','ed','borrar','editarRuta','guardarRuta','quitarRuta','cargarS12','quitarAus','editarAus','guardarAus','editarOrigen','guardarOrigen','quitarOrigen','abrirLote','guardarLote','festivo','restaurar','importarMes','vaciar','guardarNotas','quitarNota','cambio','copia','rellenarMes','rellenarTitulares','vaciarMes','golpeDia','faltaAlguien','finAus','deshacer','rehacer','quitarDeRuta','toggleAuto','volAdd','volQuitar','srvCelda','srvAusT','srvAusGuardar','srvAusMarcar','srvGuardar','srvQuitar','srvQuitarD','srvVeh','guardarVeh','quitarVeh','srvJefes','presJAdd','presJQuitar','edContrato','editarCto','guardarCto','quitarCto','quitarBaja','nuevoContrato','guardarContrato','guardarJefes','srvAusJ','guardarAusJ','quitarAusJ','darDescanso','festAdd','festQuitar'].forEach(n=>window[n]=()=>{alert('Solo lectura: no puedes hacer cambios.');draw()});
+ ['asignar','asignarF','ed','borrar','editarRuta','guardarRuta','quitarRuta','cargarS12','quitarAus','editarAus','guardarAus','editarOrigen','guardarOrigen','quitarOrigen','abrirLote','guardarLote','festivo','restaurar','importarMes','vaciar','guardarNotas','quitarNota','cambio','copia','rellenarMes','rellenarTitulares','vaciarMes','golpeDia','faltaAlguien','finAus','deshacer','rehacer','quitarDeRuta','toggleAuto','volAdd','volQuitar','srvCelda','srvAusT','srvAusGuardar','srvAusMarcar','srvGuardar','srvVeh','guardarVeh','quitarVeh','presJAdd','presJQuitar','edContrato','editarCto','guardarCto','quitarCto','quitarBaja','nuevoContrato','guardarContrato','srvAusJ','guardarAusJ','darDescanso','festAdd','festPdf','festPdfGuardar','festQuitar'].forEach(n=>window[n]=()=>{alert('Solo lectura: no puedes hacer cambios.');draw()});
  document.body.classList.add('lector')}
 function entrarOk(){hdl.innerHTML=LOGO+'<span class="sep"></span><div><b>Planilla mensual</b></div>';document.querySelector('link[rel=icon]').href=ICONO;document.body.classList.remove('login');vista='hoy';draw()}
 function inicio(){
