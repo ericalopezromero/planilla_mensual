@@ -2373,6 +2373,9 @@ function buscaZonas(){
   else [...t.rows].slice(1).forEach(tr=>l.push({n:nombreZona(tr.cells[0]),els:[tr]}))});
  const ley=main.querySelector('.leyd[open]');if(ley)l.push({n:'Leyenda',els:[ley]});
  return l}
+// Nombre del PDF del calendario anual: matrícula, nombre y año
+function tituloAnual(){const t=!todos&&S.w.find(t=>t.id==tw);
+  return (t?[t.mat,t.nom].filter(Boolean).join(' '):'Todos')+' - Calendario '+ay}
 function salida(alTerminar){
  zonas=buscaZonas();
  const titulo=document.title,fin=()=>{removeEventListener('afterprint',fin);document.title=titulo;
@@ -2388,7 +2391,7 @@ function salida(alTerminar){
  gid('z_ok').onclick=()=>{const si=new Set([...dlg.querySelectorAll('.zi:checked')].map(c=>+c.value));
   if(zonas.length&&!si.size)return alert('Marca al menos una zona.');
   seguir=true;ponPapel(gid('z_papel').value);dlg.close();aplicaZonas(si);
-  document.title=(document.body.classList.contains('hoja')?'Hoja del día '+dia:vista=='srv'?'Hoja de servicio '+dia:NAV[vista][1]);
+  document.title=(document.body.classList.contains('hoja')?'Hoja del día '+dia:vista=='srv'?'Hoja de servicio '+dia:vista=='anual'?tituloAnual():NAV[vista][1]);
   addEventListener('afterprint',fin);setTimeout(print,50)};
  dlg.addEventListener('close',()=>{if(!seguir)alTerminar?.()},{once:true})}
 function aplicaZonas(si){
