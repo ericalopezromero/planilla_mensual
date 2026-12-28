@@ -1377,7 +1377,7 @@ function vServicio(){const f=dia,c=cerr(f),res=c?{}:calc(f),usados=new Set,cnt=[
   const trastos=nom.startsWith('TRASTOS'),vehK=trastos?'TRASTOS':k,hoyToca=!fr||fr.replace(/\s/g,'').split('/').includes(DN[D(f).getUTCDay()]);
   const sbReal=vehSub(vehK,f),oculta=trastos&&!hoyToca,sb=oculta?null:sbReal,vehBase=vehFijo(vehK,veh),vehTxt=oculta?'':(sb?sb.v:vehBase);
   const pel=cel[5][0],conVeh=trastos?(hoyToca?vehTxt:''):(sb?.v||vehBase);
-  if(!c&&!sinVerde(k,f)&&conVeh&&pel.length&&!cel.slice(0,4).some(v=>v.length)&&!pel[0].includes('cond1'))
+  if(!c&&!sinVerde(k,f)&&pel.length&&(VERDE_HASTA.includes(k)||(conVeh&&!cel.slice(0,4).some(v=>v.length)))&&!pel[0].includes('cond1'))
    pel[0]=pel[0].startsWith('<span')?pel[0].replace('class="','class="cond ').replace(/ ?\botra(?=")/,''):`<span class="cond">${pel[0]}</span>`;
   const rj=ft?[]:sinPeon(k,rojas(f,res,ru,fr));
   const vinc=sec&&!esCuba(nom)&&!LECTOR&&(!ru||S.srvMap?.[k]!=null)?`<select class="no" aria-label="Ruta de la web para ${nom}" onchange="srvVincular('${k}',this.value)">${opt('','Vincular ruta…',ru?.id)}${S.rutas.map(q=>opt(q.id,q.c,ru?.id)).join('')}</select>`:'';
