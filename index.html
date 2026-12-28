@@ -334,8 +334,8 @@ const slots=f=>(aplicaCfg(),S.rutas).filter(r=>!f||(activa(r,f)&&tocaDia(r,f))).
 function rutasSinPeon(){if(!cacheC.sp){const s=new Set;hs().flat().forEach(g=>g.slice(1).forEach(x=>{const [sec,nom]=x.split('|');if(sec&&noPeon(sec+'|'+nom)){const r=srvRuta(sec,nom);if(r)s.add(r.id)}}));cacheC.sp=s}return cacheC.sp}
 const sinMiPeon=(r,f)=>rutasSinPeon().has(r.id)&&!(f&&f<HOY&&Object.values(S.hist[f]||{}).includes(r.id+':1'));
 const puestoQuitado=v=>String(v).endsWith(':1')&&rutasSinPeon().has(String(v).slice(0,-2));
-function libra(t,f){const d=D(f).getUTCDay();
- if(t.vs&&f>=t.vs.de)return d==(mod(week(f)+t.vs.p,2)?5:6);
+function libra(t,f){if(t.antes&&f<t.antes.hasta)t=t.antes;const d=D(f).getUTCDay();
+ if(t.tipo=='dos')return d==(mod(t.fase+week(f),2)?t.d2:t.d1);
  if(t.tipo=='no')return false;
  if(t.tipo=='sem')return d==mod(t.fase+week(f),6)+1;
  if(t.tipo=='fijo')return d==mod(t.fase,6)+1;
@@ -447,19 +447,29 @@ function migraVehTrastos(){if(LECTOR||S.vehTrastosV2)return;S.vehTrastosV2=1;let
   claves.forEach(k=>{if(k in S.vehFijo){delete S.vehFijo[k];chg=1}})}
  if(S.veh&&S.veh.some(x=>claves.includes(x.k))){S.veh=S.veh.map(x=>claves.includes(x.k)?{...x,k:'TRASTOS'}:x);chg=1}
  if(chg)save()}
-// Listeras: desde marzo de 2027 siguen el viernes/sábado alterno que tienen puesto en enero y febrero
-function vieSab(){if(LECTOR||S.vieSabV1)return;cacheC={};
- const l=['5062','5251'].map(m=>S.w.find(t=>corta(t.mat)==m));
- if(l.some(t=>!t))return alert('No encuentro las matrículas 5062 y 5251: no he cambiado los descansos.');
- const fases=l.map(t=>{const n=[0,0];for(let f='2027-01-01';f<'2027-03-01';f=add(f,1)){const d=D(f).getUTCDay();
-   if((d==5||d==6)&&['DC','DCV'].includes(vacAdj(t,f,calc(f)[t.id]||'')))n[mod(d==5?1-week(f):week(f),2)]++}
-  const p=n[1]>n[0]?1:0;return n[p]>=4&&n[p]>=3*n[1-p]?p:null});
- const mal=l.filter((t,i)=>fases[i]===null);
- if(mal.length)return alert('No veo clara la secuencia viernes/sábado de enero y febrero de '+mal.map(conMat).join(' y ')+'. No he cambiado nada.');
- if(fases[0]==fases[1])return alert('Sandra y Cristina libran el mismo día en enero y febrero. Revísalo: no he cambiado nada.');
- l.forEach((t,i)=>t.vs={de:'2027-03-01',p:fases[i]});S.vieSabV1=1;save();
- const juntas=[];for(let f='2027-03-01';f<'2028-01-01';f=add(f,1))if(!cerr(f)&&l.every(t=>calc(f)[t.id]=='DC'))juntas.push(fc(f));
- alert('Descansos de viernes/sábado puestos desde marzo de 2027.'+(juntas.length?'\n\nRevisa, libran las dos: '+juntas.join(', '):'\n\nNo coinciden ningún día.'))}
+// Regla «alterna entre dos días»: convierte la secuencia viernes/sábado puesta antes a Sandra y Cristina
+function dosDias(){if(LECTOR)return;const l=S.w.filter(t=>t.vs);if(!l.length)return;
+ l.forEach(t=>{t.antes={hasta:t.vs.de,tipo:t.tipo,fase:t.fase};t.tipo='dos';t.d1=5;t.d2=6;t.fase=mod(t.vs.p+1,2);delete t.vs});
+ if(l.length==2){l[0].par=l[1].id;l[1].par=l[0].id}save()}
+const DIAS2=['lunes','martes','miércoles','jueves','viernes','sábado'];
+// Semana de referencia: la actual, o la primera en la que ya vale la regla
+const refDos=t=>t.antes&&t.antes.hasta>HOY?t.antes.hasta:lunesDe(HOY);
+function celDos(t){const w=week(refDos(t)),hoy=mod(t.fase+w,2),
+ dsel=k=>`<select aria-label="${k=='d1'?'Primer':'Segundo'} día" onchange="edDos('${t.id}','${k}',+this.value)">${DIAS2.map((n,i)=>opt(i+1,n,t[k])).join('')}</select>`;
+ return `<div style="white-space:nowrap">${dsel('d1')} y ${dsel('d2')}</div>
+ <div style="white-space:nowrap">Semana del ${fcn(refDos(t))}: <select aria-label="Qué día libra esa semana" onchange="edDos('${t.id}','fase',+this.value)">${[t.d1,t.d2].map((d,i)=>opt(i,DIAS2[d-1],hoy)).join('')}</select></div>
+ <div style="white-space:nowrap">Se turna con <select aria-label="Compañero con el que se turna" onchange="edDos('${t.id}','par',this.value)">${opt('','Nadie',t.par||'')}${S.w.filter(o=>o.id!=t.id&&o.activo!==false).sort(porAnt).map(o=>opt(o.id,conMat(o),t.par)).join('')}</select></div>`}
+function suelta(t){const o=S.w.find(o=>o.id==t.par);if(o&&o.par==t.id)delete o.par;delete t.par}
+function edDos(id,k,v){if(LECTOR)return;const t=S.w.find(t=>t.id==id),o=S.w.find(o=>o.id==(k=='par'?v:t.par));
+ if((k=='d1'&&v==t.d2)||(k=='d2'&&v==t.d1)){alert('Elige dos días distintos.');return draw()}
+ if(!confirm('Cambiará el calendario de '+conMat(t)+(o?' y de '+conMat(o):'')+' desde hoy. ¿Seguro?'))return draw();
+ marca={w:id};cambio(()=>{const t=S.w.find(t=>t.id==id);
+  if(k=='par'){suelta(t);const o=S.w.find(o=>o.id==v);if(!o)return;suelta(o);t.par=o.id;o.par=t.id}
+  else if(k=='fase')t.fase=mod(v-week(refDos(t)),2);else t[k]=v;
+  // El compañero lleva los mismos dos días, al revés
+  const o=S.w.find(o=>o.id==t.par);if(!o)return;
+  if(o.tipo!='dos'){delete o.antes;o.tipo='dos'}
+  o.d1=t.d1;o.d2=t.d2;o.fase=mod(t.fase+1,2)})}
 function festivos(){if(LECTOR)return;S.fest=S.fest||[];S.festAuto=S.festAuto||[];FEST.forEach(f=>{if(f>=HOY&&!S.festAuto.includes(f)){S.festAuto.push(f);if(!S.fest.includes(f))S.fest.push(f)}})}
 let vista='hoy',mes=HOY.slice(0,7),dia=HOY,sm=lunesDe(HOY);
 const celda=(t,f,r,sl)=>celdaBase(t,f,r,sl);
@@ -620,7 +630,7 @@ trab(){const sl=slots(),w=week(HOY);
  const fases=t=>t.tipo=='no'?['—']:t.tipo=='rot'?Array.from({length:10},(_,p)=>p%2?L[(p-1)/2]:'sábado (próx. '+L[p/2%5]+')'):t.tipo=='sem'||t.tipo=='fijo'?['lunes','martes','miércoles','jueves','viernes','sábado']:['lunes y martes','nada (próx. mié-jue)','miércoles y jueves','nada (próx. vie-sáb)','viernes y sábado','nada (próx. lun-mar)'];
  return `<div class="bar"><button class="on" onclick="cambio(()=>S.w.push({id:uid(),nom:'Nuevo',cat:0,dias:0,diasF:HOY,mat:'',tipo:'sem',fase:0,fija:''}))">Añadir trabajador</button><button onclick="nuevoJefe()">Añadir jefe de sector</button>${LECTOR?'':'<button onclick="antFile.click()">Cargar antigüedad (Excel)</button><input type="file" id="antFile" accept=".xlsx" hidden onchange="cargaAnt(this.files[0]);this.value=\'\'">'}</div><div class="wrap ttrab"><table><tr><th>Nombre</th><th>Categoría</th><th>Matrícula</th><th>Tipo de contrato</th><th>Antigüedad (días SAP)</th><th>En plantilla</th><th>Descanso</th><th>Día que libra</th><th>Ruta fija</th><th>Suplente listera</th><th></th></tr>
  ${filasJefes()}${[2,1,0,3].map(c=>{const g=S.w.filter(t=>t.cat==c).sort(porAnt);return g.length?`<tr><td class="gr" colspan="11"><span>${CATP[c]} (${g.length})</span></td></tr>`+g.map(t=>{const e=(k,x='this.value')=>`onchange="ed('${t.id}','${k}',${x})"`;return `<tr data-row="${t.id}"><td><input value="${esc(t.nom)}" ${e('nom')}></td><td><select ${e('cat','+this.value')}>${CAT.map((c,i)=>opt(i,c,t.cat)).join('')}</select></td><td>${t.cat==3?'—':`<input size="7" value="${esc(t.mat||'')}" ${e('mat')}>`}</td><td>${celContrato(t)}</td><td><input type="number" style="width:90px" value="${antig(t)}" ${e('dias','+this.value')}></td><td><input type="checkbox" ${t.activo!==false?'checked':''} ${e('activo','this.checked')}>${desdeTxt(t)}${bajasTxt(t)}</td>
- <td><select ${e('tipo')}>${opt('fijo','Siempre el mismo día',t.tipo)}${opt('sem','1 día cada semana (rotativo)',t.tipo)}${opt('alt','2 días, semanas alternas',t.tipo)}${opt('rot','Sábado alterno + 1 día rotativo',t.tipo)}${opt('no','En blanco (sin descansos)',t.tipo)}</select>${t.vs?'<small style="display:block;color:var(--mute);white-space:nowrap">Desde '+fcn(t.vs.de)+': viernes/sábado alternos</small>':''}</td><td><select ${t.tipo=='no'?'disabled':''} ${e('fase',`mod(+this.value-${t.tipo=='fijo'?0:w},${t.tipo=='rot'?10:6})`)}>${fases(t).map((l,i)=>opt(i,l,mod(t.fase+(t.tipo=='fijo'?0:w),t.tipo=='rot'?10:6))).join('')}</select></td>
+ <td><select ${e('tipo')}>${opt('fijo','Siempre el mismo día',t.tipo)}${opt('sem','1 día cada semana (rotativo)',t.tipo)}${opt('alt','2 días, semanas alternas',t.tipo)}${opt('rot','Sábado alterno + 1 día rotativo',t.tipo)}${opt('dos','Alterna entre dos días',t.tipo)}${opt('no','En blanco (sin descansos)',t.tipo)}</select>${t.antes?'<small style="display:block;color:var(--mute);white-space:nowrap">Desde '+fcn(t.antes.hasta)+' (antes, como estaba)</small>':''}</td><td>${t.tipo=='dos'?celDos(t):`<select ${t.tipo=='no'?'disabled':''} ${e('fase',`mod(+this.value-${t.tipo=='fijo'?0:w},${t.tipo=='rot'?10:6})`)}>${fases(t).map((l,i)=>opt(i,l,mod(t.fase+(t.tipo=='fijo'?0:w),t.tipo=='rot'?10:6))).join('')}</select>`}</td>
  <td>${t.cat==3?'—':`<select ${e('fija')}>${opt('','Sin ruta fija (correturnos)',t.fija)}${opt(LIST.id,'Listera',t.fija)}${sl.map(s=>opt(s.id,s.nom,t.fija)).join('')}</select>`}</td><td><select aria-label="Orden de suplente de listera" ${e('lis','+this.value')}>${[0,2,3,4,5].map(v=>opt(v,v?v-1+'º':'—',t.lis>=2?t.lis:0)).join('')}</select></td><td><button onclick="verAnual('${t.id}')">Calendario</button> <button onclick="borrar('w','${t.id}')">Quitar</button></td></tr>`}).join(''):''}).join('')}</table></div>`},
 rutas(){const res=calc(HOY),sl=slots(),cer=cerr(HOY),impar=D(HOY).getUTCDay()%2;
  const ficha=r=>{const ps=sl.filter(s=>s.id.startsWith(r.id+':')),c=calles(r),k=clave(r.c),tp=!!MAPS[k],
@@ -880,7 +890,7 @@ function ed(id,k,v){let fp='';if(k=='activo'){fp=pideFecha(v?'¿Qué día se rei
  let fc='';if(k=='contrato'){const t=S.w.find(t=>t.id==id);
   if(v!=t.contrato&&(v=='fijo'||conFechas(v))&&(conFechas(t.contrato)||t.fijoDe)){fc=pideFecha('¿Desde qué día es '+CONTR[v].toLowerCase()+'?');if(!fc)return draw()}}
  if(k=='tipo'||k=='fase'){const t=S.w.find(t=>t.id==id);if(!confirm('Vas a cambiar '+(k=='tipo'?'el tipo de descanso':'el día que libra')+' de '+conMat(t)+'. Cambiará su calendario desde hoy. ¿Seguro?'))return draw()}
- marca={w:id};cambio(()=>{const t=S.w.find(t=>t.id==id);if(k=='tipo'||k=='fase')delete t.vs;if(k=='tipo'&&v=='fijo'&&t.tipo!='fijo')t.fase=mod(t.fase+week(HOY),6);const paso=k=='contrato'&&fc;if(k=='contrato'&&!(paso&&v!='disc'&&t.contrato!='disc')){t.dias=antig(t);t.diasF=HOY}if(paso)cambiaTipo(t,v,fc);if(k=='dias')t.diasF=HOY;t[k]=v;if(k=='activo')marcaPlantilla(t,v,fp);if(k=='cat'&&v==3){t.fija='';t.mat=''}})}
+ marca={w:id};cambio(()=>{const t=S.w.find(t=>t.id==id);if(k=='tipo'){delete t.antes;suelta(t);if(v=='dos'){t.d1=t.d1||5;t.d2=t.d2||6}}if(k=='tipo'&&v=='fijo'&&t.tipo!='fijo')t.fase=mod(t.fase+week(HOY),6);const paso=k=='contrato'&&fc;if(k=='contrato'&&!(paso&&v!='disc'&&t.contrato!='disc')){t.dias=antig(t);t.diasF=HOY}if(paso)cambiaTipo(t,v,fc);if(k=='dias')t.diasF=HOY;t[k]=v;if(k=='activo')marcaPlantilla(t,v,fp);if(k=='cat'&&v==3){t.fija='';t.mat=''}})}
 function borrar(l,id){if(confirm('¿Seguro que quieres quitarlo?'))cambio(()=>S[l]=S[l].filter(x=>x.id!=id))}
 function limpiar(de,a){for(let f in S.hist)if(f>=de&&f<=a)delete S.hist[f]}
 function quitarAus(i){const a=S.aus[i];if(!a)return;const t=S.w.find(w=>w.id==a.w);
@@ -1797,7 +1807,7 @@ function cambios(a,b){const o=[],nw=id=>conMat(b.w.find(t=>t.id==id)||a.w.find(t
  dif(a.fest,b.fest,x=>x,x=>fc(x),'Festivo añadido: ','Festivo quitado: ');
  dif(fv(a),fv(b),x=>x.f+x.w,x=>nw(x.w)+', '+fc(x.f),'Voluntario apuntado: ','Voluntario quitado: ');
  dif(a.w,b.w,x=>x.id,conMat,'Trabajador añadido: ','Trabajador quitado: ');
- const TIPOD={fijo:'siempre el mismo día',sem:'1 día cada semana',alt:'2 días, semanas alternas',rot:'sábado alterno + 1 día',no:'sin descansos'},
+ const TIPOD={fijo:'siempre el mismo día',sem:'1 día cada semana',alt:'2 días, semanas alternas',rot:'sábado alterno + 1 día',no:'sin descansos',dos:'alterna entre dos días'},
   ficha=(q,k,v)=>k=='cat'?CAT[v]||'Listera':k=='activo'?(v===false?'no':'sí'):k=='tipo'?TIPOD[v]||v:k=='contrato'?CONTR[v]||'ninguno':k=='cIni'||k=='cFin'?(v?fcn(v):'sin fecha'):k=='fija'?(v?nomPuesto(q,v):'sin ruta fija'):v||'vacío';
  b.w.forEach(t=>{const p=a.w.find(x=>x.id==t.id);if(p)[['nom','nombre'],['cat','categoría'],['activo','en plantilla'],['tipo','tipo de descanso'],['fase','día que libra'],['fija','ruta fija'],['mat','matrícula'],['contrato','tipo de contrato'],['cIni','inicio del contrato'],['cFin','fin del contrato']].forEach(([k,l])=>{if(String(p[k])!=String(t[k]))o.push(conMat(t)+': cambia '+l+(k=='fase'?'':' (antes '+ficha(a,k,p[k])+', ahora '+ficha(b,k,t[k])+')'))})});
  // Turnos: qué tenía cada persona antes y qué tiene ahora, en los días tocados
@@ -1932,13 +1942,13 @@ function diasMin(){const l=[];for(let i=0;i<14;i++){const f=add(HOY,i),m=faltaPe
 function cardMin(){const l=diasMin();return l.length?`<div class="card dupc"><h3>Falta personal en los próximos 14 días</h3>${l.map(([f,m])=>`<div class="row"><span><b>${esc(fc(f))}</b>: no hay suficientes ${m}</span>${LECTOR?'':`<button onclick="dia='${f}';ir('dia')">Ver</button>`}</div>`).join('')}<p class="ayuda" style="margin:8px 0 0">Se cuenta a quien no está de descanso, vacaciones o ausente frente a los puestos de las rutas.</p></div>`:''}
 function modoLector(){
  window.editar=()=>{};
- ['asignar','asignarF','ed','borrar','editarRuta','guardarRuta','quitarRuta','cargarS12','quitarAus','editarAus','guardarAus','editarOrigen','guardarOrigen','quitarOrigen','abrirLote','guardarLote','festivo','restaurar','importarMes','guardarNotas','quitarNota','cambio','copia','rellenarMes','rellenarTitulares','vaciarMes','golpeDia','faltaAlguien','finAus','deshacer','rehacer','quitarDeRuta','toggleAuto','volAdd','volQuitar','srvCelda','srvAusT','srvAusGuardar','srvAusMarcar','srvGuardar','srvVeh','guardarVeh','quitarVeh','presJAdd','presJQuitar','edContrato','editarCto','guardarCto','quitarCto','quitarBaja','nuevoContrato','guardarContrato','srvAusJ','guardarAusJ','darDescanso','festAdd','festPdf','festPdfGuardar','festQuitar'].forEach(n=>window[n]=()=>{alert('Solo lectura: no puedes hacer cambios.');draw()});
+ ['asignar','asignarF','ed','edDos','borrar','editarRuta','guardarRuta','quitarRuta','cargarS12','quitarAus','editarAus','guardarAus','editarOrigen','guardarOrigen','quitarOrigen','abrirLote','guardarLote','festivo','restaurar','importarMes','guardarNotas','quitarNota','cambio','copia','rellenarMes','rellenarTitulares','vaciarMes','golpeDia','faltaAlguien','finAus','deshacer','rehacer','quitarDeRuta','toggleAuto','volAdd','volQuitar','srvCelda','srvAusT','srvAusGuardar','srvAusMarcar','srvGuardar','srvVeh','guardarVeh','quitarVeh','presJAdd','presJQuitar','edContrato','editarCto','guardarCto','quitarCto','quitarBaja','nuevoContrato','guardarContrato','srvAusJ','guardarAusJ','darDescanso','festAdd','festPdf','festPdfGuardar','festQuitar'].forEach(n=>window[n]=()=>{alert('Solo lectura: no puedes hacer cambios.');draw()});
  document.body.classList.add('lector')}
 function entrarOk(){hdl.innerHTML=LOGO+'<span class="sep"></span><div><b>Planilla mensual</b></div>';document.querySelector('link[rel=icon]').href=ICONO;document.body.classList.remove('login');vista='hoy';draw()}
 function inicio(){
  
  try{fs=+localStorage.getItem('fs')||18}catch(e){}document.documentElement.style.setProperty('--fs',fs+'px');
- if(!SB_URL){S=local()||ejemplo();matriculas();renombraFilas();listeras();borraAntiguo();festivos();soloAMano();congelar();baldeadoras();polivalentes();unePolivalentes();veraniegas();cubas();rutaBP5();migraVehTrastos();vieSab();return entrarOk()}
+ if(!SB_URL){S=local()||ejemplo();matriculas();renombraFilas();listeras();borraAntiguo();festivos();soloAMano();congelar();baldeadoras();polivalentes();unePolivalentes();veraniegas();cubas();rutaBP5();migraVehTrastos();dosDias();return entrarOk()}
  pw.onkeydown=e=>{if(e.key=='Enter')go.click()};pw.focus();
  go.onclick=async()=>{const p=pw.value;if(!p){err.textContent='Escribe la contraseña';return}
   err.textContent='';go.disabled=true;go.textContent='Entrando…';
@@ -1947,7 +1957,7 @@ function inicio(){
     cred={email:mail,password:p};
     try{await entrar()}catch(e){continue}
     LECTOR=lec;
-    try{await cargar();if(LECTOR)modoLector();matriculas();renombraFilas();listeras();borraAntiguo();festivos();soloAMano();congelar();baldeadoras();polivalentes();unePolivalentes();veraniegas();cubas();rutaBP5();migraVehTrastos();vieSab();entrarOk()}
+    try{await cargar();if(LECTOR)modoLector();matriculas();renombraFilas();listeras();borraAntiguo();festivos();soloAMano();congelar();baldeadoras();polivalentes();unePolivalentes();veraniegas();cubas();rutaBP5();migraVehTrastos();dosDias();entrarOk()}
     catch(e){err.textContent='Has entrado, pero no se pueden leer los datos. '+(typeof e=='string'?e:'')}
     return}
    err.textContent='Contraseña incorrecta (o no hay conexión).'
