@@ -1235,6 +1235,11 @@ const liso=x=>String(x).toUpperCase().replace(/\(.*?\)|MURO|[\s_.\/-]/g,'');
 const SIN_PEON=['1|BL1-1','1|BL2-1','2|BL1-2','2|BL2-2','11|BL1-11','11|BP1-11'];
 const noPeon=k=>S.peonNo?.[k]??SIN_PEON.includes(k);
 const sinPeon=(k,l)=>noPeon(k)?l.filter(c=>c!=5):l;
+// Filas en las que nadie conduce: nunca se pintan en verde
+const SIN_VERDE=['12/A|BP1-12A','12/A|BP2-12A','12/A|BP3-12A'];
+// En estas, el peón conduce (verde) solo hasta el 10/01/2027
+const FIN_VERDE='2027-01-11',VERDE_HASTA=['12/B|BP1-12B','12/B|BP2-12B','12/B|BP3-12B'];
+const sinVerde=(k,f)=>SIN_VERDE.includes(k)||(f>=FIN_VERDE&&VERDE_HASTA.includes(k));
 const esCuba=nom=>/^C-\d/.test(nom);
 // Cubas, baldeadoras y filas (T.A.): fuera de temporada es solo un aviso, se puede escribir igual
 const fueraT=(nom,f,ru)=>{const r=ru&&S.rutas.find(x=>x.id==ru.id);
@@ -1358,21 +1363,21 @@ function vServicio(){const f=dia,c=cerr(f),res=c?{}:calc(f),usados=new Set,cnt=[
  const quien=t=>esc(t.mat||t.nom),ed=!c&&!LECTOR,apunta=x=>{const k=String(x);veces[k]=(veces[k]||0)+1};
  hs().flat().forEach(g=>g.slice(1).forEach(x=>{const [sec,nom]=x.split('|'),k=sec+'|'+nom;enFila(f,res,k,nom,sec?srvRuta(sec,nom):null).forEach(t=>usados.add(t.id))}));
  const fuera=vivos(f).filter(t=>String(res[t.id]||'').includes(':')&&!usados.has(t.id));
- const persona=(t,v,col)=>{const otra=otraCat(t,col);return `<span class="${conduce1(t,v,f)?'cond1':conduce(t,v,f)?'cond':''}${otra&&!conduce(t,v,f)&&!conduce1(t,v,f)?' otra':''}" title="${esc(t.nom)}${otra?' · Su categoría es '+(CAT[t.cat]||'Listera'):''}">${quien(t)}</span>`};
+ const persona=(t,v,col,sinVerde)=>{const otra=otraCat(t,col),verde=!sinVerde&&conduce(t,v,f);return `<span class="${conduce1(t,v,f)?'cond1':verde?'cond':''}${otra&&!verde&&!conduce1(t,v,f)?' otra':''}" title="${esc(t.nom)}${otra?' · Su categoría es '+(CAT[t.cat]||'Listera'):''}">${quien(t)}</span>`};
  // Las seis columnas de personas; PEL P ocupa dos casillas
  const celdas=(cel,rj,k)=>[0,1,2,3,4,5,6].map(i=>{const n=Math.min(i,5),v=i<5?cel[i]:cel[5][i-5],click=ed&&k?` onclick="ladoSel=${i==6?1:0};srvCelda('${k}',${n})"`:'';
   cnt[n]+=v.length;
   return `<td data-k="s" data-c="${n}" class="${rj.includes(n)&&i!=6?'roja':n%2?'':'d'}"${click?' style="cursor:pointer"'+click:''}>${v.join('<br>')}</td>`}).join('');
  const fila=(x,sep)=>{const [sec,nom,veh,fr0]=x.split('|'),k=sec+'|'+nom,ru=sec?srvRuta(sec,nom):null,fr=frDe(ru,fr0,f),cel=[[],[],[],[],[],[]],ids5=[],ft=fueraT(nom,f,ru);
-  enFila(f,res,k,nom,ru).forEach(t=>{const v=res[t.id],col=colFila(t,v,f);if(col==5)ids5.push(t.id);apunta(t.mat||t.nom);cel[col].push(persona(t,v,col))});
-  if(!c)despDia(f).filter(d=>d.k==k).forEach(d=>{nDesp++;if(d.col==5)ids5.push(d.i);const p=pDesp(d);cel[d.col].push(p?persona({...p,nom:d.n+' (desplazado)',mat:d.n},'',d.col):esc(d.n))});
+  enFila(f,res,k,nom,ru).forEach(t=>{const v=res[t.id],col=colFila(t,v,f);if(col==5)ids5.push(t.id);apunta(t.mat||t.nom);cel[col].push(persona(t,v,col,sinVerde(k,f)))});
+  if(!c)despDia(f).filter(d=>d.k==k).forEach(d=>{nDesp++;if(d.col==5)ids5.push(d.i);const p=pDesp(d);cel[d.col].push(p?persona({...p,nom:d.n+' (desplazado)',mat:d.n},'',d.col,sinVerde(k,f)):esc(d.n))});
   cel[5]=dosLados(cel[5],ids5,f);
   // Fila con vehículo y sin conductor: el primer peón de PEL P lo conduce (verde)
   // Trastos: el mismo vehículo se comparte entre la fila de 12/A y la de 12/B, y solo se muestra en la fila cuyo día toca hoy
   const trastos=nom.startsWith('TRASTOS'),vehK=trastos?'TRASTOS':k,hoyToca=!fr||fr.replace(/\s/g,'').split('/').includes(DN[D(f).getUTCDay()]);
   const sbReal=vehSub(vehK,f),oculta=trastos&&!hoyToca,sb=oculta?null:sbReal,vehBase=vehFijo(vehK,veh),vehTxt=oculta?'':(sb?sb.v:vehBase);
   const pel=cel[5][0],conVeh=trastos?(hoyToca?vehTxt:''):(sb?.v||vehBase);
-  if(!c&&conVeh&&pel.length&&!cel.slice(0,4).some(v=>v.length)&&!pel[0].includes('cond1'))
+  if(!c&&!sinVerde(k,f)&&conVeh&&pel.length&&!cel.slice(0,4).some(v=>v.length)&&!pel[0].includes('cond1'))
    pel[0]=pel[0].startsWith('<span')?pel[0].replace('class="','class="cond ').replace(/ ?\botra(?=")/,''):`<span class="cond">${pel[0]}</span>`;
   const rj=ft?[]:sinPeon(k,rojas(f,res,ru,fr));
   const vinc=sec&&!esCuba(nom)&&!LECTOR&&(!ru||S.srvMap?.[k]!=null)?`<select class="no" aria-label="Ruta de la web para ${nom}" onchange="srvVincular('${k}',this.value)">${opt('','Vincular ruta…',ru?.id)}${S.rutas.map(q=>opt(q.id,q.c,ru?.id)).join('')}</select>`:'';
