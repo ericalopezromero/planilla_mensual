@@ -556,7 +556,12 @@ const vivos=f=>act(f).filter(t=>!finC(t,f));
 const porAnt=(a,b)=>b.cat-a.cat||antig(b)-antig(a);
 const orden=f=>act(f).sort(porAnt);
 const despDia=f=>(S.desp&&S.desp[f])||[],despEn=(f,sid)=>despDia(f).filter(d=>d.s==sid),despTxt=l=>l.map(d=>esc(d.n)+' (desplazado)').join(' + ');
-const faltan=(r,sl,f,conExt)=>sl.filter(s=>s.req<3&&(conExt||!s.ext)&&!Object.values(r).includes(s.id)&&!despEn(f,s.id).length&&(s.req==3||slots(f).some(q=>q.id==s.id)));
+// BP1, BP2 y BP3 (12A y 12B): con un peón de conductor de 2ª no hay peón, así que ese puesto no falta
+const BP_COND=['12/A|BP1-12A','12/A|BP2-12A','12/A|BP3-12A','12/B|BP1-12B','12/B|BP2-12B','12/B|BP3-12B'];
+function sinPeonAlVolante(s,r,f){if(s.req!=0)return false;const rid=s.id.split(':')[0],cr2=n=>n==2||n==3;
+  if(!(S.w.some(t=>String(r[t.id]||'').startsWith(rid+':')&&esPeon(t)&&cr2(colFila(t,r[t.id],f)))||despDia(f).some(d=>d.c==0&&cr2(d.col)&&String(d.s).startsWith(rid+':'))))return false;
+  return BP_COND.some(k=>srvRuta(...k.split('|'))?.id==rid)}
+const faltan=(r,sl,f,conExt)=>sl.filter(s=>s.req<3&&!sinPeonAlVolante(s,r,f)&&(conExt||!s.ext)&&!Object.values(r).includes(s.id)&&!despEn(f,s.id).length&&(s.req==3||slots(f).some(q=>q.id==s.id)));
 const dupes=(r,sl)=>{const m={};S.w.forEach(t=>{const v=r[t.id];if(v&&v.includes(':'))(m[v]=m[v]||[]).push(t)});return Object.entries(m).filter(([k,l])=>l.length>1).map(([k,l])=>({s:sl.find(s=>s.id==k)||{id:k,nom:k,req:0},ws:l}))};
 const cerr=f=>!D(f).getUTCDay()||S.fest.includes(f);
 const opt=(v,l,sel)=>`<option value="${v}" ${v==sel?'selected':''}>${esc(l)}</option>`;
@@ -1235,7 +1240,7 @@ const liso=x=>String(x).toUpperCase().replace(/\(.*?\)|MURO|[\s_.\/-]/g,'');
 const SIN_PEON=['1|BL1-1','1|BL2-1','2|BL1-2','2|BL2-2','11|BL1-11','11|BP1-11'];
 const noPeon=k=>S.peonNo?.[k]??SIN_PEON.includes(k);
 const sinPeon=(k,l)=>noPeon(k)?l.filter(c=>c!=5):l;
-// Filas en las que nadie conduce: nunca se pintan en verde
+// En estas filas el peón de PEL no conduce (no va en verde). Si se pone en la columna de CR2, sí
 const SIN_VERDE=['12/A|BP1-12A','12/A|BP2-12A','12/A|BP3-12A'];
 // En estas, el peón conduce (verde) solo hasta el 10/01/2027
 const FIN_VERDE='2027-01-11',VERDE_HASTA=['12/B|BP1-12B','12/B|BP2-12B','12/B|BP3-12B'];
@@ -1348,8 +1353,8 @@ const totales=(f,r)=>{const js=cerr(f)?[]:jefesCuenta(f),jp=js.filter(j=>jefesSe
 const motSrv=(t,f,r)=>{const v=vacAdj(t,f,r[t.id]||'');return v=='DCV'||v=='PFV'?'V':v=='DCE'||v=='DCA'?'DC':v};
 // En rojo: plus de conducción de 1ª (hace de conductor de 1ª sin serlo). Tiene preferencia sobre el verde.
 function conduce1(t,v,f){return t.cat!=2&&(colFila(t,v,f)<2||reqDe(v,f)==2)}
-// La persona está en una columna que no es la de su categoría
-const otraCat=(t,col)=>(t.cat==3?0:t.cat)!=[2,2,1,1,0,0][col];
+// Morado: la persona hace un puesto de categoría inferior a la suya
+const otraCat=(t,col)=>(t.cat==3?0:t.cat)>[2,2,1,1,0,0][col];
 // PEL P tiene dos casillas: cada uno va en la que se eligió; los que no se han elegido a mano rellenan la más vacía
 let ladoSel=0;
 function dosLados(l,ids,f){const o=[[],[]],L=S.lado?.[f]||{},resto=[];l.forEach((x,i)=>{const n=L[ids[i]];n==null?resto.push(x):o[n].push(x)});
@@ -1363,7 +1368,7 @@ function vServicio(){const f=dia,c=cerr(f),res=c?{}:calc(f),usados=new Set,cnt=[
  const quien=t=>esc(t.mat||t.nom),ed=!c&&!LECTOR,apunta=x=>{const k=String(x);veces[k]=(veces[k]||0)+1};
  hs().flat().forEach(g=>g.slice(1).forEach(x=>{const [sec,nom]=x.split('|'),k=sec+'|'+nom;enFila(f,res,k,nom,sec?srvRuta(sec,nom):null).forEach(t=>usados.add(t.id))}));
  const fuera=vivos(f).filter(t=>String(res[t.id]||'').includes(':')&&!usados.has(t.id));
- const persona=(t,v,col,sinVerde)=>{const otra=otraCat(t,col),verde=!sinVerde&&conduce(t,v,f);return `<span class="${conduce1(t,v,f)?'cond1':verde?'cond':''}${otra&&!verde&&!conduce1(t,v,f)?' otra':''}" title="${esc(t.nom)}${otra?' · Su categoría es '+(CAT[t.cat]||'Listera'):''}">${quien(t)}</span>`};
+ const persona=(t,v,col,sinVerde)=>{const otra=otraCat(t,col),verde=(!sinVerde||col<4)&&conduce(t,v,f);return `<span class="${conduce1(t,v,f)?'cond1':verde?'cond':''}${otra&&!verde&&!conduce1(t,v,f)?' otra':''}" title="${esc(t.nom)}${otra?' · Su categoría es '+(CAT[t.cat]||'Listera'):''}">${quien(t)}</span>`};
  // Las seis columnas de personas; PEL P ocupa dos casillas
  const celdas=(cel,rj,k)=>[0,1,2,3,4,5,6].map(i=>{const n=Math.min(i,5),v=i<5?cel[i]:cel[5][i-5],click=ed&&k?` onclick="ladoSel=${i==6?1:0};srvCelda('${k}',${n})"`:'';
   cnt[n]+=v.length;
@@ -1436,7 +1441,7 @@ function vServicio(){const f=dia,c=cerr(f),res=c?{}:calc(f),usados=new Set,cnt=[
  const libres=c?[]:vivos(f).filter(t=>!res[t.id]);
  const jPres=new Set(presentes.map(jKey)),jLibres=c?[]:jefesT.filter(j=>!jPres.has(jKey(j))&&!jAus(jKey(j),f));
  return `<div class="bar"><button onclick="dia=add(dia,-1);draw()">‹ Anterior</button><input type="date" value="${f}" onchange="dia=this.value||dia;draw()"><button onclick="dia=add(dia,1);draw()">Siguiente ›</button><button onclick="dia=HOY;draw()">Hoy</button><button class="on" onclick="excelSrv()">Descargar Excel</button><button onclick="salida()">Imprimir / PDF</button>${LECTOR?'':'<button onclick="edFilas()">Editar filas de la hoja</button><button onclick="edTextos()">Título y motivos</button>'}</div>
- ${c?avisoSinServicio(f):''}${fuera.length?`<p class="ayuda">Sin fila propia en la hoja (salen en «Varios»): ${fuera.map(t=>esc(conMat(t))).join(', ')}.</p>`:''}${libres.length?`<p class="ayuda falta">Sin colocar: ${libres.map(t=>esc(conMat(t))).join(', ')}.</p>`:''}${jLibres.length?`<p class="ayuda falta">Jefes de sector sin colocar: ${jLibres.map(j=>esc((j.m+' '+j.n).trim())).join(', ')}.</p>`:''}${c||LECTOR?'':'<p class="ayuda">Pulsa una casilla para poner o quitar a alguien, o el vehículo si hay uno de sustitución. <b>D</b>: desplazado de otro sector. <b>P</b>: propio. <b style="color:#0a7d1c">Verde</b>: peón que conduce. <b style="color:#c62828">Letra roja</b>: plus de conducción de 1ª. <b style="color:#6a1b9a">Morado</b>: no es de la categoría de esa columna. <b style="color:#c62828">Casilla roja</b>: sin cubrir. A la derecha, cada matrícula tiene que marcar ✔ 1.</p>'}
+ ${c?avisoSinServicio(f):''}${fuera.length?`<p class="ayuda">Sin fila propia en la hoja (salen en «Varios»): ${fuera.map(t=>esc(conMat(t))).join(', ')}.</p>`:''}${libres.length?`<p class="ayuda falta">Sin colocar: ${libres.map(t=>esc(conMat(t))).join(', ')}.</p>`:''}${jLibres.length?`<p class="ayuda falta">Jefes de sector sin colocar: ${jLibres.map(j=>esc((j.m+' '+j.n).trim())).join(', ')}.</p>`:''}${c||LECTOR?'':'<p class="ayuda">Pulsa una casilla para poner o quitar a alguien, o el vehículo si hay uno de sustitución. <b>D</b>: desplazado de otro sector. <b>P</b>: propio. <b style="color:#0a7d1c">Verde</b>: peón que conduce. <b style="color:#c62828">Letra roja</b>: plus de conducción de 1ª. <b style="color:#6a1b9a">Morado</b>: hace un puesto de categoría inferior a la suya. <b style="color:#c62828">Casilla roja</b>: sin cubrir. A la derecha, cada matrícula tiene que marcar ✔ 1.</p>'}
  <div class="fs"><div class="p1">${encab}<div class="fsc">${izq}${der}${pan}</div></div><div class="p2">${encab}<div class="fsa">${GR.map((g,i)=>`<div>${tablaAus(g)}${i==3?totAus:''}</div>`).join('')}</div></div></div>`}
 // El Excel sigue la misma estructura que la pantalla y los totales son fórmulas
 async function excelSrv(){if(!window.ExcelJS)return alert('Hace falta internet. Recarga la página.');
