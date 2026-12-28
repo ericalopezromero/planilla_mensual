@@ -810,21 +810,21 @@ function borrarCasilla(w,f){cacheC={};const t=S.w.find(t=>t.id==w);
  if(!ausencia&&!vacia&&!cerr(f))return fijar(f,w,'-');
  S.aus=S.aus.flatMap(a=>{if(a.w!=w||a.t=='DC'||a.de>f||a.a<f)return [a];
   return [...(a.de<f?[{...a,a:add(f,-1)}]:[]),...(a.a>f?[{...a,de:add(f,1)}]:[])]});
- const antes=eraDC(t,f);if(S.man[f])delete S.man[f][w];
+ const antes=eraDC(t,f)||(ausencia&&S.man[f]&&S.man[f][w]=='DC');if(S.man[f])delete S.man[f][w];
  // Días pasados: se cambia solo a esta persona, sin recalcular al resto
- if(S.hist[f]){const x=cerr(f)?(D(f).getUTCDay()?'FE':'D'):teniaDC(t,f)?'DC':'';x?S.hist[f][w]=x:delete S.hist[f][w]}
+ if(S.hist[f]){const x=cerr(f)?(D(f).getUTCDay()?'FE':'D'):antes||teniaDC(t,f)?'DC':'';x?S.hist[f][w]=x:delete S.hist[f][w]}
  else if(antes&&!libra(t,f))(S.man[f]=S.man[f]||{})[w]='DC';
  if(S.eraDC&&S.eraDC[f])delete S.eraDC[f][w];cacheC={}}
 function editar(w,f){const t=S.w.find(t=>t.id==w);
  if(enBaja(t,f)){if(confirm(conMat(t)+' está fuera de plantilla (BJ).\n\n¿Quitar la BJ solo del '+fc(f)+'?'))cambio(()=>quitaBJ(S.w.find(t=>t.id==w),f));return}
  if(finC(t,f))return alert('Contrato finalizado: no se le puede poner nada desde ese día. Si se le renueva, cambia la fecha final en Trabajadores.');
- dlg.innerHTML=`<p><b>${esc(conMat(t))}</b><br>${esc(fl(f))}</p>${(x=>x?`<p class="card" style="white-space:pre-line">${esc(x)}</p>`:'')(porque(t,f,reparto(t)))}<select id="sel">${opt('','Automático (lo decide la web)')}${opt('-','Vacía (borrar la casilla)')}${opt('T',cerr(f)?'Trabaja (domingo o festivo voluntario)':'Trabaja (quitar el descanso de este día)')}${Object.entries(AUS).map(([k,l])=>opt(k,l)).join('')}${opt(LIST.id,'Listera')}${rutasOpc()}</select><label style="display:block;margin-top:10px">Nota para DD, DF o DP (por qué se le debe)<input id="nd" style="display:block;width:100%" autocomplete="off" value="${esc(notaDe(w,f))}"></label><h3>Poner también estos días</h3>${siguientes(f).map(x=>`<label style="font-weight:400;display:block;margin:6px 0"><input type="checkbox" class="rpm" value="${x}"> ${esc(fl(x))}</label>`).join('')}<p><button type="button" onclick="dlg.querySelectorAll('.rpm').forEach(c=>c.checked=true)">Marcar todos</button></p><button id="ok" class="on">Guardar</button> <button class="peligro" onclick="sel.value='-';ok.click()">Borrar casilla</button> <button onclick="dlg.close()">Cancelar</button>`;
+ dlg.innerHTML=`<p><b>${esc(conMat(t))}</b><br>${esc(fl(f))}</p>${(x=>x?`<p class="card" style="white-space:pre-line">${esc(x)}</p>`:'')(porque(t,f,reparto(t)))}<select id="sel">${opt('','Automático (lo decide la web)')}${opt('-','Vacía (borrar la casilla)')}${opt('T',cerr(f)?'Trabaja (domingo o festivo voluntario)':'Trabaja (quitar el descanso de este día)')}${Object.entries(AUS).map(([k,l])=>opt(k,l)).join('')}${opt(LIST.id,'Listera')}${rutasOpc()}</select><label style="display:block;margin-top:10px">Nota para DD, DF o DP (por qué se le debe)<input id="nd" style="display:block;width:100%" autocomplete="off" value="${esc(notaDe(w,f))}"></label><h3>Poner también estos días</h3>${siguientes(f).map(x=>`<label style="font-weight:400;display:block;margin:6px 0"><input type="checkbox" class="rpm" value="${x}"> ${esc(fl(x))}${cerr(x)?' <small>(domingo o festivo: solo al borrar)</small>':''}</label>`).join('')}<p><button type="button" onclick="dlg.querySelectorAll('.rpm').forEach(c=>c.checked=true)">Marcar todos</button></p><button id="ok" class="on">Guardar</button> <button class="peligro" onclick="sel.value='-';ok.click()">Borrar casilla</button> <button onclick="dlg.close()">Cancelar</button>`;
  ok.onclick=()=>{const v=sel.value;const r=calc(f);
   // Domingo o festivo: «Trabaja» lo apunta como voluntario (T) y se le debe el DD o DF
   if(cerr(f)){if(v=='T'){const a=S.aus.find(a=>a.w==w&&a.t!='DC'&&a.de<=f&&f<=a.a);
      if(a)return alert('Ese día tiene apuntado: '+AUS[a.t]+'. Quítalo antes de marcar que trabaja.');
      dlg.close();if(S.man[f]&&S.man[f][w]=='-')cambio(()=>delete S.man[f][w]);return volAdd(f,w)}
-   if(esVol(w,f)){volQuitar(f,w);if(!v||v=='-')return dlg.close()}}
+   if(esVol(w,f)){volQuitar(f,w);if((!v||v=='-')&&!dlg.querySelector('.rpm:checked'))return dlg.close()}}
   const ori=pideOrigen(w,v,[f,...[...dlg.querySelectorAll('.rpm:checked')].map(c=>c.value).filter(x=>!cerr(x))]);if(!ori)return;ponOrigen(ori);
   const nota=nd.value.trim(),otraNota=nota!=notaDe(w,f);
   if(otraNota){S.notaD=S.notaD||{};nota?S.notaD[w+'|'+f]=nota:delete S.notaD[w+'|'+f]}
@@ -832,11 +832,11 @@ function editar(w,f){const t=S.w.find(t=>t.id==w);
   if(v.includes(':'))S.w.forEach(o=>{if(o.id!=w&&r[o.id]==v)fijar(f,o.id,v)});
   const l=[...dlg.querySelectorAll('.rpm:checked')].map(c=>c.value);marca={w,f};v=='-'?borrarCasilla(w,f):fijar(f,w,v);save();dlg.close();draw();copiarM(w,v,l)};
   const a=cerr(f)&&esVol(w,f)?'T':calc(f)[w];if([...sel.options].some(o=>o.value==a))sel.value=a;const ini=sel.value;dlg.showModal()}
-const siguientes=f=>{const l=[];for(let x=add(f,1),i=0;l.length<6&&i<20;x=add(x,1),i++)if(!cerr(x))l.push(x);return l};
+const siguientes=f=>{const l=[];for(let x=add(f,1),n=0,i=0;n<6&&i<20;x=add(x,1),i++){l.push(x);if(!cerr(x))n++}return l};
 function copiarM(w,v,fechas){if(LECTOR||!fechas.length)return;
  if(v.includes(':'))return copiarA(v,w,fechas);
  const ori=pideOrigen(w,v,fechas.filter(f=>!cerr(f)),true);if(!ori)return;ponOrigen(ori);
- cambio(()=>fechas.forEach(f=>{if(!cerr(f))v=='-'?borrarCasilla(w,f):fijar(f,w,v)}))}
+ cambio(()=>fechas.forEach(f=>{if(v=='-')borrarCasilla(w,f);else if(!cerr(f))fijar(f,w,v)}))}
 function congelaAuto(f,r,exc){const k=(S.keep=S.keep||{})[f]=S.keep[f]||{};exc.forEach(x=>delete k[x]);
  S.w.forEach(t=>{const v=r[t.id];if(v&&v.includes(':')&&!exc.includes(t.id)&&origen(f,t,v)=='auto')k[t.id]=v});if(!Object.keys(k).length)delete S.keep[f]}
 function asignarF(f,s,w){ponerEn(f,s,w);save();draw()}
