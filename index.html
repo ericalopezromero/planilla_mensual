@@ -1283,6 +1283,9 @@ const enFila=(f,r,k,nom,ru)=>vivos(f).filter(t=>{const v=r[t.id]||'';return v=='
 function rojas(f,r,ru,fr){fr=frDe(ru,fr,f);if(!ru||cerr(f)||(fr&&!fr.replace(/\s/g,'').split('/').includes(DN[D(f).getUTCDay()])))return [];
  // Trastos y cubas vienen desplazados de otro sector: la casilla roja va en las columnas D
  return faltan(r,slots(f).filter(q=>enR(ru,q.id)),f,true).map(q=>(q.ext?[4,2,0]:[5,3,1])[q.req])}
+// Columnas que tienen puesto obligatorio ese día, esté cubierto o no (para las reglas del Excel)
+function obligadas(f,ru,fr){fr=frDe(ru,fr,f);if(!ru||cerr(f)||(fr&&!fr.replace(/\s/g,'').split('/').includes(DN[D(f).getUTCDay()])))return [];
+ return slots(f).filter(q=>enR(ru,q.id)&&q.req<3).map(q=>(q.ext?[4,2,0]:[5,3,1])[q.req])}
 const vehSub=(k,f)=>(S.veh||[]).filter(x=>x.k==k&&x.de<=f&&f<=x.a).pop();
 const vehFijo=(k,def)=>S.vehFijo&&k in S.vehFijo?S.vehFijo[k]:def||'';
 // Nombre legible de una clave de vehículo (las normales llevan «sector|ruta»; «TRASTOS» es la clave compartida entre 12/A y 12/B)
@@ -1371,9 +1374,12 @@ function vServicio(){const f=dia,c=cerr(f),res=c?{}:calc(f),usados=new Set,cnt=[
  const fuera=vivos(f).filter(t=>String(res[t.id]||'').includes(':')&&!usados.has(t.id));
  const persona=(t,v,col,sinVerde)=>{const otra=otraCat(t,col),verde=(!sinVerde||col<4)&&conduce(t,v,f);return `<span class="${conduce1(t,v,f)?'cond1':verde?'cond':''}${otra&&!verde&&!conduce1(t,v,f)?' otra':''}" title="${esc(t.nom)}${otra?' · Su categoría es '+(CAT[t.cat]||'Listera'):''}">${quien(t)}</span>`};
  // Las seis columnas de personas; PEL P ocupa dos casillas
- const celdas=(cel,rj,k)=>[0,1,2,3,4,5,6].map(i=>{const n=Math.min(i,5),v=i<5?cel[i]:cel[5][i-5],click=ed&&k?` onclick="ladoSel=${i==6?1:0};srvCelda('${k}',${n})"`:'';
+ const celdas=(cel,rj,k,ob=[])=>[0,1,2,3,4,5,6].map(i=>{const n=Math.min(i,5),v=i<5?cel[i]:cel[5][i-5],click=ed&&k?` onclick="ladoSel=${i==6?1:0};srvCelda('${k}',${n})"`:'';
   cnt[n]+=v.length;
-  return `<td data-k="s" data-c="${n}" class="${rj.includes(n)&&i!=6?'roja':n%2?'':'d'}"${click?' style="cursor:pointer"'+click:''}>${v.join('<br>')}</td>`}).join('');
+  // data-o: personas que necesita la casilla; data-alt: columnas desde las que ya está cubierta
+  const nec=i<6?ob.filter(c=>c==n).length:0,tiene=nec?(n==5?cel[5].flat().length:v.length):0,
+   alt=nec&&tiene<nec&&!rj.includes(n)?[0,1,2,3,4,5].filter(c=>c!=n&&!ob.includes(c)&&cel[c].flat().length):[];
+  return `<td data-k="s" data-c="${n}"${nec?` data-o="${nec}" data-alt="${alt.join('')}"`:''} class="${rj.includes(n)&&i!=6?'roja':n%2?'':'d'}"${click?' style="cursor:pointer"'+click:''}>${v.join('<br>')}</td>`}).join('');
  const fila=(x,sep)=>{const [sec,nom,veh,fr0]=x.split('|'),k=sec+'|'+nom,ru=sec?srvRuta(sec,nom):null,fr=frDe(ru,fr0,f),cel=[[],[],[],[],[],[]],ids5=[],ft=fueraT(nom,f,ru);
   enFila(f,res,k,nom,ru).forEach(t=>{const v=res[t.id],col=colFila(t,v,f);if(col==5)ids5.push(t.id);apunta(t.mat||t.nom);cel[col].push(persona(t,v,col,sinVerde(k,f)))});
   if(!c)despDia(f).filter(d=>d.k==k).forEach(d=>{nDesp++;if(d.col==5)ids5.push(d.i);const p=pDesp(d);cel[d.col].push(p?persona({...p,nom:d.n+' (desplazado)',mat:d.n},'',d.col,sinVerde(k,f)):esc(d.n))});
@@ -1388,7 +1394,7 @@ function vServicio(){const f=dia,c=cerr(f),res=c?{}:calc(f),usados=new Set,cnt=[
   const rj=ft?[]:sinPeon(k,rojas(f,res,ru,fr));
   const vinc=sec&&!esCuba(nom)&&!LECTOR&&(!ru||S.srvMap?.[k]!=null)?`<select class="no" aria-label="Ruta de la web para ${nom}" onchange="srvVincular('${k}',this.value)">${opt('','Vincular ruta…',ru?.id)}${S.rutas.map(q=>opt(q.id,q.c,ru?.id)).join('')}</select>`:'';
   const cls=[ft?'ft':'',sep?'sep':''].join(' ').trim(),azul=/^Sector |^Almacén/.test(nom)?' azul':'';
-  return `<tr${cls?` class="${cls}"`:''}>${sec?`<td class="sc">S-${sec}</td>`:''}<td class="ru${azul}"${sec?'':' colspan="2"'}>${nom}${vinc}</td><td class="${sb?'vsub':''}"${LECTOR||!sec?'':` style="cursor:pointer" onclick="srvVeh('${vehK}','${veh||''}')"`}${sb?` title="Sustituye a ${esc(vehBase||'—')}"`:''}>${esc(vehTxt)}</td><td>${ft?'Fuera de temporada':sec||nom=='Listero'||nom=='Almacén'?fr||'L/M/X/J/V/S':''}</td>${celdas(cel,rj,k)}</tr>`};
+  return `<tr${cls?` class="${cls}"`:''}>${sec?`<td class="sc">S-${sec}</td>`:''}<td class="ru${azul}"${sec?'':' colspan="2"'}>${nom}${vinc}</td><td class="${sb?'vsub':''}"${LECTOR||!sec?'':` style="cursor:pointer" onclick="srvVeh('${vehK}','${veh||''}')"`}${sb?` title="Sustituye a ${esc(vehBase||'—')}"`:''}>${esc(vehTxt)}</td><td>${ft?'Fuera de temporada':sec||nom=='Listero'||nom=='Almacén'?fr||'L/M/X/J/V/S':''}</td>${celdas(cel,rj,k,ft?[]:sinPeon(k,obligadas(f,ru,fr)))}</tr>`};
  // Quien está en una ruta sin fila propia sale en «Varios», para que las sumas cuadren
  const varios=()=>{let h='';for(let i=0;i<Math.max(4,fuera.length);i++){const t=fuera[i],cel=[[],[],[],[],[],[[],[]]];let et='';
    if(t){const v=res[t.id],col=colFila(t,v,f);apunta(t.mat||t.nom);(col==5?cel[5][0]:cel[col]).push(persona(t,v,col));const q=slots(f).find(q=>q.id==v);et=q?' · '+esc(q.code):''}
@@ -1454,7 +1460,8 @@ async function excelSrv(){if(!window.ExcelJS)return alert('Hace falta internet. 
  const fuente=(el,size)=>{const e=getComputedStyle(el);return {name:'Arial',size,bold:+e.fontWeight>=600,color:{argb:argb(e.color)||'FF111111'}}};
  const fino={style:'thin',color:{argb:'FF777777'}},reg=[];
  const pon=(el,fila,col,ancho)=>{const e=getComputedStyle(el),x=ws.getCell(fila,col),txt=limpio(el);
-  const bg=el.querySelector('.otra')?'FFD9B3FF':argb(e.backgroundColor);
+  const cl=el.className;if(el.dataset.o)el.className=+el.dataset.c%2?'':'d';
+  const bg=el.querySelector('.otra')?'FFD9B3FF':argb(e.backgroundColor);el.className=cl;
   if([...el.children].some(n=>n.tagName=='SPAN')){const rt=[];el.childNodes.forEach(n=>{if(n.nodeName=='BR')return rt.push({text:'\n',font:fuente(el,9)});
      if(n.classList?.contains('no'))return;const t=n.textContent;if(t)rt.push({text:t,font:n.nodeType==1?fuente(n,n.matches('.cond,.cond1')?11:9):fuente(el,9)})});x.value={richText:rt}}
   else x.value=/^[1-9]\d*$|^0$/.test(txt)?+txt:txt||null;
@@ -1512,6 +1519,11 @@ async function excelSrv(){if(!window.ExcelJS)return alert('Hace falta internet. 
  const hay=suma(de('ph1'));
  if(de('pp').length){tot.x.style={...tot.x.style,fill:undefined};
   ws.addConditionalFormatting({ref:tot.x.address,rules:[[`${tot.x.address}=${hay}`,'FF92D050'],[`${tot.x.address}<>${hay}`,'FFFF5050']].map(([f,c],i)=>({type:'expression',priority:i+1,formulae:[f],style:{fill:{type:'pattern',pattern:'solid',bgColor:{argb:c}}}}))})}
+ // Casillas obligatorias: en rojo mientras falte gente, y se quita al escribir la matrícula
+ let prio=3;
+ const lineas=a=>`IF(LEN(TRIM(${a}))=0,0,LEN(${a})-LEN(SUBSTITUTE(${a},CHAR(10),""))+1)`;
+ de('s',o=>o.d.o).forEach(o=>{const cols=[o.d.c,...o.d.alt],suyas=de('s',p=>p.r==o.r&&(p.c<13)==(o.c<13)&&cols.includes(p.d.c));
+  ws.addConditionalFormatting({ref:o.x.address,rules:[{type:'expression',priority:prio++,formulae:[suyas.map(p=>lineas(p.x.address)).join('+')+'<'+o.d.o],style:{fill:{type:'pattern',pattern:'solid',bgColor:{argb:'FFE53935'}}}}]})});
  wb.calcProperties.fullCalcOnLoad=true;
  ws.pageSetup.fitToHeight=0;
  return xdescarga(wb,`servicio_${dia.split('-').reverse().join('-')}.xlsx`)}
