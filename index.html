@@ -1394,7 +1394,7 @@ function vServicio(){const f=dia,c=cerr(f),res=c?{}:calc(f),usados=new Set,cnt=[
    if(t){const v=res[t.id],col=colFila(t,v,f);apunta(t.mat||t.nom);(col==5?cel[5][0]:cel[col]).push(persona(t,v,col));const q=slots(f).find(q=>q.id==v);et=q?' · '+esc(q.code):''}
    h+=`<tr><td class="sc"></td><td class="ru">VARIOS${et}</td><td></td><td></td>${celdas(cel,[],'')}</tr>`}return h};
  const th=(t,extra='')=>`<th${extra}>${t}</th>`,
-  cab=(a,b)=>`<tr data-k="cab">${b==null?th(a,' colspan="2"'):th(a)+th(b)}${th('VEH.-')}${th('FRECUENCIA')}${th('C.1/CR1ª D')}${th('C.1ª/C.R.1ª P',' class="h1"')}${th('CR2ª D')}${th('CR2ª P',' class="h2"')}${th('PEL D')}${th('PEL P',' colspan="2"')}</tr>`,
+  cab=(a,b)=>`<tr data-k="cab">${b==null?th(a,' colspan="2"'):th(a)+th(b)}${th('VEH.-')}${th('FRECUENCIA')}${th('C1/CR1ª D')}${th('C1ª/CR1ª P',' class="h1"')}${th('CR2ª D')}${th('CR2ª P',' class="h2"')}${th('PEL D')}${th('PEL P',' colspan="2"')}</tr>`,
   titulo=t=>`<tr><th class="sec" colspan="11">${t.toUpperCase()}</th></tr>`,
   blanco='<tr class="esp"><td colspan="11">&nbsp;</td></tr>',
   vacia=`<tr><td class="sc">&nbsp;</td><td class="ru"></td><td></td><td></td>${[0,1,2,3,4,5,6].map(i=>`<td class="${i<5&&!(i%2)?'d':''}"></td>`).join('')}</tr>`;
@@ -1409,7 +1409,7 @@ function vServicio(){const f=dia,c=cerr(f),res=c?{}:calc(f),usados=new Set,cnt=[
  const hayDP=!c&&(vivos(f).some(t=>motSrv(t,f,res)=='DP')||ausJ(f).some(x=>x.t=='DP'));
  const MOT=[['E','ENFER'],['A','ACCID.'],['F','FALTA'],['V','VAC'],['DC','D.C.'],['DD','D.D.'],['DF','D.F'],['HS','H.S.'],['P','P'],['PE','PE'],['PR','P.R.'],...(hayDP?[['DP','D.P.']]:[])].map(([k,l])=>[k,S.motivos?.[k]||l]);
  const nc=MOT.length;
- const GR=[['2','C. 1ª / C.R. 1ª',t=>t.cat==2],['1','C.R. 2ª',t=>t.cat==1],['0','PEONES',t=>t.cat==0||t.cat==3],['J','JEFES DE SECTOR',null]];
+ const GR=[['2','C1ª / CR1ª',t=>t.cat==2],['1','CR2ª',t=>t.cat==1],['0','PEONES',t=>t.cat==0||t.cat==3],['J','JEFES DE SECTOR',null]];
  const listas={},tot={};MOT.forEach(([m])=>tot[m]=0);
  GR.forEach(([g,,de])=>{listas[g]={};MOT.forEach(([m])=>{const l=c?[]:de?vivos(f).filter(t=>de(t)&&motSrv(t,f,res)==m).map(t=>t.mat||t.nom):ausJ(f).filter(x=>x.t==m).map(x=>x.j);
   l.forEach(apunta);tot[m]+=l.length;listas[g][m]=l})});
@@ -1422,7 +1422,7 @@ function vServicio(){const f=dia,c=cerr(f),res=c?{}:calc(f),usados=new Set,cnt=[
  const totAus=`<table><tr><th class="iz" colspan="${nc}">TOTALES ABSENTISMO Y PERMISOS</th></tr>${cabMot}<tr class="sum">${MOT.map(([m])=>`<td data-k="tt" data-m="${m}" data-v="${tot[m]}">${tot[m]}</td>`).join('')}</tr></table><table><tr class="sum"><td colspan="${nc-2}">PERSONAL TOTAL AUSENTE / PERSONAL TOTAL ABSENT</td><td colspan="2" data-k="tta" data-v="${aus}">${aus}</td></tr></table>`;
  // Panel de control: cada matrícula tiene que salir una vez (en servicio o ausente)
  const num=(a,b)=>String(a).localeCompare(String(b),'es',{numeric:true});
- const PAN=[['0','PEONES','pe'],['1','C.R. 2ª','c2'],['2','C.R. 1ª','c1'],['J','JEFES SECTOR','je']];
+ const PAN=[['0','PEONES','pe'],['1','CR2ª','c2'],['2','CR1ª','c1'],['J','JEFES SECTOR','je']];
  const gente=g=>(g=='J'?(c?jefesCuenta(f):jefesT).map(jKey):vivos(f).filter(t=>g=='0'?t.cat==0||t.cat==3:t.cat==+g).map(t=>t.mat||t.nom)).sort(num);
  const pl=PAN.map(([g])=>gente(g)),vz=m=>veces[String(m)]||0,hay=pl.reduce((a,l)=>a+l.length,0),suma=serv+aus,pend=pendientes(f,res),ok=suma==hay&&!pend;
  let pan=`<table class="pan"><tr>${PAN.map(([,n,k])=>`<th colspan="3" class="${k}">${n}</th>`).join('')}</tr><tr>${PAN.map(()=>'<th>Nº Mtra.</th><th>Plantilla</th><th>no servicio</th>').join('')}</tr>
@@ -1431,7 +1431,7 @@ function vServicio(){const f=dia,c=cerr(f),res=c?{}:calc(f),usados=new Set,cnt=[
   return `<td data-k="pm" data-g="${g}">${esc(m)}</td><td ${c?'':`data-k="pp" data-g="${g}" data-v="${v}" class="${v==1?'si':'tmal'}"`}>${c?'':(v?'✔ ':'✘ ')+v}</td><td ${c?'':`data-k="pn" data-g="${g}" data-v="${v?'':1}"`} class="${!c&&!v?'tmal':k}">${c||v?'':1}</td>`}).join('')}</tr>`;
  pan+='</table>';
  const jf=tablaJefes(f,c,presentes);
- const resumen=`<tr><th colspan="3"></th><th class="je">JEFE SECTOR</th><th>C.1/CR1ª D</th><th class="h1">C.1/CR1ª P</th><th>CR2ª D</th><th class="h2">CR2ª P</th><th>PEL D</th><th colspan="2">PEL PROPIO</th></tr>
+ const resumen=`<tr><th colspan="3"></th><th class="je">JEFE SECTOR</th><th>C1/CR1ª D</th><th class="h1">C1/CR1ª P</th><th>CR2ª D</th><th class="h2">CR2ª P</th><th>PEL D</th><th colspan="2">PEL PROPIO</th></tr>
  <tr class="sum"><td colspan="3">TOTAL</td><td data-k="tj" data-v="${c?0:pl[3].length}">${c?0:pl[3].length}</td>${cnt.map((n,i)=>`<td data-k="t" data-c="${i}" data-v="${n}"${i==5?' colspan="2"':''}>${n}</td>`).join('')}</tr>${blanco}
  <tr class="sum"><td class="iz" colspan="8">TOTAL PERSONAL EN SERVICIO</td><td colspan="3" data-k="serv" data-v="${serv}">${serv}</td></tr>
  <tr class="sum"><td class="iz" colspan="8">TOTAL PERSONAL AUSENTE</td><td colspan="3" data-k="aus" data-v="${aus}">${aus}</td></tr>
@@ -1551,7 +1551,7 @@ function srvCelda(k,n){if(LECTOR)return;const [sec,nom]=k.split('|'),f=dia,r=cal
  // Lista para buscar: primero los que están sin colocar; los que libran salen al final y no se pueden elegir
  svL=orden(f).filter(t=>!finC(t,f)).map(t=>{const v=r[t.id]||'',lib=librando(v),d=lib?null:srvDonde(t.id,f);
   return {t,lib,est:lib||AUS[v]?AUS[v]||'Libra':d?'En '+d.txt:'Sin colocar',p:lib?2:d||AUS[v]?1:0,q:sinAc(t.nom+' '+(t.mat||''))}}).sort((a,b)=>a.p-b.p);
- fq(`<h2>${esc(nom)}</h2><p>${esc(fl(f))} · ${['C.1 D','C.1 P','CR2 D','CR2 P','PEL D','PEL P'][n]}</p>${aqui.map(t=>`<div class="row"><b>${conMatH(t)}</b><button type="button" data-q="${t.id}" onclick="srvAusMarcar(this)">Quitar</button></div>`).join('')}${dp.map(d=>`<div class="row"><b>${esc(d.n)} (desplazado${d.c!=null?', '+CAT[d.c].toLowerCase():''})</b><button type="button" data-qd="${d.i}" onclick="srvAusMarcar(this)">Quitar</button></div>`).join('')}
+ fq(`<h2>${esc(nom)}</h2><p>${esc(fl(f))} · ${['C1 D','C1 P','CR2 D','CR2 P','PEL D','PEL P'][n]}</p>${aqui.map(t=>`<div class="row"><b>${conMatH(t)}</b><button type="button" data-q="${t.id}" onclick="srvAusMarcar(this)">Quitar</button></div>`).join('')}${dp.map(d=>`<div class="row"><b>${esc(d.n)} (desplazado${d.c!=null?', '+CAT[d.c].toLowerCase():''})</b><button type="button" data-qd="${d.i}" onclick="srvAusMarcar(this)">Quitar</button></div>`).join('')}
  ${esD?`<label>Desplazado de otro sector (matrícula o nombre)<input id="sv_d" class="campo" autocomplete="off" onkeydown="if(event.key=='Enter'){event.preventDefault();srvGuardar('${k}',${n})}"></label><label>Categoría del desplazado<select id="sv_c" class="campo"><option value="">Elige…</option>${[2,1,0].map(c=>`<option value="${c}">${CAT[c]}</option>`).join('')}</select></label><p><button class="on" onclick="srvGuardar('${k}',${n})">Guardar desplazado</button></p>`:''}
  <label>${esD?'O poner a uno de los míos':'Poner a'}: escribe el nombre o la matrícula<input id="sv_q" class="campo" autocomplete="off" placeholder="Ej. 4677 o Amigo" oninput="srvBusca('${k}',${n})" onkeydown="if(event.key=='Enter'){event.preventDefault();srvEnter()}"></label>
  <input type="hidden" id="sv_w"><div id="sv_l" class="svl"></div>
@@ -1570,7 +1570,7 @@ function srvEnter(){if(gid('sv_q').value.trim())gid('sv_l').querySelector('butto
 function srvPuesto(ru,n,r,w,f){if(n>=4&&rutasSinPeon().has(ru.id))return;const q=slots(f).filter(q=>enR(ru,q.id)),quiere=n<2?2:n<4?1:0,libre=q=>!Object.values(r).includes(q.id)&&!despEn(f,q.id).length;
  return q.find(q=>q.req==quiere&&r[w]==q.id)||q.find(q=>q.req==quiere&&libre(q))||q.find(q=>q.req==quiere)||q.find(q=>r[w]==q.id)||q.find(libre)||q[0]}
 // Dónde está ya puesta una persona ese día en la hoja de Servicio
-const COLS=['C.1 D','C.1 P','CR2 D','CR2 P','PEL D','PEL P'];
+const COLS=['C1 D','C1 P','CR2 D','CR2 P','PEL D','PEL P'];
 function srvTxt(k,n){const [sec,nom]=k.split('|');return (sec?'S-'+sec+' · ':'')+nom+' ('+COLS[n]+')'}
 function srvDonde(w,f){const r=calc(f),v=r[w]||'';if(!v.includes(':'))return null;const t=S.w.find(t=>t.id==w);
  for(const x of hs().flatMap(c=>c.flatMap(g=>g.slice(1)))){const [sec,nom]=x.split('|'),k=sec+'|'+nom;
