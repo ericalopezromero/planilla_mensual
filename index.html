@@ -979,7 +979,9 @@ function quitarOrigen(w,tipo,de,a,o){const t=S.w.find(x=>x.id==w);
  save();draw()}
 function festivo(){const i=S.fest.indexOf(dia);i<0?S.fest.push(dia):S.fest.splice(i,1);delete S.hist[dia];save();draw()}
 function quitaRutas(f){if(S.quitado)delete S.quitado[f];if(S.sinCub)delete S.sinCub[f];if(S.keep)delete S.keep[f];const m=S.man[f];if(m)for(const w in m)if(String(m[w]).includes(':'))delete m[w];delete S.hist[f]}
-function quitaVacias(f){const m=S.man[f];if(m)for(const w in m)if(m[w]=='-')delete m[w]}
+// Quita las casillas vacías para volver a rellenarlas, pero respeta los descansos (DC) quitados a mano
+function quitaVacias(f){const m=S.man[f];if(m)for(const w in m)if(m[w]=='-'){const t=S.w.find(t=>t.id==w);delete m[w];cacheC={};
+ if(t&&(libra(t,f)||compSemana(f)[f]?.has(t.id)))m[w]='-';cacheC={}}}
 // Rellenar, rellenar solo titulares o vaciar: lo mismo para un día suelto que para todo el mes
 function golpe(q,f){quitaRutas(f);if(q!='vaciar')quitaVacias(f);if(S.relleno)delete S.relleno[f];if(S.soloTit)delete S.soloTit[f];
  if(q!='vaciar')(S.relleno=S.relleno||{})[f]=1;if(q=='titulares')(S.soloTit=S.soloTit||{})[f]=1}
