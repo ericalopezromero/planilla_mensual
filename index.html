@@ -334,7 +334,7 @@ const slots=f=>(aplicaCfg(),S.rutas).filter(r=>!f||(activa(r,f)&&tocaDia(r,f))).
 function rutasSinPeon(){if(!cacheC.sp){const s=new Set;hs().flat().forEach(g=>g.slice(1).forEach(x=>{const [sec,nom]=x.split('|');if(sec&&noPeon(sec+'|'+nom)){const r=srvRuta(sec,nom);if(r)s.add(r.id)}}));cacheC.sp=s}return cacheC.sp}
 const sinMiPeon=(r,f)=>rutasSinPeon().has(r.id)&&!(f&&f<HOY&&Object.values(S.hist[f]||{}).includes(r.id+':1'));
 const puestoQuitado=v=>String(v).endsWith(':1')&&rutasSinPeon().has(String(v).slice(0,-2));
-function libra(t,f){if(t.antes&&f<t.antes.hasta)t=t.antes;const d=D(f).getUTCDay();
+function libra(t,f){while(t.antes&&f<t.antes.hasta)t=t.antes;const d=D(f).getUTCDay();
  if(t.tipo=='dos')return d==(mod(t.fase+week(f),2)?t.d2:t.d1);
  if(t.tipo=='no')return false;
  if(t.tipo=='sem')return d==mod(t.fase+week(f),6)+1;
@@ -635,7 +635,7 @@ trab(){const sl=slots(),w=week(HOY);
  const fases=t=>t.tipo=='no'?['—']:t.tipo=='rot'?Array.from({length:10},(_,p)=>p%2?L[(p-1)/2]:'sábado (próx. '+L[p/2%5]+')'):t.tipo=='sem'||t.tipo=='fijo'?['lunes','martes','miércoles','jueves','viernes','sábado']:['lunes y martes','nada (próx. mié-jue)','miércoles y jueves','nada (próx. vie-sáb)','viernes y sábado','nada (próx. lun-mar)'];
  return `<div class="bar"><button class="on" onclick="cambio(()=>S.w.push({id:uid(),nom:'Nuevo',cat:0,dias:0,diasF:HOY,mat:'',tipo:'sem',fase:0,fija:''}))">Añadir trabajador</button><button onclick="nuevoJefe()">Añadir jefe de sector</button>${LECTOR?'':'<button onclick="antFile.click()">Cargar antigüedad (Excel)</button><input type="file" id="antFile" accept=".xlsx" hidden onchange="cargaAnt(this.files[0]);this.value=\'\'">'}</div><div class="wrap ttrab"><table><tr><th>Nombre</th><th>Categoría</th><th>Matrícula</th><th>Tipo de contrato</th><th>Antigüedad (días SAP)</th><th>En plantilla</th><th>Descanso</th><th>Día que libra</th><th>Ruta fija</th><th>Suplente listera</th><th></th></tr>
  ${filasJefes()}${[2,1,0,3].map(c=>{const g=S.w.filter(t=>t.cat==c).sort(porAnt);return g.length?`<tr><td class="gr" colspan="11"><span>${CATP[c]} (${g.length})</span></td></tr>`+g.map(t=>{const e=(k,x='this.value')=>`onchange="ed('${t.id}','${k}',${x})"`;return `<tr data-row="${t.id}"><td><input value="${esc(t.nom)}" ${e('nom')}></td><td><select ${e('cat','+this.value')}>${CAT.map((c,i)=>opt(i,c,t.cat)).join('')}</select></td><td>${t.cat==3?'—':`<input size="7" value="${esc(t.mat||'')}" ${e('mat')}>`}</td><td>${celContrato(t)}</td><td><input type="number" style="width:90px" value="${antig(t)}" ${e('dias','+this.value')}></td><td><input type="checkbox" ${t.activo!==false?'checked':''} ${e('activo','this.checked')}>${desdeTxt(t)}${bajasTxt(t)}</td>
- <td><select ${e('tipo')}>${opt('fijo','Siempre el mismo día',t.tipo)}${opt('sem','1 día cada semana (rotativo)',t.tipo)}${opt('alt','2 días, semanas alternas',t.tipo)}${opt('rot','Sábado alterno + 1 día rotativo',t.tipo)}${opt('dos','Alterna entre dos días',t.tipo)}${opt('no','En blanco (sin descansos)',t.tipo)}</select>${t.antes?'<small style="display:block;color:var(--mute);white-space:nowrap">Desde '+fcn(t.antes.hasta)+' (antes, como estaba)</small>':''}</td><td>${t.tipo=='dos'?celDos(t):`<select ${t.tipo=='no'?'disabled':''} ${e('fase',`mod(+this.value-${t.tipo=='fijo'?0:w},${t.tipo=='rot'?10:6})`)}>${fases(t).map((l,i)=>opt(i,l,mod(t.fase+(t.tipo=='fijo'?0:w),t.tipo=='rot'?10:6))).join('')}</select>`}</td>
+ <td><select ${e('tipo')}>${opt('fijo','Siempre el mismo día',t.tipo)}${opt('sem','1 día cada semana (rotativo)',t.tipo)}${opt('alt','2 días, semanas alternas',t.tipo)}${opt('rot','Sábado alterno + 1 día rotativo',t.tipo)}${opt('dos','Alterna entre dos días',t.tipo)}${opt('no','En blanco (sin descansos)',t.tipo)}</select>${t.antes?'<small style="display:block;color:var(--mute);white-space:nowrap">Desde '+fcn(t.antes.hasta)+' (antes, como estaba)</small>':''}${LECTOR?'':`<button style="display:block;margin-top:4px;white-space:nowrap" onclick="turnoDesde('${t.id}')">Cambiar turno desde…</button>`}</td><td>${t.tipo=='dos'?celDos(t):`<select ${t.tipo=='no'?'disabled':''} ${e('fase',`mod(+this.value-${t.tipo=='fijo'?0:w},${t.tipo=='rot'?10:6})`)}>${fases(t).map((l,i)=>opt(i,l,mod(t.fase+(t.tipo=='fijo'?0:w),t.tipo=='rot'?10:6))).join('')}</select>`}</td>
  <td>${t.cat==3?'—':`<select ${e('fija')}>${opt('','Sin ruta fija (correturnos)',t.fija)}${opt(LIST.id,'Listera',t.fija)}${sl.map(s=>opt(s.id,s.nom,t.fija)).join('')}</select>`}</td><td><select aria-label="Orden de suplente de listera" ${e('lis','+this.value')}>${[0,2,3,4,5].map(v=>opt(v,v?v-1+'º':'—',t.lis>=2?t.lis:0)).join('')}</select></td><td><button onclick="verAnual('${t.id}')">Calendario</button> <button onclick="borrar('w','${t.id}')">Quitar</button></td></tr>`}).join(''):''}).join('')}</table></div>`},
 rutas(){const res=calc(HOY),sl=slots(),cer=cerr(HOY),impar=D(HOY).getUTCDay()%2;
  const ficha=r=>{const ps=sl.filter(s=>s.id.startsWith(r.id+':')),c=calles(r),k=clave(r.c),tp=!!MAPS[k],
@@ -935,6 +935,30 @@ function guardarAus(i){const a=S.aus[i],t=gid('ea_t').value,de=gid('ea_d').value
  const ori=pideOrigen(a.w,t,diasDe(de,h));if(!ori)return;
  congelar();ponOrigen(ori);limpiar(a.de,a.a);limpiar(de,h);S.aus[i]={...a,t,de,a:h};marca={w:a.w,f:de};save();dlg.close();draw()}
 // Editar/quitar ausencias que no son un registro único en S.aus (automáticas o puestas día a día a mano)
+// Cambiar el turno de descanso a partir de una fecha: lo anterior se queda como estaba
+const TURNOS={fijo:'Siempre el mismo día',sem:'1 día cada semana (rotativo)',alt:'2 días, semanas alternas',rot:'Sábado alterno + 1 día rotativo',no:'En blanco (sin descansos)'};
+function fasesDe(tipo){const L=['lunes','martes','miércoles','jueves','viernes'];
+ return tipo=='no'?['—']:tipo=='rot'?Array.from({length:10},(_,p)=>p%2?L[(p-1)/2]:'sábado (próx. '+L[p/2%5]+')'):tipo=='alt'?['lunes y martes','nada (próx. mié-jue)','miércoles y jueves','nada (próx. vie-sáb)','viernes y sábado','nada (próx. lun-mar)']:[...L,'sábado']}
+function turnoDesde(id){if(LECTOR)return;const t=S.w.find(t=>t.id==id),tipo=TURNOS[t.tipo]?t.tipo:'alt',d=HOY<'2027-01-01'?'2027-01-01':HOY;
+ fq(`<h2>${esc(conMat(t))}</h2><p>Cambiar el turno desde una fecha. Lo anterior se queda como está.</p>
+ <label>Desde<input type="date" id="td_d" class="campo" min="${HOY}" value="${d}"></label>
+ <label>Descanso<select id="td_t" class="campo" onchange="turnoFases()">${Object.entries(TURNOS).map(([k,l])=>opt(k,l,tipo)).join('')}</select></label>
+ <label>La semana de esa fecha libra<select id="td_f" class="campo"></select></label>
+ <p class="ayuda">Se quitan los DC puestos o borrados a mano de esta persona desde esa fecha, y se rellenan solos.</p>
+ <p><button class="on" onclick="turnoGuardar('${id}')">Guardar</button> <button onclick="dlg.close()">Cancelar</button></p>`);turnoFases()}
+function turnoFases(){gid('td_f').innerHTML=fasesDe(gid('td_t').value).map((l,i)=>opt(i,l)).join('')}
+function turnoGuardar(id){const d=gid('td_d').value,tipo=gid('td_t').value,i=+gid('td_f').value;
+ if(!d||d<HOY)return alert('Elige una fecha de hoy en adelante.');
+ dlg.close();marca={w:id};
+ cambio(()=>{const t=S.w.find(t=>t.id==id);
+  // Se limpian los DC manuales antes de cambiar la regla, para saber cuáles eran descansos quitados
+  for(const f in S.man){if(f<d)continue;const v=S.man[f][id];if(v=='DC'||(v=='-'&&libra(t,f)))delete S.man[f][id]}
+  for(const f in S.eraDC||{})if(f>=d)delete S.eraDC[f][id];
+  S.aus=S.aus.flatMap(a=>a.w!=id||a.t!='DC'||a.a<d?[a]:a.de<d?[{...a,a:add(d,-1)}]:[]);
+  let v=t;while(v.antes&&d<=v.antes.hasta)v=v.antes;
+  const antes={hasta:d,tipo:v.tipo,fase:v.fase,d1:v.d1,d2:v.d2};if(v.antes)antes.antes=v.antes;
+  suelta(t);t.antes=antes;t.tipo=tipo;
+  const n={no:1,rot:10}[tipo]||6;t.fase=tipo=='no'?0:tipo=='fijo'?i:mod(i-week(d),n);cacheC={}})}
 function editarOrigen(w,tipo,de,a){const t=S.w.find(x=>x.id==w);
  fq(`<h2>${esc(t?conMat(t):'')}</h2>
  <label>Motivo<select id="eo_t">${Object.keys(AUS).map(k=>opt(k,AUS[k],tipo)).join('')}</select></label>
