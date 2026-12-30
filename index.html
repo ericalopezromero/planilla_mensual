@@ -73,7 +73,7 @@ body.lector td.c{cursor:default}
 .ley{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 14px}
 .ley span{padding:6px 12px;border-radius:4px;font-size:.8em;border:1px solid #0002}
 .ley span b{margin-right:4px}
-.DC{background:#92d050}.V{background:#00b0f0}.DCV{background:linear-gradient(90deg,#92d050,#4f81bd)}.DCE,.DCA{background:linear-gradient(90deg,#92d050,#f3dcb4)}.E,.A{background:#f3dcb4}.F{background:#efb9b4}.P{background:#dadde8}.D,.FE{background:#ecd4f4}.PFV{background:#c9c9c9}.DF{background:#b2dfdb}.DD{background:#cfe3f7}.DP{background:#ffb366}.yr td.DP{background:#ffb366}.VOL,.yr td.T{background:#ffe08a}td.comp{background-image:linear-gradient(to top right,transparent calc(50% - 1.5px),#111 calc(50% - 1.5px),#111 calc(50% + 1.5px),transparent calc(50% + 1.5px))!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}.ruta.sinplano{border-color:#c0554d;border-left:6px solid #b3261e}#und,#rdo{font-size:1.3em;padding:2px 12px;line-height:1.4}#und:disabled,#rdo:disabled{opacity:.35;cursor:default}.cl summary{cursor:pointer;font-weight:600;padding:6px 0}
+.DC{background:#92d050}.V{background:#00b0f0}.DCV{background:linear-gradient(90deg,#92d050,#4f81bd)}.DCE,.DCA{background:linear-gradient(90deg,#92d050,#f3dcb4)}.E,.A{background:#f3dcb4}.F{background:#efb9b4}.P{background:#dadde8}.PE{background:#d7ccc8}.D,.FE{background:#ecd4f4}.PFV{background:#c9c9c9}.DF{background:#b2dfdb}.DD{background:#cfe3f7}.DP{background:#ffb366}.yr td.DP{background:#ffb366}.VOL,.yr td.T{background:#ffe08a}td.comp{background-image:linear-gradient(to top right,transparent calc(50% - 1.5px),#111 calc(50% - 1.5px),#111 calc(50% + 1.5px),transparent calc(50% + 1.5px))!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}.ruta.sinplano{border-color:#c0554d;border-left:6px solid #b3261e}#und,#rdo{font-size:1.3em;padding:2px 12px;line-height:1.4}#und:disabled,#rdo:disabled{opacity:.35;cursor:default}.cl summary{cursor:pointer;font-weight:600;padding:6px 0}
 th.fiesta{background:#ecd4f4;color:#b3001b}th.fiesta.hoy{background:var(--ink);color:#fff}
 .sub{background:var(--yellow);color:var(--ink)}.dup{background:#f6d3d0;color:#b3261e;font-weight:700}td.dup,td.c.dup{outline:2px solid #c0392b;outline-offset:-2px}.pill.dup{background:#b3261e;color:#fff}.card.dupc{border-color:#c0554d;border-left:6px solid #b3261e}.dupc h3{color:#b3261e}.dupl div{padding:2px 0}.falta{color:#b3261e;font-weight:700}
 dialog{border:1px solid var(--ink);border-top:5px solid var(--yellow);border-radius:8px;padding:22px}
@@ -255,7 +255,7 @@ const LIST={id:'LIST:0',req:3,code:'LIST',nom:'Listera'},sup=(t,s)=>s.req<3&&t.c
 const TIPO={bg:['Barredora pesada',[2,0]],bp:['Barredora ligera',[1,0]],pa:['Servicio vaciado papeleras',[1]],bm:['Barrido de ruta',[0]],ep:['Equipo de presión',[1]],ct:['Camión de trastos',[1]],ba:['Baldeadora',[1]],po:['Polivalente',[1]],cu:['Cuba',[1]]};
 // Tipos de ruta que no llevan plano
 const SIN_PLANO=['ba','po','cu'];
-const AUS={DC:'Descanso convenio',V:'Vacaciones',E:'Enfermo',A:'Accidente',F:'Falta',P:'Permiso',HS:'Horas sindicales',PR:'Permiso remunerado',PFV:'Permiso fraccionado de vacaciones',DF:'Descanso por festivo trabajado',DD:'Descanso por domingo trabajado',DP:'Deuda pendiente (de otro año)'},DN=['D','L','M','X','J','V','S'];
+const AUS={DC:'Descanso convenio',V:'Vacaciones',E:'Enfermo',A:'Accidente',F:'Falta',P:'Permiso',PE:'Permiso empresa',HS:'Horas sindicales',PR:'Permiso remunerado',PFV:'Permiso fraccionado de vacaciones',DF:'Descanso por festivo trabajado',DD:'Descanso por domingo trabajado',DP:'Deuda pendiente (de otro año)'},DN=['D','L','M','X','J','V','S'];
 // Tipos de servicio y nombres de motivos editables desde la web (S.tipos, S.motivos)
 const TIPO0={...TIPO},AUS0={...AUS};let cfgT,cfgM;
 function aplicaCfg(){if(S.tipos!==cfgT){cfgT=S.tipos;for(const k in TIPO)if(!TIPO0[k]&&!cfgT?.[k])delete TIPO[k];Object.assign(TIPO,TIPO0,cfgT);for(const k in cfgT)if(!TIPO0[k]&&!SIN_PLANO.includes(k))SIN_PLANO.push(k)}
@@ -671,20 +671,20 @@ aus(){
  ${porMes?selMes()+`<button class="${af.anio?'':'on'}" onclick="af.anio=0;draw()">Mes</button><button class="${af.anio?'on':''}" onclick="af.anio=1;draw()">Todo el año</button>`:`<button class="${af.p=='prox'?'on':''}" onclick="af.p='prox';draw()">Ahora y próximas (${nProx})</button><button class="${af.p=='pas'?'on':''}" onclick="af.p='pas';draw()">Pasadas (${nPas})</button><button class="${af.p=='todas'?'on':''}" onclick="af.p='todas';draw()">Todas (${base.length})</button>`}</div>`+
  (porMes?dcLista(af.t.length?af.t:Object.keys(AUS)):l.length?`<div class="wrap libre"><table><tr><th>Trabajador</th><th>Motivo</th><th>Fechas</th><th>Días</th><th></th></tr>${filas}</table></div>`:`<div class="card">${S.aus.length?'No hay ausencias con estos filtros.':'No hay ausencias apuntadas.'}</div>`)},
 res(){const R=resumen(),y=R.y,k=R.keys,c=R.c,span=k.length+1,
- cel=(v,q)=>`<td class="${v?(['E','A','F','P','PR','HS'].includes(q)?q:'nz'):'z'}">${v||'·'}</td>`,
+ cel=(v,q)=>`<td class="${v?(['E','A','F','P','PE','PR','HS'].includes(q)?q:'nz'):'z'}">${v||'·'}</td>`,
  nom=t=>`<td class="n" title="Ver su calendario anual" onclick="ay=${+y};verAnual('${t.id}')">${conMatH(t)}</td>`;
  let h=`<div class="bar">${anual?selAnio():selMes()}<button class="${anual?'':'on'}" onclick="anual=0;draw()">Mes</button><button class="${anual?'on':''}" onclick="anual=1;draw()">Año</button><button onclick="excelRes()">Descargar Excel</button><button onclick="salida()">Imprimir / PDF</button></div>
  <h2 class="no">Resumen ${anual?y:mesT(mes)}</h2>`;
  if(R.desde>R.hasta)h+=`<div class="card">Este periodo todavía no ha empezado: el resumen cuenta hasta hoy.</div>`;
  else{
-  const ausT=['E','A','F','P','PR','HS'].reduce((a,q)=>a+R.tot[q],0);
+  const ausT=['E','A','F','P','PE','PR','HS'].reduce((a,q)=>a+R.tot[q],0);
   const G=[['t','Trabajo',[['tr','Días'],['sup','Superior ▲'],['vol','Dom./fest.']]],
    ['l','Descansos y vacaciones',[['DC','Descanso'],['V','Vacac.'],['DF','Comp. festivo'],['DD','Comp. domingo'],['DP','Deuda pend.'],['PFV','Frac. vac.']]],
-   ['a','Ausencias',[['E','Enfermo'],['A','Accid.'],['F','Falta'],['P','Permiso'],['PR','Perm. remun.'],['HS','Horas sind.']].map(([k,l])=>[k,S.motivos?.[k]||l])],
+   ['a','Ausencias',[['E','Enfermo'],['A','Accid.'],['F','Falta'],['P','Permiso'],['PE','Perm. empresa'],['PR','Perm. remun.'],['HS','Horas sind.']].map(([k,l])=>[k,S.motivos?.[k]||l])],
    ['s','',[['sin','Sin ruta']]]],
    vis=G.map(([id,n,cs])=>[id,n,cs.filter(([q])=>rtodo||R.tot[q]||['tr','DC','sin'].includes(q))]).filter(g=>g[2].length),
    cols=vis.flatMap(g=>g[2].map(([q,n],i)=>({q,n,s:i?'':'ini'}))),ancho=cols.length+1,
-   td=(v,{q,s})=>`<td class=\"${s} ${v?(['E','A','F','P','PR','HS'].includes(q)?q:''):'z'}\">${v||'·'}</td>`,
+   td=(v,{q,s})=>`<td class=\"${s} ${v?(['E','A','F','P','PE','PR','HS'].includes(q)?q:''):'z'}\">${v||'·'}</td>`,
    dato=(v,txt,cl='')=>`<span class=\"${cl}\"><b>${v}</b> ${txt}</span>`;
   h+=`<div class=\"rsum\">${dato(R.st.serv,'días de servicio')}${dato(R.st.falt,'puestos sin cubrir'+(R.st.dfalt?' en '+R.st.dfalt+' días':''),R.st.falt?'mal':'')}${dato(ausT,'días de ausencia')}${dato(R.tot.sup,'días en puesto superior')}</div>
   <div class=\"rpie\"><span>Del ${fc(R.desde)} al ${fc(R.hasta)}. Pulsa un nombre para ver su calendario.</span><button onclick=\"rtodo=!rtodo;draw()\">${rtodo?'Ocultar columnas vacías':'Ver todas las columnas'}</button></div>
@@ -872,7 +872,7 @@ function faltaAlguien(f){fa={f};falta1()}
 function falta1(){const r=calc(fa.f),sl=slots();
  fq(`<h2>¿Quién no viene?</h2><p style="margin:0 0 6px">${esc(fl(fa.f))}</p>${[2,1,0,3].map(k=>{const g=orden(fa.f).filter(t=>t.cat==k&&!finC(t,fa.f));return g.length?`<h3>${CATP[k]}</h3><div class="pick">${g.map(t=>{const x=sl.find(x=>x.id==r[t.id]);return `<button onclick="fa.w='${t.id}';falta2()">${conMatH(t)}<small>${x?'Ruta '+esc(x.code):esc(AUS[r[t.id]]||'')}</small></button>`}).join('')}</div>`:''}).join('')}<p><button onclick="dlg.close()">Cancelar</button></p>`)}
 function falta2(){const t=S.w.find(t=>t.id==fa.w);
- fq(`<h2>${esc(conMat(t))}</h2><p style="margin:0 0 6px">${esc(fl(fa.f))}</p><h3>¿Por qué?</h3><div class="pick">${['E','A','F','P','PR','HS','V','PFV','DC','DF','DD','DP'].map(k=>`<button onclick="fa.t='${k}';falta3()">${AUS[k]}</button>`).join('')}</div><p><button onclick="falta1()">‹ Atrás</button> <button onclick="dlg.close()">Cancelar</button></p>`)}
+ fq(`<h2>${esc(conMat(t))}</h2><p style="margin:0 0 6px">${esc(fl(fa.f))}</p><h3>¿Por qué?</h3><div class="pick">${['E','A','F','P','PE','PR','HS','V','PFV','DC','DF','DD','DP'].map(k=>`<button onclick="fa.t='${k}';falta3()">${AUS[k]}</button>`).join('')}</div><p><button onclick="falta1()">‹ Atrás</button> <button onclick="dlg.close()">Cancelar</button></p>`)}
 function falta3(){const t=S.w.find(t=>t.id==fa.w);
  fq(`<h2>${esc(conMat(t))}: ${AUS[fa.t].toLowerCase()}</h2><label>Desde<input type="date" id="fd" class="campo" value="${fa.f}" onchange="if(this.value){fa.f=this.value;fh.min=this.value;if(fh.value<this.value)fh.value=this.value}"></label><label>Hasta<input type="date" id="fh" class="campo" value="${fa.f}" min="${fa.f}"></label><p><button class="on" onclick="finAus(0)">Guardar</button></p><h3>O rápido, contando desde el «Desde»</h3><div class="pick">${[[1,'Solo ese día'],[2,'2 días'],[3,'3 días'],[7,'Una semana']].map(([n,l])=>`<button onclick="finAus(${n})">${l}</button>`).join('')}</div><p><button onclick="falta2()">‹ Atrás</button> <button onclick="dlg.close()">Cancelar</button></p>`)}
 function finAus(n){const de=fa.f,a=n?add(de,n-1):(document.getElementById('fh')?.value||'');
@@ -909,7 +909,7 @@ function pintaLote(){
  const sel=w=>'<option value="">Elige trabajador…</option>'+[2,1,0,3].map(k=>{const g=S.w.filter(t=>t.cat==k).sort(porAnt);return g.length?`<optgroup label="${CATP[k]}">`+g.map(t=>opt(t.id,conMat(t),w)).join('')+'</optgroup>':''}).join('');
  dlg.innerHTML=`<div class="fq lote"><h2>Añadir varias ausencias</h2><p class="ayuda" style="margin-top:0">Una fila por ausencia. Revisa los datos y guarda todas de una vez.</p>
  <div class="lrow lh"><b>Trabajador</b><b>Motivo</b><b>Desde</b><b>Hasta</b><span></span></div>
- ${lote.map((x,i)=>`<div class="lrow"><select aria-label="Trabajador" onchange="lote[${i}].w=this.value">${sel(x.w)}</select><select aria-label="Motivo" onchange="lote[${i}].t=this.value">${['V','PFV','DC','DF','DD','DP','E','A','F','P','PR','HS'].map(k=>opt(k,AUS[k],x.t)).join('')}</select><input type="date" aria-label="Desde" value="${x.de}" onchange="lote[${i}].de=this.value"><input type="date" aria-label="Hasta" value="${x.a}" onchange="lote[${i}].a=this.value"><button onclick="lote.splice(${i},1);pintaLote()" aria-label="Quitar fila">✕</button></div>`).join('')}
+ ${lote.map((x,i)=>`<div class="lrow"><select aria-label="Trabajador" onchange="lote[${i}].w=this.value">${sel(x.w)}</select><select aria-label="Motivo" onchange="lote[${i}].t=this.value">${['V','PFV','DC','DF','DD','DP','E','A','F','P','PE','PR','HS'].map(k=>opt(k,AUS[k],x.t)).join('')}</select><input type="date" aria-label="Desde" value="${x.de}" onchange="lote[${i}].de=this.value"><input type="date" aria-label="Hasta" value="${x.a}" onchange="lote[${i}].a=this.value"><button onclick="lote.splice(${i},1);pintaLote()" aria-label="Quitar fila">✕</button></div>`).join('')}
  <p><button onclick="lote.push({w:'',t:lote.length?lote[lote.length-1].t:'V',de:'',a:''});pintaLote()">+ Añadir otra fila</button></p>
  <p><button class="on" onclick="guardarLote()">Guardar todas (${lote.length})</button> <button onclick="dlg.close()">Cancelar</button></p></div>`;
  if(!dlg.open)dlg.showModal()}
@@ -976,7 +976,7 @@ let diaG='';
 function unDia(){const l=dias().filter(f=>f>=HOY),def=l.find(f=>!cerr(f));if(!def)return '';
  if(!l.includes(diaG))diaG=def;
  return `<h3 style="margin-top:16px">Cambios en un solo día</h3><p><input type="date" aria-label="Día que se cambia" value="${diaG}" min="${l[0]}" max="${l[l.length-1]}" onchange="diaG=this.value"> ${botonesDia('diaG')}</p>`}
-const XC={DC:'92d050',V:'00b0f0',DCV:'00b0f0',DCE:'92d050',DCA:'92d050',E:'f3dcb4',A:'f3dcb4',F:'efb9b4',P:'dadde8',HS:'c5cae9',PR:'f8bbd0',PFV:'c9c9c9',DF:'b2dfdb',DD:'cfe3f7',DP:'ffb366',D:'ecd4f4',FE:'ecd4f4',VOL:'ffe08a',FC:'ff8a80',BJ:'bdbdbd',sub:'F2C301',dup:'f6d3d0'};
+const XC={DC:'92d050',V:'00b0f0',DCV:'00b0f0',DCE:'92d050',DCA:'92d050',E:'f3dcb4',A:'f3dcb4',F:'efb9b4',P:'dadde8',PE:'d7ccc8',HS:'c5cae9',PR:'f8bbd0',PFV:'c9c9c9',DF:'b2dfdb',DD:'cfe3f7',DP:'ffb366',D:'ecd4f4',FE:'ecd4f4',VOL:'ffe08a',FC:'ff8a80',BJ:'bdbdbd',sub:'F2C301',dup:'f6d3d0'};
 const xf=h=>({type:'pattern',pattern:'solid',fgColor:{argb:'FF'+h}}),xl={style:'thin',color:{argb:'FF9AA093'}},xbord={top:xl,left:xl,bottom:xl,right:xl};
 function xs(c,o={}){if(o.bg)c.fill=xf(o.bg);c.border=xbord;c.font={name:'Calibri',size:o.size||10,bold:!!o.bold,color:{argb:'FF'+(o.color||'111111')}};c.alignment={horizontal:o.al||'center',vertical:'middle',wrapText:!!o.wrap,shrinkToFit:!!o.shrink}}
 function xdescarga(wb,nombre){return wb.xlsx.writeBuffer().then(buf=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));a.download=nombre;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}).catch(()=>alert('No se ha podido crear el Excel.'))}
@@ -1109,7 +1109,7 @@ function xtabla(wb,nombre,titulo,cab,filas,ancho,colorFn){
   r++});
  ws.pageSetup.printTitlesRow='1:2';return ws}
 function excelRes(){if(!window.ExcelJS)return alert('Hace falta internet');
- const R=resumen(),wb=new ExcelJS.Workbook(),per=anual?R.y:mesT(mes),CK={DC:'DC',V:'V',E:'E',A:'A',F:'F',P:'P',PR:'PR',HS:'HS',PFV:'PFV',DF:'DF',DD:'DD',DP:'DP',vol:'VOL',sup:'sub'},
+ const R=resumen(),wb=new ExcelJS.Workbook(),per=anual?R.y:mesT(mes),CK={DC:'DC',V:'V',E:'E',A:'A',F:'F',P:'P',PE:'PE',PR:'PR',HS:'HS',PFV:'PFV',DF:'DF',DD:'DD',DP:'DP',vol:'VOL',sup:'sub'},
   filas=[];
  R.grupos.forEach(g=>{filas.push({b:g.nom.toUpperCase()});g.ws.forEach(t=>filas.push({v:[conMat(t),...R.keys.map(q=>R.c[t.id][q])]}))});
  filas.push({tot:1,v:['TOTAL',...R.keys.map(q=>R.tot[q])]});
@@ -1407,19 +1407,19 @@ function vServicio(){const f=dia,c=cerr(f),res=c?{}:calc(f),usados=new Set,cnt=[
  presentes.forEach(j=>apunta(jKey(j)));
  const serv=cnt.reduce((a,b)=>a+b,0)-nDesp+jp;
  const hayDP=!c&&(vivos(f).some(t=>motSrv(t,f,res)=='DP')||ausJ(f).some(x=>x.t=='DP'));
- const MOT=[['E','ENFER'],['A','ACCID.'],['F','FALTA'],['V','VAC'],['DC','D.C.'],['DD','D.D.'],['DF','D.F'],['HS','H.S.'],['P','P.E'],['PR','P.R.'],...(hayDP?[['DP','D.P.']]:[])].map(([k,l])=>[k,S.motivos?.[k]||l]);
- const ancho=m=>m=='V'&&!hayDP?' colspan="2"':'';
+ const MOT=[['E','ENFER'],['A','ACCID.'],['F','FALTA'],['V','VAC'],['DC','D.C.'],['DD','D.D.'],['DF','D.F'],['HS','H.S.'],['P','P'],['PE','PE'],['PR','P.R.'],...(hayDP?[['DP','D.P.']]:[])].map(([k,l])=>[k,S.motivos?.[k]||l]);
+ const nc=MOT.length;
  const GR=[['2','C. 1ª / C.R. 1ª',t=>t.cat==2],['1','C.R. 2ª',t=>t.cat==1],['0','PEONES',t=>t.cat==0||t.cat==3],['J','JEFES DE SECTOR',null]];
  const listas={},tot={};MOT.forEach(([m])=>tot[m]=0);
  GR.forEach(([g,,de])=>{listas[g]={};MOT.forEach(([m])=>{const l=c?[]:de?vivos(f).filter(t=>de(t)&&motSrv(t,f,res)==m).map(t=>t.mat||t.nom):ausJ(f).filter(x=>x.t==m).map(x=>x.j);
   l.forEach(apunta);tot[m]+=l.length;listas[g][m]=l})});
  const aus=Object.values(tot).reduce((a,b)=>a+b,0);
- const cabMot=`<tr>${MOT.map(([m,n])=>`<th${ancho(m)}${m=='DD'||m=='DF'?' class="rj"':''}>${n}</th>`).join('')}</tr>`;
+ const cabMot=`<tr>${MOT.map(([m,n])=>`<th${m=='DD'||m=='DF'?' class="rj"':''}>${n}</th>`).join('')}</tr>`;
  // Una sola fila por categoría: las matrículas van una debajo de otra dentro de su casilla
-  const tablaAus=([g,n])=>{let h=`<table><tr><th colspan="3">ABSENTISME</th><th colspan="8">PERMISOS / PERMIS <span class="gv">${n}</span></th></tr>${cabMot}`;
-   h+=`<tr class="una">${MOT.map(([m])=>`<td data-k="a" data-g="${g}" data-m="${m}"${ancho(m)}${LECTOR?'':` style="cursor:pointer" onclick="${g=='J'?`srvAusJ('${m}')`:`srvAusT('${m}',${g})`}"`}>${listas[g][m].map(esc).join('<br>')||'&nbsp;'}</td>`).join('')}</tr>`;
-   return h+`<tr class="sum">${MOT.map(([m])=>`<td data-k="at" data-g="${g}" data-m="${m}" data-v="${listas[g][m].length}"${ancho(m)}>${listas[g][m].length}</td>`).join('')}</tr></table>`};
- const totAus=`<table><tr><th class="iz" colspan="11">TOTALES ABSENTISMO Y PERMISOS</th></tr>${cabMot}<tr class="sum">${MOT.map(([m])=>`<td data-k="tt" data-m="${m}" data-v="${tot[m]}"${ancho(m)}>${tot[m]}</td>`).join('')}</tr></table><table><tr class="sum"><td colspan="9">PERSONAL TOTAL AUSENTE / PERSONAL TOTAL ABSENT</td><td colspan="2" data-k="tta" data-v="${aus}">${aus}</td></tr></table>`;
+  const tablaAus=([g,n])=>{let h=`<table><tr><th colspan="3">ABSENTISME</th><th colspan="${nc-3}">PERMISOS / PERMIS <span class="gv">${n}</span></th></tr>${cabMot}`;
+   h+=`<tr class="una">${MOT.map(([m])=>`<td data-k="a" data-g="${g}" data-m="${m}"${LECTOR?'':` style="cursor:pointer" onclick="${g=='J'?`srvAusJ('${m}')`:`srvAusT('${m}',${g})`}"`}>${listas[g][m].map(esc).join('<br>')||'&nbsp;'}</td>`).join('')}</tr>`;
+   return h+`<tr class="sum">${MOT.map(([m])=>`<td data-k="at" data-g="${g}" data-m="${m}" data-v="${listas[g][m].length}">${listas[g][m].length}</td>`).join('')}</tr></table>`};
+ const totAus=`<table><tr><th class="iz" colspan="${nc}">TOTALES ABSENTISMO Y PERMISOS</th></tr>${cabMot}<tr class="sum">${MOT.map(([m])=>`<td data-k="tt" data-m="${m}" data-v="${tot[m]}">${tot[m]}</td>`).join('')}</tr></table><table><tr class="sum"><td colspan="${nc-2}">PERSONAL TOTAL AUSENTE / PERSONAL TOTAL ABSENT</td><td colspan="2" data-k="tta" data-v="${aus}">${aus}</td></tr></table>`;
  // Panel de control: cada matrícula tiene que salir una vez (en servicio o ausente)
  const num=(a,b)=>String(a).localeCompare(String(b),'es',{numeric:true});
  const PAN=[['0','PEONES','pe'],['1','C.R. 2ª','c2'],['2','C.R. 1ª','c1'],['J','JEFES SECTOR','je']];
@@ -1479,7 +1479,9 @@ async function excelSrv(){if(!window.ExcelJS)return alert('Hace falta internet. 
  ws.getRow(fin).addPageBreak();
  r=encab(fin+1);
  const bloques=[...hoja.querySelector('.fsa').children];
- for(let i=0;i<4;i+=2){let fa=r,fb=r;[...bloques[i].children].forEach(t=>fa=tabla(t,fa,1));[...bloques[i+1].children].forEach(t=>fb=tabla(t,fb,13)+1);r=Math.max(fa,fb)+1}
+ const col2=bloques[0].querySelector('tr:nth-child(2)').cells.length>11?14:13;
+ if(col2==14){ws.getColumn(12).width=8;ws.getColumn(24).width=8}
+ for(let i=0;i<4;i+=2){let fa=r,fb=r;[...bloques[i].children].forEach(t=>fa=tabla(t,fa,1));[...bloques[i+1].children].forEach(t=>fb=tabla(t,fb,col2)+1);r=Math.max(fa,fb)+1}
  // ---- Fórmulas ----
  const dir=(r,c)=>ws.getCell(r,c).address,de=(k,cond=()=>true)=>reg.filter(o=>o.k==k&&cond(o));
  const rango=l=>l.length?dir(Math.min(...l.map(o=>o.r)),Math.min(...l.map(o=>o.c)))+':'+dir(Math.max(...l.map(o=>o.r)),Math.max(...l.map(o=>o.c))):'';
@@ -1712,12 +1714,12 @@ async function verPlano(id,fe,pv){const r=S.rutas.find(r=>r.id==id),k0=clave(r.c
   else if(a=='fit')fit();
   else centro(a=='mas'?1.4:1/1.4)};
  fit();pinta()}
-const RCAB={tr:['Trabajados','Días con ruta asignada'],sup:['Puesto superior ▲','Días que ha cubierto un puesto de categoría superior'],DC:['Descansos',AUS.DC],V:['Vacaciones',AUS.V],E:['Enfermo',AUS.E],A:['Accidente',AUS.A],F:['Falta',AUS.F],P:['Permiso',AUS.P],HS:['Horas sind.',AUS.HS],PR:['Perm. remun.',AUS.PR],PFV:['Perm. frac. vac.',AUS.PFV],DF:['Desc. festivo',AUS.DF],DD:['Desc. domingo',AUS.DD],DP:['Deuda pendiente',AUS.DP],vol:['Dom./fest. trabajados','Domingos o festivos trabajados (voluntarios)'],sin:['Sin ruta','Días de servicio sin ruta ni ausencia']};
+const RCAB={tr:['Trabajados','Días con ruta asignada'],sup:['Puesto superior ▲','Días que ha cubierto un puesto de categoría superior'],DC:['Descansos',AUS.DC],V:['Vacaciones',AUS.V],E:['Enfermo',AUS.E],A:['Accidente',AUS.A],F:['Falta',AUS.F],P:['Permiso',AUS.P],PE:['Perm. empresa',AUS.PE],HS:['Horas sind.',AUS.HS],PR:['Perm. remun.',AUS.PR],PFV:['Perm. frac. vac.',AUS.PFV],DF:['Desc. festivo',AUS.DF],DD:['Desc. domingo',AUS.DD],DP:['Deuda pendiente',AUS.DP],vol:['Dom./fest. trabajados','Domingos o festivos trabajados (voluntarios)'],sin:['Sin ruta','Días de servicio sin ruta ni ausencia']};
 let rtodo=false;
 function resumen(){
  const y=mes.slice(0,4),de=anual?y+'-01-01':mes+'-01',fin=anual?y+'-12-31':mes+'-31',
   desde=de>S.start?de:S.start,hasta=fin<HOY?fin:HOY,ws=orden(desde),sl=slots(),
-  keys=['tr','sup','vol','DC','V','E','A','F','P','PR','HS','PFV','DF','DD','DP','sin'],cnt=['DC','V','E','A','F','P','PR','HS','PFV','DF','DD','DP'],c={},st={serv:0,falt:0,dfalt:0},tot={};
+  keys=['tr','sup','vol','DC','V','E','A','F','P','PE','PR','HS','PFV','DF','DD','DP','sin'],cnt=['DC','V','E','A','F','P','PE','PR','HS','PFV','DF','DD','DP'],c={},st={serv:0,falt:0,dfalt:0},tot={};
  keys.forEach(q=>tot[q]=0);ws.forEach(t=>{c[t.id]={};keys.forEach(q=>c[t.id][q]=0)});
  for(let f=desde;f<=hasta;f=add(f,1)){const r=calc(f);
   if(!cerr(f)){st.serv++;const n=faltan(r,slots(f),f).length;st.falt+=n;if(n)st.dfalt++}
