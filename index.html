@@ -2452,4 +2452,9 @@ function aplicaZonas(si){
  const fs=document.querySelector('#main .fs');
  if(fs){const p2=fs.querySelector('.p2');if([...fs.querySelectorAll('.fsc>table')].every(t=>t.classList.contains('nozona'))){fuera(fs.querySelector('.p1'));p2.classList.add('sola')}}}
 </script>
+<script>
+// Fecha de impresión en el margen inferior derecho de cada hoja
+addEventListener('beforeprint',()=>{let e=document.getElementById('fimp');if(!e){e=document.createElement('style');e.id='fimp';document.head.appendChild(e)}
+ e.textContent=`@page{@bottom-right{content:"Impreso el ${new Date().toLocaleDateString('es-ES',{day:'2-digit',month:'2-digit',year:'numeric'})}";font:9px sans-serif;color:#333}}`});
+</script>
 </body></html>
