@@ -472,13 +472,13 @@ function edDos(id,k,v){if(LECTOR)return;const t=S.w.find(t=>t.id==id),o=S.w.find
   o.d1=t.d1;o.d2=t.d2;o.fase=mod(t.fase+1,2)})}
 function festivos(){if(LECTOR)return;S.fest=S.fest||[];S.festAuto=S.festAuto||[];FEST.forEach(f=>{if(f>=HOY&&!S.festAuto.includes(f)){S.festAuto.push(f);if(!S.fest.includes(f))S.fest.push(f)}})}
 let vista='hoy',mes=HOY.slice(0,7),dia=HOY,sm=lunesDe(HOY);
-// Pestaña Mes (y su Excel): las SVP, las R y las BL se llaman SVP1-A, R1-A, BL1-A (12-A), SVP1-B, R1-B (12-B)…
+// Pestaña Mes (y su Excel): las SVP, las R, las BP y las BL se llaman SVP1-A, R1-A, BL1-A (12-A), SVP1-B, R1-B (12-B)…
 const codMes=c=>{const x=String(c),sop=/\.s$/i.test(x),b=(sop?x.slice(0,-2):x).trim(),
- m=b.match(/^(?:12\/?([AB])[\s_.\/-]*)?(RUTA[\s_.\/-]*)?(SVP|BL|R)?[\s_.\/-]*(\d+)(?:[\s_.\/-]*(?:S-?)?(?:12\/?)?([AB]))?$/i);
+ m=b.match(/^(?:12\/?([AB])[\s_.\/-]*)?(RUTA[\s_.\/-]*)?(SVP|BP|BL|R)?[\s_.\/-]*(\d+)(?:[\s_.\/-]*(?:S-?)?(?:12\/?)?([AB]))?$/i);
  // Las de otros sectores (BL1-11, R1-1…) no coinciden y se quedan igual
  return m&&(m[1]||m[5])&&(m[1]||m[2]||m[3]||/^\d$/.test(m[4]))?(m[3]||'R').toUpperCase()+m[4]+'-'+(m[1]||m[5]).toUpperCase()+(sop?'.s':''):x};
-// R, SVP y BL a las que les falta el sector: no se supone ninguno, se avisa en «Mes»
-const sinSector=c=>/^((RUTA|R|SVP|BL)[\s_.\/-]*\d+|\d)$/i.test(String(c).trim());
+// R, SVP, BP y BL a las que les falta el sector: no se supone ninguno, se avisa en «Mes»
+const sinSector=c=>/^((RUTA|R|SVP|BP|BL)[\s_.\/-]*\d+|\d)$/i.test(String(c).trim());
 // Para comparar lo tecleado: da igual mayúsculas, espacios o el guion
 const canonMes=x=>codMes(String(x).trim().toUpperCase()).toUpperCase();
 const celda=(t,f,r,sl)=>{const c=celdaBase(t,f,r,sl);return {...c,txt:codMes(c.txt)}};
