@@ -472,9 +472,9 @@ function edDos(id,k,v){if(LECTOR)return;const t=S.w.find(t=>t.id==id),o=S.w.find
   o.d1=t.d1;o.d2=t.d2;o.fase=mod(t.fase+1,2)})}
 function festivos(){if(LECTOR)return;S.fest=S.fest||[];S.festAuto=S.festAuto||[];FEST.forEach(f=>{if(f>=HOY&&!S.festAuto.includes(f)){S.festAuto.push(f);if(!S.fest.includes(f))S.fest.push(f)}})}
 let vista='hoy',mes=HOY.slice(0,7),dia=HOY,sm=lunesDe(HOY);
-// Pestaña Mes (y su Excel): las SVP se llaman SVP1-A (12-A), SVP1-B (12-B)…
-const codMes=c=>{const x=String(c),sop=/\.s$/i.test(x),m=clave(sop?x.slice(0,-2):x).match(/^(?:12A)?(12B)?SVP(\d+)([AB])?$/);
- return m?'SVP'+m[2]+'-'+(m[1]?'B':m[3]||'A')+(sop?'.s':''):x};
+// Pestaña Mes (y su Excel): las SVP y las R se llaman SVP1-A, R1-A (12-A), SVP1-B, R1-B (12-B)…
+const codMes=c=>{const x=String(c),sop=/\.s$/i.test(x),m=clave(sop?x.slice(0,-2):x).match(/^(?:12A)?(12B)?(SVP|R)?(\d+)([AB])?$/);
+ return m&&(m[1]||m[2])?(m[2]||'R')+m[3]+'-'+(m[1]?'B':m[4]||'A')+(sop?'.s':''):x};
 // Para comparar lo tecleado: da igual mayúsculas, espacios o el guion
 const canonMes=x=>codMes(String(x).trim().toUpperCase()).toUpperCase();
 const celda=(t,f,r,sl)=>{const c=celdaBase(t,f,r,sl);return {...c,txt:codMes(c.txt)}};
