@@ -2308,10 +2308,14 @@ addEventListener('beforeprint',()=>{const h=vista=='srv'&&document.querySelector
   if(rej.matches('.fsc')){rej.style.gridTemplateColumns=`repeat(${[...rej.children].filter(hay).length},auto)`;rej.style.width='auto';rej.style.minWidth='0'}
   const z=Math.min(2,PW/pag.offsetWidth,PH/pag.offsetHeight);
   pag.style.width=Math.floor(PW/z)+'px';
-  const sobra=PH/z-pag.offsetHeight;if(sobra<=0){pag.style.zoom=z;continue}
+  // Las dos columnas de la hoja acaban a la misma altura
+  const dos=[...rej.querySelectorAll(':scope>.t-izq,:scope>.t-der')].filter(hay),
+   iguala=()=>{if(dos.length<2)return;const m=Math.max(...dos.map(t=>t.offsetHeight));dos.forEach(t=>t.style.height=m+'px')};
+  const sobra=PH/z-pag.offsetHeight;if(sobra<=0){iguala();pag.style.zoom=Math.min(z,PH/pag.offsetHeight);continue}
   const izq=rej.matches('.fsc'),tablas=[...(izq?rej.children:rej.querySelectorAll(':scope>div>table:first-child'))].filter(hay),
    alto=izq?rej.offsetHeight+sobra-6:0,medidas=tablas.map(t=>t.offsetHeight);
   tablas.forEach((t,i)=>t.style.height=Math.min(t.rows.length*36,izq?alto:medidas[i]+sobra/2)+'px');
+  iguala();
   pag.style.zoom=Math.min(z,PH/pag.offsetHeight)}});
 addEventListener('afterprint',quitaAjuste);
 // Imprimir el mes: conductores de 1ª y 2ª en una hoja y el resto en otra, con la cabecera en las dos
