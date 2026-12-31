@@ -1235,7 +1235,8 @@ const HS0=[[
 // Con fecha f, se aplican además las filas añadidas o quitadas solo ese día
 const clv=x=>x.split('|').slice(0,2).join('|');
 let soloDia=true;
-const hs=f=>{const base=S.hs||HS0,no=S.sinDia?.[f]||[],mas=S.filasDia?.[f]||[],cam=S.cambiaDia?.[f]||{};
+const vive=(x,f)=>{const k=clv(x);return !(S.hasta?.[k]<=f)&&!(S.desde?.[k]>f)};
+const hs=f=>{const base=!f?S.hs||HS0:(S.hs||HS0).map(col=>col.map(([t,...fs])=>[t,...fs.filter(x=>vive(x,f))])),no=S.sinDia?.[f]||[],mas=S.filasDia?.[f]||[],cam=S.cambiaDia?.[f]||{};
  return no.length||mas.length||Object.keys(cam).length?base.map((col,h)=>col.map(([t,...fs],g)=>[t,...fs.filter(x=>!no.includes(clv(x))).map(x=>cam[clv(x)]||x),...mas.filter(a=>a[0]==h&&a[1]==g).map(a=>a[2])])):base};
 const filaDe=r=>hs().flat().flatMap(g=>g.slice(1)).find(x=>{const [sec,nom]=x.split('|');return sec&&srvRuta(sec,nom)?.id==r.id});
 const nomFijo=n=>/^(Listero|Almacén|TRASTOS|C-\d)/.test(n);
@@ -1243,10 +1244,10 @@ const limpia=v=>v.replace(/[|'"\\<>&`]/g,'').trim();
 function edFilas(){if(LECTOR)return;
  if(soloDia)return edFilasDia();
  const b=(t,fn,l)=>`<button onclick="${fn}" aria-label="${l}" title="${l}">${t}</button>`;
- fq('<h2>Filas de la hoja de Servicio</h2><p class="ayuda">Los cambios se ven en todos los días, también en los pasados.</p><p><button onclick="soloDia=true;edFilas()">Cambiar solo el '+fDia()+'</button></p>'+hs().map((col,h)=>col.map(([t,...fs],g)=>`<h3>${esc(t)} ${b('Cambiar título',`edTitulo(${h},${g})`,'Cambiar título')}</h3>${fs.map((x,i)=>{const [sec,nom]=x.split('|');return `<div class="row"><span>${sec?'S-'+esc(sec)+' · ':''}${esc(nom)}</span><span>${b('↑',`mueveFila(${h},${g},${i},-1)`,'Subir')}${b('↓',`mueveFila(${h},${g},${i},1)`,'Bajar')}${b('Editar',`edFila(${h},${g},${i})`,'Editar')}${/^(Listero|Almacén)$/.test(nom)?'':b('Quitar',`quitaFila(${h},${g},${i})`,'Quitar')}</span></div>`}).join('')}${b('+ Añadir fila',`edFila(${h},${g},-1)`,'Añadir fila')}`).join('')).join('')+'<p><button onclick="dlg.close()">Cerrar</button></p>')}
+ fq('<h2>Filas de la hoja de Servicio</h2><p class="ayuda">Los cambios se ven en todos los días, también en los pasados.</p><p><button onclick="soloDia=true;edFilas()">Cambiar solo el '+fDia()+'</button></p>'+hs().map((col,h)=>col.map(([t,...fs],g)=>`<h3>${esc(t)} ${b('Cambiar título',`edTitulo(${h},${g})`,'Cambiar título')}</h3>${fs.map((x,i)=>{const [sec,nom]=x.split('|');return `<div class="row"><span>${sec?'S-'+esc(sec)+' · ':''}${esc(nom)}${notaFila(x)}</span><span>${S.hasta?.[clv(x)]?b('Recuperar',`recuperaFila(${h},${g},${i})`,'Recuperar'):''}${b('↑',`mueveFila(${h},${g},${i},-1)`,'Subir')}${b('↓',`mueveFila(${h},${g},${i},1)`,'Bajar')}${b('Editar',`edFila(${h},${g},${i})`,'Editar')}${/^(Listero|Almacén)$/.test(nom)?'':b('Quitar',`quitaFila(${h},${g},${i})`,'Quitar')}</span></div>`}).join('')}${b('+ Añadir fila',`edFila(${h},${g},-1)`,'Añadir fila')}`).join('')).join('')+'<p><button onclick="dlg.close()">Cerrar</button></p>')}
 const fDia=()=>dia.split('-').reverse().join('/');
 function edFilasDia(){const f=dia,no=S.sinDia?.[f]||[],mas=S.filasDia?.[f]||[],cam=S.cambiaDia?.[f]||{};
- fq(`<h2>Filas solo del ${fDia()}</h2><p class="ayuda">Lo que añadas o quites aquí no cambia ningún otro día.</p><p><button onclick="soloDia=false;edFilas()">Cambiar las filas de todos los días</button></p>`+hs().map((col,h)=>col.map(([t,...fs],g)=>`<h3>${esc(t)}</h3>${[...fs,...mas.filter(a=>a[0]==h&&a[1]==g).map(a=>a[2])].map((x,i)=>{const extra=i>=fs.length,fuera=!extra&&no.includes(clv(x)),cambiada=!extra&&cam[clv(x)],[sec,nom]=(cambiada||x).split('|'),fija=!extra&&(nomFijo(x.split('|')[1])||x.includes('|POLIVAL'));
+ fq(`<h2>Filas solo del ${fDia()}</h2><p class="ayuda">Lo que añadas o quites aquí no cambia ningún otro día.</p><p><button onclick="soloDia=false;edFilas()">Cambiar las filas de todos los días</button></p>`+hs().map((col,h)=>col.map(([t,...fs],g)=>`<h3>${esc(t)}</h3>${[...fs,...mas.filter(a=>a[0]==h&&a[1]==g).map(a=>a[2])].map((x,i)=>{const extra=i>=fs.length;if(!extra&&!vive(x,f))return '';const fuera=!extra&&no.includes(clv(x)),cambiada=!extra&&cam[clv(x)],[sec,nom]=(cambiada||x).split('|'),fija=!extra&&(nomFijo(x.split('|')[1])||x.includes('|POLIVAL'));
   return `<div class="row"><span>${sec?'S-'+esc(sec)+' · ':''}${esc(nom)}${extra?' <b>(solo este día)</b>':fuera?' <b>(quitada este día)</b>':cambiada?' <b>(cambiada este día)</b>':''}</span><span>${fuera||fija?'':`<button onclick="editaFilaDia(${h},${g},${extra?i-fs.length:i},${extra})">Editar</button>`}${/^(Listero|Almacén)$/.test(nom)?'':`<button onclick="${extra?`quitaExtra(${h},${g},${i-fs.length})`:`ocultaFila(${h},${g},${i})`}">${fuera?'Recuperar':'Quitar'}</button>`}</span></div>`}).join('')}<button onclick="nuevaFilaDia(${h},${g})">+ Añadir fila solo este día</button>`).join('')).join('')+'<p><button onclick="dlg.close()">Cerrar</button></p>')}
 function ocultaFila(h,g,i){const k=clv(hs()[h][g][i+1]),f=dia;cambio(()=>{const l=S.sinDia?.[f]||[];S.sinDia={...S.sinDia,[f]:l.includes(k)?l.filter(x=>x!=k):[...l,k]}});edFilas()}
 function quitaExtra(h,g,i){const f=dia,a=(S.filasDia?.[f]||[]).filter(a=>a[0]==h&&a[1]==g)[i],k=clv(a[2]);
@@ -1287,11 +1288,22 @@ function guardaEdicionDia(h,g,i,extra){const f=dia,a=extra?S.filasDia[f].filter(
 function cambiaHs(fn){cambio(()=>{S.hs=JSON.parse(JSON.stringify(hs()));fn(S.hs)});edFilas()}
 function edTitulo(h,g){const t=prompt('Título de la sección',hs()[h][g][0]);if(t&&limpia(t))cambiaHs(l=>{l[h][g][0]=limpia(t)})}
 function mueveFila(h,g,i,d){const j=i+d;if(j<0||j>=hs()[h][g].length-1)return;cambiaHs(l=>{const a=l[h][g];[a[i+1],a[j+1]]=[a[j+1],a[i+1]]})}
-function quitaFila(h,g,i){const [sec,nom]=hs()[h][g][i+1].split('|');if(confirm('¿Quitar la fila '+nom+' de la hoja? Quien esté en ella dejará de salir en esa fila. La ruta no se borra (se quita en Rutas).'))cambiaHs(l=>{l[h][g].splice(i+1,1)})}
+const fCorta=d=>d.split('-').reverse().join('/');
+const notaFila=x=>{const k=clv(x),d=S.desde?.[k],h=S.hasta?.[k];return (d?' <small>(desde el '+fCorta(d)+')</small>':'')+(h?' <small>(quitada desde el '+fCorta(h)+')</small>':'')};
+function quitaFila(h,g,i){const nom=hs()[h][g][i+1].split('|')[1];
+ fq(`<h2>Quitar la fila ${esc(nom)}</h2><p class="ayuda">La ruta no se borra (se quita en Rutas).</p>
+ <p><button class="on" onclick="quitaDesde(${h},${g},${i})">Desde el ${fDia()} en adelante</button></p><p class="ayuda">Los días anteriores se quedan como estaban.</p>
+ <p><button class="peligro" onclick="quitaSiempre(${h},${g},${i})">De todos los días</button></p><p class="ayuda">Desaparece también de los días pasados.</p>
+ <p><button onclick="edFilas()">Cancelar</button></p>`)}
+function quitaDesde(h,g,i){const k=clv(hs()[h][g][i+1]),f=dia;cambio(()=>{S.hasta={...S.hasta,[k]:f};
+  [S.man,S.hist].forEach(o=>{for(const d in o||{})if(d>=f)for(const w in o[d])if(o[d][w]=='H:'+k)delete o[d][w]})});edFilas()}
+function quitaSiempre(h,g,i){const k=clv(hs()[h][g][i+1]);cambiaHs(l=>{l[h][g].splice(i+1,1);const a={...S.desde},b={...S.hasta};delete a[k];delete b[k];S.desde=a;S.hasta=b})}
+function recuperaFila(h,g,i){const k=clv(hs()[h][g][i+1]);cambio(()=>{const b={...S.hasta};delete b[k];S.hasta=b});edFilas()}
 function edFila(h,g,i){const x=i<0?'':hs()[h][g][i+1],[sec='',nom='',veh='',fr='']=x.split('|'),conSec=i<0?!!(hs()[h][g][1]||'x').split('|')[0]:!!sec,
   ru=sec?srvRuta(sec,nom):null;
  fq(`<h2>${i<0?'Nueva fila':'Fila '+esc(nom)}</h2>${conSec?`<label>Sector<input class="campo" id="f_s" value="${esc(sec)}" placeholder="Ej. 12/A"></label>`:''}
  <label>Nombre<input class="campo" id="f_n" value="${esc(nom)}" ${nomFijo(nom)?'readonly':''}></label>${conSec?casillasDias(frDe(ru,fr,HOY))+`<p><label><input type="checkbox" id="f_p" ${i<0||!noPeon(sec+'|'+nom)?'checked':''}> El peón de esta fila lo pongo yo (casilla roja si falta)</label></p>`:''}
+ ${i<0?`<p><label><input type="checkbox" id="f_d" checked> Que salga solo desde el ${fDia()} en adelante</label></p>`:''}
  <p><button class="on" onclick="guardaFila(${h},${g},${i})">Guardar</button> <button onclick="edFilas()">Cancelar</button></p>`)}
 // Al cambiar sector o nombre se actualiza todo lo que estaba guardado con el nombre anterior
 function renombraClave(a,b){const v=x=>x===a?b:x==='H:'+a?'H:'+b:x;
@@ -1299,7 +1311,7 @@ function renombraClave(a,b){const v=x=>x===a?b:x==='H:'+a?'H:'+b:x;
   for(const k of Object.keys(o)){let x=o[k];if(x&&typeof x=='object')rec(x);else x=v(x);const n=v(k);if(n!==k)delete o[k];o[n]=x}};
  rec(S)}
 function guardaFila(h,g,i){const x=i<0?'':hs()[h][g][i+1],[sec='',nom='',veh='',fr='']=x.split('|'),
-  s2=limpia(gid('f_s')?.value||''),peon=gid('f_p')?.checked,n2=limpia(gid('f_n').value),conDias=!!dlg.querySelector('.cd'),d=conDias?leeDias():'',k=sec+'|'+nom,k2=s2+'|'+n2;
+  s2=limpia(gid('f_s')?.value||''),peon=gid('f_p')?.checked,n2=limpia(gid('f_n').value),desdeHoy=gid('f_d')?.checked,conDias=!!dlg.querySelector('.cd'),d=conDias?leeDias():'',k=sec+'|'+nom,k2=s2+'|'+n2;
  if(!n2)return alert('Escribe un nombre.');
  if(gid('f_s')&&!s2)return alert('Escribe el sector.');
  if(conDias&&!d)return alert('Marca al menos un día.');
@@ -1307,7 +1319,7 @@ function guardaFila(h,g,i){const x=i<0?'':hs()[h][g][i+1],[sec='',nom='',veh='',
  const ru=i>=0&&sec?srvRuta(sec,nom):null,cambian=conDias&&normDias(d)!=normDias(frDe(ru,fr,HOY));
  cambiaHs(l=>{if(i>=0&&k!=k2){const enlazada=ru&&S.rutas.find(r=>r.id==ru.id);renombraClave(k,k2);if(enlazada&&!ru.ids)(S.srvMap=S.srvMap||{})[k2]=enlazada.id;l=S.hs}
   const nueva=[s2,n2,veh,conDias?normDias(d):fr].join('|').replace(/\|+$/,'').replace(/^([^|]*)$/,'$1|');
-  if(i<0)l[h][g].push(nueva);else l[h][g][i+1]=nueva;
+  if(i<0){l[h][g].push(nueva);const a={...S.desde},b={...S.hasta};delete a[k2];delete b[k2];if(desdeHoy)a[k2]=dia;S.desde=a;S.hasta=b}else l[h][g][i+1]=nueva;
   const r=cambian&&ru&&S.rutas.find(z=>z.id==ru.id);if(r)ponCfg(r,normDias(d));
   if(peon!==undefined)S.peonNo={...S.peonNo,[k2]:!peon}})}
 function edTextos(){if(LECTOR)return;fq(`<h2>Título y motivos</h2><label>Título de la hoja<input class="campo" id="tx_t" value="${esc(S.titulo||'FULL DE SERVEI SECTOR 12 A/B')}"></label>
