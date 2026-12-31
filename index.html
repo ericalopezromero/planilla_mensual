@@ -1071,7 +1071,7 @@ function excel(){if(!window.ExcelJS)return alert('Para descargar el Excel hace f
  // Códigos (hoja oculta) para que colores y recuentos cambien al rellenar el Excel
  const cod=wb.addWorksheet('Codigos',{state:'hidden'}),lista=(col,l)=>{(l.length?l:['-']).forEach((v,i)=>cod.getCell(col+(i+1)).value=v);return `Codigos!$${col}$1:$${col}$${l.length||1}`},
   unicos=l=>[...new Set(l)],rutasX=unicos([...sl.map(q=>codMes(q.code)),LIST.code]),
-  hojaX=hs().flat().flatMap(g=>g.slice(1)).map(x=>x.split('|')).filter(([sec,nom])=>!sec||!srvRuta(sec,nom)).map(x=>x[1]).filter(v=>!rutasX.includes(codMes(v))),
+  hojaX=hs(dia).flat().flatMap(g=>g.slice(1)).map(x=>x.split('|')).filter(([sec,nom])=>!sec||!srvRuta(sec,nom)).map(x=>x[1]).filter(v=>!rutasX.includes(codMes(v))),
   xNo=lista('A',unicos([...Object.keys(AUS),'DCV','DCE','DCA','FC','BJ',LIST.code,...hojaX])),xRutas=lista('B',rutasX),
   xSup=[1,2].map((n,i)=>lista('CD'[i],unicos(sl.filter(q=>q.req<3&&q.req>=n).map(q=>codMes(q.code))))),
   regla=(formula,bg,color)=>({type:'expression',formulae:[formula],style:{fill:{type:'pattern',pattern:'solid',bgColor:{argb:'FF'+bg}},...(color?{font:{color:{argb:'FF'+color},bold:true}}:{})}}),
@@ -1232,13 +1232,58 @@ const HS0=[[
 ['Varios','|Formació','|Rev. médica','|Varios 1','|Varios 2','|Varios 3','|Listero'],
 ['Personal sector','|Sector 1','|Sector 2','|Sector 11','|Sector 12-A','|Sector 12-B','|Almacén']]];
 // Filas editables desde la web (S.hs); si no se ha tocado nada, las de siempre
-const hs=()=>S.hs||HS0;
+// Con fecha f, se aplican además las filas añadidas o quitadas solo ese día
+const clv=x=>x.split('|').slice(0,2).join('|');
+let soloDia=true;
+const hs=f=>{const base=S.hs||HS0,no=S.sinDia?.[f]||[],mas=S.filasDia?.[f]||[],cam=S.cambiaDia?.[f]||{};
+ return no.length||mas.length||Object.keys(cam).length?base.map((col,h)=>col.map(([t,...fs],g)=>[t,...fs.filter(x=>!no.includes(clv(x))).map(x=>cam[clv(x)]||x),...mas.filter(a=>a[0]==h&&a[1]==g).map(a=>a[2])])):base};
 const filaDe=r=>hs().flat().flatMap(g=>g.slice(1)).find(x=>{const [sec,nom]=x.split('|');return sec&&srvRuta(sec,nom)?.id==r.id});
 const nomFijo=n=>/^(Listero|Almacén|TRASTOS|C-\d)/.test(n);
 const limpia=v=>v.replace(/[|'"\\<>&`]/g,'').trim();
 function edFilas(){if(LECTOR)return;
+ if(soloDia)return edFilasDia();
  const b=(t,fn,l)=>`<button onclick="${fn}" aria-label="${l}" title="${l}">${t}</button>`;
- fq('<h2>Filas de la hoja de Servicio</h2><p class="ayuda">Los cambios se ven en todos los días, también en los pasados.</p>'+hs().map((col,h)=>col.map(([t,...fs],g)=>`<h3>${esc(t)} ${b('Cambiar título',`edTitulo(${h},${g})`,'Cambiar título')}</h3>${fs.map((x,i)=>{const [sec,nom]=x.split('|');return `<div class="row"><span>${sec?'S-'+esc(sec)+' · ':''}${esc(nom)}</span><span>${b('↑',`mueveFila(${h},${g},${i},-1)`,'Subir')}${b('↓',`mueveFila(${h},${g},${i},1)`,'Bajar')}${b('Editar',`edFila(${h},${g},${i})`,'Editar')}${/^(Listero|Almacén)$/.test(nom)?'':b('Quitar',`quitaFila(${h},${g},${i})`,'Quitar')}</span></div>`}).join('')}${b('+ Añadir fila',`edFila(${h},${g},-1)`,'Añadir fila')}`).join('')).join('')+'<p><button onclick="dlg.close()">Cerrar</button></p>')}
+ fq('<h2>Filas de la hoja de Servicio</h2><p class="ayuda">Los cambios se ven en todos los días, también en los pasados.</p><p><button onclick="soloDia=true;edFilas()">Cambiar solo el '+fDia()+'</button></p>'+hs().map((col,h)=>col.map(([t,...fs],g)=>`<h3>${esc(t)} ${b('Cambiar título',`edTitulo(${h},${g})`,'Cambiar título')}</h3>${fs.map((x,i)=>{const [sec,nom]=x.split('|');return `<div class="row"><span>${sec?'S-'+esc(sec)+' · ':''}${esc(nom)}</span><span>${b('↑',`mueveFila(${h},${g},${i},-1)`,'Subir')}${b('↓',`mueveFila(${h},${g},${i},1)`,'Bajar')}${b('Editar',`edFila(${h},${g},${i})`,'Editar')}${/^(Listero|Almacén)$/.test(nom)?'':b('Quitar',`quitaFila(${h},${g},${i})`,'Quitar')}</span></div>`}).join('')}${b('+ Añadir fila',`edFila(${h},${g},-1)`,'Añadir fila')}`).join('')).join('')+'<p><button onclick="dlg.close()">Cerrar</button></p>')}
+const fDia=()=>dia.split('-').reverse().join('/');
+function edFilasDia(){const f=dia,no=S.sinDia?.[f]||[],mas=S.filasDia?.[f]||[],cam=S.cambiaDia?.[f]||{};
+ fq(`<h2>Filas solo del ${fDia()}</h2><p class="ayuda">Lo que añadas o quites aquí no cambia ningún otro día.</p><p><button onclick="soloDia=false;edFilas()">Cambiar las filas de todos los días</button></p>`+hs().map((col,h)=>col.map(([t,...fs],g)=>`<h3>${esc(t)}</h3>${[...fs,...mas.filter(a=>a[0]==h&&a[1]==g).map(a=>a[2])].map((x,i)=>{const extra=i>=fs.length,fuera=!extra&&no.includes(clv(x)),cambiada=!extra&&cam[clv(x)],[sec,nom]=(cambiada||x).split('|'),fija=!extra&&(nomFijo(x.split('|')[1])||x.includes('|POLIVAL'));
+  return `<div class="row"><span>${sec?'S-'+esc(sec)+' · ':''}${esc(nom)}${extra?' <b>(solo este día)</b>':fuera?' <b>(quitada este día)</b>':cambiada?' <b>(cambiada este día)</b>':''}</span><span>${fuera||fija?'':`<button onclick="editaFilaDia(${h},${g},${extra?i-fs.length:i},${extra})">Editar</button>`}${/^(Listero|Almacén)$/.test(nom)?'':`<button onclick="${extra?`quitaExtra(${h},${g},${i-fs.length})`:`ocultaFila(${h},${g},${i})`}">${fuera?'Recuperar':'Quitar'}</button>`}</span></div>`}).join('')}<button onclick="nuevaFilaDia(${h},${g})">+ Añadir fila solo este día</button>`).join('')).join('')+'<p><button onclick="dlg.close()">Cerrar</button></p>')}
+function ocultaFila(h,g,i){const k=clv(hs()[h][g][i+1]),f=dia;cambio(()=>{const l=S.sinDia?.[f]||[];S.sinDia={...S.sinDia,[f]:l.includes(k)?l.filter(x=>x!=k):[...l,k]}});edFilas()}
+function quitaExtra(h,g,i){const f=dia,a=(S.filasDia?.[f]||[]).filter(a=>a[0]==h&&a[1]==g)[i],k=clv(a[2]);
+ if(!confirm('¿Quitar la fila '+k.split('|')[1]+' del '+fDia()+'?'))return;
+ cambio(()=>{S.filasDia={...S.filasDia,[f]:S.filasDia[f].filter(x=>x!==a&&clv(x[2])!=k)};
+  [S.man,S.hist].forEach(o=>{const d=o?.[f];if(d)for(const w in d)if(d[w]=='H:'+k)delete d[w]})});edFilas()}
+function nuevaFilaDia(h,g){const conSec=!!(hs()[h][g][1]||'x').split('|')[0];
+ fq(`<h2>Nueva fila solo para el ${fDia()}</h2>${conSec?'<label>Sector<input class="campo" id="f_s" placeholder="Ej. 12/A"></label>':''}<label>Nombre<input class="campo" id="f_n" placeholder="Ej. APOYO"></label><label>Vehículo (opcional)<input class="campo" id="f_v"></label>
+ <p><button class="on" onclick="guardaFilaDia(${h},${g})">Guardar</button> <button onclick="edFilas()">Cancelar</button></p>`)}
+function guardaFilaDia(h,g){const f=dia,s=limpia(gid('f_s')?.value||''),n=limpia(gid('f_n').value),v=limpia(gid('f_v').value),k=s+'|'+n;
+ if(!n)return alert('Escribe un nombre.');
+ if(gid('f_s')&&!s)return alert('Escribe el sector.');
+ if([...hs().flat(),...hs(f).flat()].flatMap(z=>z.slice(1)).some(z=>clv(z)==k))return alert('Ya hay una fila con ese nombre.');
+ cambio(()=>{S.filasDia={...S.filasDia,[f]:[...(S.filasDia?.[f]||[]),[h,g,[s,n,v].join('|')]]}});edFilas()}
+function editaFilaDia(h,g,i,extra){const f=dia,orig=extra?(S.filasDia[f].filter(a=>a[0]==h&&a[1]==g)[i])[2]:hs()[h][g][i+1],
+  x=extra?orig:S.cambiaDia?.[f]?.[clv(orig)]||orig,[sec='',nom='',veh='']=x.split('|');
+ fq(`<h2>Fila ${esc(nom)}, solo el ${fDia()}</h2>${sec?`<label>Sector<input class="campo" id="f_s" value="${esc(sec)}"></label>`:''}<label>Nombre<input class="campo" id="f_n" value="${esc(nom)}"></label>${extra?`<label>Vehículo (opcional)<input class="campo" id="f_v" value="${esc(veh)}"></label>`:'<p class="ayuda">El vehículo se cambia pulsando su casilla en la hoja.</p>'}
+ <p><button class="on" onclick="guardaEdicionDia(${h},${g},${i},${extra})">Guardar</button> <button onclick="edFilas()">Cancelar</button></p>`)}
+function guardaEdicionDia(h,g,i,extra){const f=dia,a=extra?S.filasDia[f].filter(a=>a[0]==h&&a[1]==g)[i]:null,orig=extra?a[2]:hs()[h][g][i+1],
+  x=extra?orig:S.cambiaDia?.[f]?.[clv(orig)]||orig,p=x.split('|'),k=clv(x),s=limpia(gid('f_s')?.value||''),n=limpia(gid('f_n').value),k2=s+'|'+n;
+ if(!n)return alert('Escribe un nombre.');
+ if(gid('f_s')&&!s)return alert('Escribe el sector.');
+ if(k2!=k&&k2!=clv(orig)&&[...hs().flat(),...hs(f).flat()].flatMap(z=>z.slice(1)).some(z=>clv(z)==k2))return alert('Ya hay una fila con ese nombre.');
+ const nueva=[s,n,extra?limpia(gid('f_v').value):p[2]||'',...p.slice(3)].join('|');
+ cambio(()=>{
+  if(extra)S.filasDia={...S.filasDia,[f]:S.filasDia[f].map(z=>z===a?[h,g,nueva]:z)};
+  else{const d={...S.cambiaDia?.[f]};if(k2==clv(orig))delete d[clv(orig)];else d[clv(orig)]=nueva;S.cambiaDia={...S.cambiaDia,[f]:d}}
+  if(k2==k)return;
+  // lo apuntado ese día en la fila pasa al nombre nuevo, y sigue unida a su ruta
+  const ru=p[0]?srvRuta(p[0],p[1]):null;
+  if(ru&&!ru.ids&&!S.srvMap?.[k2])S.srvMap={...S.srvMap,[k2]:ru.id};
+  if(S.peonNo?.[k2]==null)S.peonNo={...S.peonNo,[k2]:noPeon(k)};
+  [S.man,S.hist].forEach(o=>{const d=o?.[f];if(d)for(const w in d)if(d[w]=='H:'+k)d[w]='H:'+k2});
+  const c=S.colDia?.[f];if(c)for(const w in c)if(c[w][0]=='H:'+k)c[w][0]='H:'+k2;
+  despDia(f).forEach(d=>{if(d.k==k)d.k=k2});
+  if(S.vehFijo&&k in S.vehFijo)S.vehFijo[k2]=S.vehFijo[k];
+  const sb=vehSub(k,f);if(sb)S.veh.push({k:k2,v:sb.v,de:f,a:f})});edFilas()}
 function cambiaHs(fn){cambio(()=>{S.hs=JSON.parse(JSON.stringify(hs()));fn(S.hs)});edFilas()}
 function edTitulo(h,g){const t=prompt('Título de la sección',hs()[h][g][0]);if(t&&limpia(t))cambiaHs(l=>{l[h][g][0]=limpia(t)})}
 function mueveFila(h,g,i,d){const j=i+d;if(j<0||j>=hs()[h][g].length-1)return;cambiaHs(l=>{const a=l[h][g];[a[i+1],a[j+1]]=[a[j+1],a[i+1]]})}
@@ -1394,7 +1439,7 @@ function tablaJefes(f,c,l){const ed=!c&&!LECTOR;
  if(q.length)h+=`<tr class="no"><td colspan="11"><select class="jsel" aria-label="Añadir jefe de sector presente" onchange="presJAdd(this.value)"><option value="">Añadir jefe presente…</option>${q.map(j=>`<option value="${esc(jKey(j))}">${esc((j.m+' '+j.n).trim())}${(a=>a?' — ausente: '+esc(AUS[a.t].toLowerCase()):'')(ausJ(f).find(a=>a.j==jKey(j)))}</option>`).join('')}</select></td></tr>`;
  return h+`<tr class="sum"><td colspan="3">SUB-TOTAL</td><td data-k="sub" data-v="${l.length}" colspan="8">${l.length}</td></tr>`}
 // Casillas rojas de la hoja que siguen sin cubrir: puestos de ruta y jefes de sector (mínimo 2)
-const pendientes=(f,r)=>cerr(f)?0:hs().flat().flatMap(g=>g.slice(1)).reduce((n,x)=>{const [sec,nom,,fr]=x.split('|');
+const pendientes=(f,r)=>cerr(f)?0:hs(f).flat().flatMap(g=>g.slice(1)).reduce((n,x)=>{const [sec,nom,,fr]=x.split('|');
   const ru=sec?srvRuta(sec,nom):null;return fueraT(nom,f,ru)?n:n+new Set(sinPeon(sec+'|'+nom,rojas(f,r,ru,fr))).size},0)+Math.max(0,2-jefesServ(f).length);
 // Totales de la hoja de Servicio: trabajadores y jefes de sector (sin desplazados)
 const jefesCuenta=f=>jefes().filter(j=>jKey(j)&&!vivos(f).some(t=>String(t.mat||'').trim()==j.m));
@@ -1415,7 +1460,7 @@ function avisoSinServicio(f){const dom=!D(f).getUTCDay(),fe=S.fest.includes(f),q
  return `<div class="sinserv no" role="status"><div class="hojacal" aria-hidden="true"><span>${parte(f,{month:'long'})}</span><b>${+f.slice(8)}</b></div><div class="tx"><b>${f==HOY?'Hoy no hay servicio':'Este día no hay servicio'}</b><span>Es ${que}, la hoja sale en blanco</span></div><button onclick="dia='${sig}';draw()">Ir al ${parte(sig,{weekday:'long'})} ${+sig.slice(8)} →</button></div>`}
 function vServicio(){const f=dia,c=cerr(f),res=c?{}:calc(f),usados=new Set,cnt=[0,0,0,0,0,0],veces={};let nDesp=0;
  const quien=t=>esc(t.mat||t.nom),ed=!c&&!LECTOR,apunta=x=>{const k=String(x);veces[k]=(veces[k]||0)+1};
- hs().flat().forEach(g=>g.slice(1).forEach(x=>{const [sec,nom]=x.split('|'),k=sec+'|'+nom;enFila(f,res,k,nom,sec?srvRuta(sec,nom):null).forEach(t=>usados.add(t.id))}));
+ hs(f).flat().forEach(g=>g.slice(1).forEach(x=>{const [sec,nom]=x.split('|'),k=sec+'|'+nom;enFila(f,res,k,nom,sec?srvRuta(sec,nom):null).forEach(t=>usados.add(t.id))}));
  const fuera=vivos(f).filter(t=>String(res[t.id]||'').includes(':')&&!usados.has(t.id));
  const persona=(t,v,col,sinVerde)=>{const otra=otraCat(t,col),verde=(!sinVerde||col<4)&&conduce(t,v,f);return `<span class="${conduce1(t,v,f)?'cond1':verde?'cond':''}${otra&&!verde&&!conduce1(t,v,f)?' otra':''}" title="${esc(t.nom)}${otra?' · Su categoría es '+(CAT[t.cat]||'Listera'):''}">${quien(t)}</span>`};
  // Las seis columnas de personas; PEL P ocupa dos casillas
@@ -1451,8 +1496,8 @@ function vServicio(){const f=dia,c=cerr(f),res=c?{}:calc(f),usados=new Set,cnt=[
   vacia=`<tr><td class="sc">&nbsp;</td><td class="ru"></td><td></td><td></td>${[0,1,2,3,4,5,6].map(i=>`<td class="${i<5&&!(i%2)?'d':''}"></td>`).join('')}</tr>`;
  const HUECOS={'12/A|R-4':1,'12/B|R-9':2};
  const bloque=([t,...fs],h)=>fs.map((x,i)=>{const [sec,nom]=x.split('|');return (nom=='Almacén'?vacia.replace('<td class="sc">&nbsp;</td><td class="ru"></td>','<td colspan="2">&nbsp;</td>'):'')+fila(x,h&&i&&sec!=fs[i-1].split('|')[0])+(HUECOS[sec+'|'+nom.split(' ')[0]]?vacia.repeat(HUECOS[sec+'|'+nom.split(' ')[0]]):'')}).join('');
- const izq=`<table class="t-izq">${cab('SECTOR','RUTA')}${hs()[0].map((g,i)=>titulo(g[0])+bloque(g,0)+(i==hs()[0].length-1?varios():blanco)).join('')}</table>`;
- const manual=titulo(hs()[1][0][0])+bloque(hs()[1][0],1),otros=titulo(hs()[1][1][0])+bloque(hs()[1][1],0),sector=titulo(hs()[1][2][0])+cab('',null)+bloque(hs()[1][2],0);
+ const izq=`<table class="t-izq">${cab('SECTOR','RUTA')}${hs(f)[0].map((g,i)=>titulo(g[0])+bloque(g,0)+(i==hs(f)[0].length-1?varios():blanco)).join('')}</table>`;
+ const manual=titulo(hs(f)[1][0][0])+bloque(hs(f)[1][0],1),otros=titulo(hs(f)[1][1][0])+bloque(hs(f)[1][1],0),sector=titulo(hs(f)[1][2][0])+cab('',null)+bloque(hs(f)[1][2],0);
  // Jefes, ausencias y panel de matrículas
  const jefesT=c?[]:jefesCuenta(f),presentes=c?[]:jefesServ(f),jp=presentes.filter(j=>jefesT.some(x=>jKey(x)==jKey(j))).length;
  presentes.forEach(j=>apunta(jKey(j)));
@@ -1492,7 +1537,7 @@ function vServicio(){const f=dia,c=cerr(f),res=c?{}:calc(f),usados=new Set,cnt=[
  const encab=`<div class="fsh">${LOGO}<b class="org2">ÁREA DE QUALITAT URBANA<br>DEPARTAMENT DE NETEJA</b><b class="tit">${esc(S.titulo||'FULL DE SERVEI SECTOR 12 A/B')}</b><span>DATA: <b>${fecha}</b></span></div>`;
  const libres=c?[]:vivos(f).filter(t=>!res[t.id]);
  const jPres=new Set(presentes.map(jKey)),jLibres=c?[]:jefesT.filter(j=>!jPres.has(jKey(j))&&!jAus(jKey(j),f));
- return `<div class="bar"><button onclick="dia=add(dia,-1);draw()">‹ Anterior</button><input type="date" value="${f}" onchange="dia=this.value||dia;draw()"><button onclick="dia=add(dia,1);draw()">Siguiente ›</button><button onclick="dia=HOY;draw()">Hoy</button><button class="on" onclick="excelSrv()">Descargar Excel</button><button onclick="salida()">Imprimir / PDF</button>${LECTOR?'':'<button onclick="edFilas()">Editar filas de la hoja</button><button onclick="edTextos()">Título y motivos</button>'}</div>
+ return `<div class="bar"><button onclick="dia=add(dia,-1);draw()">‹ Anterior</button><input type="date" value="${f}" onchange="dia=this.value||dia;draw()"><button onclick="dia=add(dia,1);draw()">Siguiente ›</button><button onclick="dia=HOY;draw()">Hoy</button><button class="on" onclick="excelSrv()">Descargar Excel</button><button onclick="salida()">Imprimir / PDF</button>${LECTOR?'':'<button onclick="soloDia=true;edFilas()">Editar filas de la hoja</button><button onclick="edTextos()">Título y motivos</button>'}</div>
  ${c?avisoSinServicio(f):''}${fuera.length?`<p class="ayuda">Sin fila propia en la hoja (salen en «Varios»): ${fuera.map(t=>esc(conMat(t))).join(', ')}.</p>`:''}${libres.length?`<p class="ayuda falta">Sin colocar: ${libres.map(t=>esc(conMat(t))).join(', ')}.</p>`:''}${jLibres.length?`<p class="ayuda falta">Jefes de sector sin colocar: ${jLibres.map(j=>esc((j.m+' '+j.n).trim())).join(', ')}.</p>`:''}${c||LECTOR?'':'<p class="ayuda">Pulsa una casilla para poner o quitar a alguien, o el vehículo si hay uno de sustitución. <b>D</b>: desplazado de otro sector. <b>P</b>: propio. <b style="color:#0a7d1c">Verde</b>: peón que conduce. <b style="color:#c62828">Letra roja</b>: plus de conducción de 1ª. <b style="color:#6a1b9a">Morado</b>: hace un puesto de categoría inferior a la suya. <b style="color:#c62828">Casilla roja</b>: sin cubrir. A la derecha, cada matrícula tiene que marcar ✔ 1.</p>'}
  <div class="fs"><div class="p1">${encab}<div class="fsc">${izq}${der}${pan}</div></div><div class="p2">${encab}<div class="fsa">${GR.map((g,i)=>`<div>${tablaAus(g)}${i==3?totAus:''}</div>`).join('')}</div></div></div>`}
 // El Excel sigue la misma estructura que la pantalla y los totales son fórmulas
@@ -1634,7 +1679,7 @@ function srvPuesto(ru,n,r,w,f){if(n>=4&&rutasSinPeon().has(ru.id))return;const q
 const COLS=['C1 D','C1 P','CR2 D','CR2 P','PEL D','PEL P'];
 function srvTxt(k,n){const [sec,nom]=k.split('|');return (sec?'S-'+sec+' · ':'')+nom+' ('+COLS[n]+')'}
 function srvDonde(w,f){const r=calc(f),v=r[w]||'';if(!v.includes(':'))return null;const t=S.w.find(t=>t.id==w);
- for(const x of hs().flatMap(c=>c.flatMap(g=>g.slice(1)))){const [sec,nom]=x.split('|'),k=sec+'|'+nom;
+ for(const x of hs(f).flatMap(c=>c.flatMap(g=>g.slice(1)))){const [sec,nom]=x.split('|'),k=sec+'|'+nom;
   if(enFila(f,r,k,nom,sec?srvRuta(sec,nom):null).some(o=>o.id==w)){const col=colFila(t,v,f);return {k,col,txt:srvTxt(k,col)}}}
  const q=slots(f).find(q=>q.id==v);return q?{txt:q.nom}:null}
 function srvGuardar(k,n){if(LECTOR)return;const w=gid('sv_w').value,d=corta(gid('sv_d')?.value),t=S.w.find(t=>t.id==w),
@@ -2299,7 +2344,7 @@ addEventListener('afterprint',quitaAjuste);
  const guarda=save,pinta=draw;let ultimaVista,cola=[],reloj=[];
  // Cada ruta del día, con quién está en ella y cuántos puestos le faltan
  function estadoDia(f){if(cerr(f))return null;const r=calc(f),x=inf(f),t=totales(f,r),rutas=new Map,vistas=new Set;let hoja=0;
-  hs().flat().forEach(g=>g.slice(1).forEach(q=>{const [sec,nom,,fr]=q.split('|'),k=sec+'|'+nom;if(!sec)return;
+  hs(f).flat().forEach(g=>g.slice(1).forEach(q=>{const [sec,nom,,fr]=q.split('|'),k=sec+'|'+nom;if(!sec)return;
    const ru=srvRuta(sec,nom),n=fueraT(nom,f,ru)?0:sinPeon(k,rojas(f,r,ru,fr)).length;hoja+=n;
    if(ru)(ru.ids||[ru.id]).forEach(i=>vistas.add(i));
    rutas.set(k,{nom:'S-'+sec+' · '+nom,falta:n,gente:[...enFila(f,r,k,nom,ru).map(t=>t.id),...despDia(f).filter(d=>d.k==k).map(d=>d.i)]})}));
