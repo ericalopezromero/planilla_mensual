@@ -472,9 +472,13 @@ function edDos(id,k,v){if(LECTOR)return;const t=S.w.find(t=>t.id==id),o=S.w.find
   o.d1=t.d1;o.d2=t.d2;o.fase=mod(t.fase+1,2)})}
 function festivos(){if(LECTOR)return;S.fest=S.fest||[];S.festAuto=S.festAuto||[];FEST.forEach(f=>{if(f>=HOY&&!S.festAuto.includes(f)){S.festAuto.push(f);if(!S.fest.includes(f))S.fest.push(f)}})}
 let vista='hoy',mes=HOY.slice(0,7),dia=HOY,sm=lunesDe(HOY);
-// Pestaña Mes (y su Excel): las SVP y las R se llaman SVP1-A, R1-A (12-A), SVP1-B, R1-B (12-B)…
-const codMes=c=>{const x=String(c),sop=/\.s$/i.test(x),m=clave(sop?x.slice(0,-2):x).match(/^(?:12A)?(12B)?(SVP|R)?(\d+)([AB])?$/);
- return m&&(m[1]||m[2])?(m[2]||'R')+m[3]+'-'+(m[1]?'B':m[4]||'A')+(sop?'.s':''):x};
+// Pestaña Mes (y su Excel): las SVP, las R y las BL se llaman SVP1-A, R1-A, BL1-A (12-A), SVP1-B, R1-B (12-B)…
+const codMes=c=>{const x=String(c),sop=/\.s$/i.test(x),b=(sop?x.slice(0,-2):x).trim(),
+ m=b.match(/^(?:12\/?([AB])[\s_.\/-]*)?(RUTA[\s_.\/-]*)?(SVP|BL|R)?[\s_.\/-]*(\d+)(?:[\s_.\/-]*(?:S-?)?(?:12\/?)?([AB]))?$/i);
+ // Las de otros sectores (BL1-11, R1-1…) no coinciden y se quedan igual
+ return m&&(m[1]||m[5])&&(m[1]||m[2]||m[3]||/^\d$/.test(m[4]))?(m[3]||'R').toUpperCase()+m[4]+'-'+(m[1]||m[5]).toUpperCase()+(sop?'.s':''):x};
+// R, SVP y BL a las que les falta el sector: no se supone ninguno, se avisa en «Mes»
+const sinSector=c=>/^((RUTA|R|SVP|BL)[\s_.\/-]*\d+|\d)$/i.test(String(c).trim());
 // Para comparar lo tecleado: da igual mayúsculas, espacios o el guion
 const canonMes=x=>codMes(String(x).trim().toUpperCase()).toUpperCase();
 const celda=(t,f,r,sl)=>{const c=celdaBase(t,f,r,sl);return {...c,txt:codMes(c.txt)}};
@@ -623,6 +627,7 @@ mes(){const ds=dias(),sl=slotsDe(ds),rs=ds.map(calc),adm=!LECTOR,
   resW=(k,g)=>resCat(k,g,rs,ds).map(([l,v],q)=>`<tr class="rc"><td class="n" style="background:#e8ece3;text-align:right;font-size:.8em;color:var(--mute)">${l}</td>${v.map((x,j)=>`<td class="${x===null?(D(ds[j]).getUTCDay()?'FE':'D'):''} ${ds[j]==HOY?'hoyc':''}"${x===null?'':` onclick="verCuenta(${k},'${ds[j]}')" title="Pulsa para ver el detalle" style="cursor:pointer;font-size:.85em;background:${q<2?'#e8ece3':x<0?'#f6d3d0':x>0?'#cfe3f7':'#dcebd0'};${q==2?'font-weight:700;':''}${q==2&&x<0?'color:#b3261e':''}"`}>${x===null?'':q<2?x:x>0?'+'+x:x<0?'−'+-x:'✓'}</td>`).join('')}</tr>`).join('');
  return `<div class="bar">${selMes()}<button class="${todoMes?'on':''}" onclick="verTodo()">Ver todo el mes</button><button onclick="excel()">Descargar Excel</button>${LECTOR?'':'<button onclick="impm.click()">Subir Excel</button><input type="file" id="impm" accept=".xlsx" hidden onchange="importarMes(this.files[0]);this.value=\'\'">'}<button onclick="salida()">Imprimir / PDF</button></div>
  <p class="ayuda">${adm?'Pulsa una casilla para cambiar ese día. ':''}Pulsa el número de un día para verlo completo.</p>
+ ${(l=>l.length?`<p class="card" style="border-left:4px solid #b3261e"><b>Sin sector:</b> ${l.map(r=>esc(r.c)).join(', ')}. Salen con su nombre actual hasta que les pongas -12A o -12B en la pestaña Rutas.</p>`:'')(S.rutas.filter(r=>sinSector(r.c)))}
  <h2 class="no">${mesT(mes)}</h2>${tira(ds)}${leyenda()}<div class="wrap"><table><tr><th>Trabajador</th>${ds.map(f=>`<th class="${cerr(f)?(D(f).getUTCDay()?'fiesta':'fiesta domingo'):''} ${f==HOY?'hoy':''}" onclick="dia='${f}';ir('dia')">${DN[D(f).getUTCDay()]}<br>${+f.slice(8)}</th>`).join('')}</tr>
  ${[2,1,0,3].map(k=>{const g=orden(mes+'-01').filter(t=>t.cat==k);return g.length?`<tr><td class="gr" colspan="${ds.length+1}"><span>${CATP[k]}</span></td></tr>`+g.map(t=>`<tr data-row="${t.id}"><td class="n" title="Ver su calendario anual" onclick="verAnual('${t.id}')">${conMatH(t)}</td>${ds.map((f,i)=>{const c=celda(t,f,rs[i],sl),cp=c.txt=='T'?compensada(f,rp(t)):'';return `<td class="c ${c.cls} ${cp?'comp':''} ${f==HOY?'hoyc':''}" title="${esc(cp||(['DD','DF','DP'].includes(c.txt)&&porque(t,f,rp(t)))||TT[c.cls.trim()]||'')}" ${LECTOR?'':`data-mw="${t.id}" data-f="${f}" `} onclick="editar('${t.id}','${f}')">${esc(c.txt)}</td>`}).join('')}</tr>`).join('')+resW(k,g):''}).join('')}
  <tr><td class="n">Puestos sin cubrir</td>${ds.map((f,i)=>`<td class="falta ${f==HOY?'hoyc':''}">${cerr(f)?'':faltan(rs[i],sl,f).length||''}</td>`).join('')}</tr><tr><td class="n">Rutas duplicadas</td>${ds.map((f,i)=>`<td class="falta ${f==HOY?'hoyc':''}">${cerr(f)?'':dupes(rs[i],sl).length||''}</td>`).join('')}</tr></table></div>${adm?`<div class="card zona"><h3>Cambios de golpe en ${mesT(mes)}</h3><p class="ayuda" style="margin-top:0">Afectan a todos los días que quedan del mes (los ya pasados no se tocan). Antes de hacerlo te pido confirmación.</p><button class="peligro" onclick="rellenarMes()">Rellenar mes</button> <button class="peligro" onclick="rellenarTitulares()">Rellenar mes solo titulares</button> <button class="peligro" onclick="vaciarMes()">Vaciar mes</button>${unDia()}</div>`:''}`},
