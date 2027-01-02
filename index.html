@@ -1471,7 +1471,7 @@ const pendientes=(f,r)=>cerr(f)?0:hs(f).flat().flatMap(g=>g.slice(1)).reduce((n,
 // Totales de la hoja de Servicio: trabajadores y jefes de sector (sin desplazados)
 const jefesCuenta=f=>jefes().filter(j=>jKey(j)&&!vivos(f).some(t=>String(t.mat||'').trim()==j.m));
 const totales=(f,r)=>{const js=cerr(f)?[]:jefesCuenta(f),jp=js.filter(j=>jefesServ(f).some(x=>jKey(x)==jKey(j))).length,ja=js.filter(j=>jAus(jKey(j),f)).length,serv=vivos(f).filter(t=>String(r[t.id]||'').includes(':')).length+jp,aus=vivos(f).filter(t=>AUS[motSrv(t,f,r)]).length+ja,hay=vivos(f).length+js.length;const pend=pendientes(f,r);return {serv,aus,suma:serv+aus,hay,pend,ok:serv+aus==hay&&!pend}};
-const motSrv=(t,f,r)=>{const v=vacAdj(t,f,r[t.id]||'');return v=='DCV'||v=='PFV'?'V':v=='DCE'||v=='DCA'?'DC':v};
+const motSrv=(t,f,r)=>{const v=vacAdj(t,f,r[t.id]||'');return v=='DCV'||v=='PFV'?'V':v=='DCE'?'E':v=='DCA'?'A':v};
 // En rojo: plus de conducción de 1ª (hace de conductor de 1ª sin serlo). Tiene preferencia sobre el verde.
 function conduce1(t,v,f){return t.cat!=2&&(colFila(t,v,f)<2||reqDe(v,f)==2)}
 // Morado: la persona hace un puesto de categoría inferior a la suya
